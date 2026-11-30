@@ -1,152 +1,85 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CatalogPage } from './CatalogPage';
-import { apiAuthService } from '../../shared/lib/auth/api-auth-service';
 
-const loginResponse = { access_token: 'access-token', csrf_token: 'csrf-token', token_type: 'bearer', expires_in: 900 };
-const currentUser = { id: '3', username: 'tester', email: 'test@example.com', onboardingMode: 'developer', createdAt: '2026-01-01T00:00:00Z' };
-const bothCardsComplete = {
-  mode: 'project',
-  profile: { complete: true },
-  project: { complete: true },
-};
+const onboarding = (mode: 'developer' | 'project', profile: boolean, project: boolean) => ({
+  mode,
+  profile: { exists: profile, complete: profile, visibility: profile ? 'published' : null },
+  project: { exists: project, complete: project, visibility: project ? 'published' : null },
+  next_setup: 'none', can_create_project: !project,
+});
 
-describe('CatalogPage project API integration', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
+function stubApi(overrides: Record<string, unknown> = {}) {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://localhost');
+    const path = url.pathname;
+    if (path.endsWith('/auth/web/refresh')) return json({ access_token: 'access', csrf_token: 'csrf', expires_in: 900 });
+    if (path.endsWith('/onboarding')) return json(overrides.onboarding ?? onboarding('developer', true, true));
+    if (path.endsWith('/roles')) return json([{ id: 4, name: 'Backend-разработчик' }]);
+    if (path.endsWith('/skills')) return json([{ id: 2, name: 'TypeScript' }]);
+    if (path.endsWith('/favorites')) return json([]);
+    if (path.endsWith('/projects') && init?.method !== 'PUT') return overrides.projects instanceof Response ? overrides.projects : json(overrides.projects ?? []);
+    if (path.endsWith('/profiles')) return json(overrides.profiles ?? []);
+    if (path.includes('/favorites/')) return new Response(null, { status: 204 });
+    return json({});
   });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
 
-  it('loads and displays projects from the API', async () => {
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+describe('CatalogPage API integration', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('loads a project card and persists its favorite', async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(bothCardsComplete), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([{
-        id: 7,
-        owner_id: 3,
-        title: 'Matchmaker',
-        description: 'Платформа для поиска команды.',
-        status: 'open',
-        created_at: '2026-11-20T10:00:00Z',
-        skills: [{ skill_id: 2, weight: 3 }],
-        role_ids: [4],
-      }]), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    fetchMock.mockReset()
-      .mockResolvedValueOnce(new Response(JSON.stringify(loginResponse), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(currentUser), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(bothCardsComplete), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([{
-        id: 7, owner_id: 3, title: 'Matchmaker', description: 'Платформа для поиска команды.', status: 'open',
-        created_at: '2026-11-20T10:00:00Z', skills: [{ skill_id: 2, weight: 3 }], role_ids: [4],
-      }]), { status: 200 }));
-    await apiAuthService.login({ email: 'test@example.com', password: 'password123' });
-
+    const fetchMock = stubApi({ projects: [{ id: 7, owner_id: 3, title: 'Matchmaker', description: 'Платформа для поиска команды.', status: 'open', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z', skills: [{ skill_id: 2, weight: 3 }], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' }] });
     render(<CatalogPage />);
-    expect(await screen.findByRole('tablist', { name: 'Тип каталога' })).toBeInTheDocument();
-    await user.click(await screen.findByRole('tab', { name: 'Проекты' }));
-
     expect(await screen.findByRole('heading', { name: 'Matchmaker' })).toBeInTheDocument();
-    expect(screen.getByText('Платформа для поиска команды.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:8000/api/v1/projects',
-      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer access-token' }) }),
-    );
+    const card = screen.getByRole('article');
+    expect(within(card).getByText('TypeScript')).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Сохранить в избранное' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/favorites/project/7'), expect.objectContaining({ method: 'PUT' })));
+    await user.click(within(card).getByRole('button', { name: 'Убрать из избранного' }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/favorites/project/7'), expect.objectContaining({ method: 'DELETE' })));
   });
 
-  it('shows only Specialists when the project card is the only completed card', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      mode: 'project',
-      profile: { complete: false },
-      project: { complete: true },
-    }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    fetchMock.mockReset()
-      .mockResolvedValueOnce(new Response(JSON.stringify(loginResponse), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(currentUser), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        mode: 'project', profile: { complete: false }, project: { complete: true },
-      }), { status: 200 }));
-    await apiAuthService.login({ email: 'test@example.com', password: 'password123' });
-
+  it('shows people cards for project owners without a catalog switcher', async () => {
+    stubApi({ onboarding: onboarding('project', false, true), profiles: [{ user_id: 42, username: 'tester', first_name: 'Анна', last_name: 'Иванова', bio: 'Ищу проект', github_url: null, experience: '', interests: '', role_id: 4, work_format: 'remote', skills: [{ skill_id: 2, level: 4 }] }] });
     render(<CatalogPage />);
-
-    expect(await screen.findByRole('heading', { name: 'Алексей Ковалёв' })).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(await screen.findByRole('heading', { name: 'Анна Иванова' })).toBeInTheDocument();
+    expect(screen.queryByRole('tablist', { name: 'Тип каталога' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('article')).getByText('Backend-разработчик')).toBeInTheDocument();
   });
 
-  it('shows only Projects when the developer profile is the only completed card', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        mode: 'developer',
-        profile: { complete: true },
-        project: { complete: false },
-      }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    fetchMock.mockReset()
-      .mockResolvedValueOnce(new Response(JSON.stringify(loginResponse), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(currentUser), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ mode: 'developer', profile: { complete: true }, project: { complete: false } }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }));
-    await apiAuthService.login({ email: 'test@example.com', password: 'password123' });
-
+  it('shows empty state when the API returns no cards', async () => {
+    stubApi({ onboarding: onboarding('developer', true, false), projects: [] });
     render(<CatalogPage />);
-
     expect(await screen.findByText('В каталоге пока нет проектов.')).toBeInTheDocument();
-    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:8000/api/v1/projects',
-      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer access-token' }) }),
-    );
   });
 
-  it('lets the user retry when onboarding status cannot be loaded', async () => {
+  it('sends role filters and bounded pagination to the API', async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Сервис недоступен' }), { status: 503 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({
-        mode: 'developer',
-        profile: { complete: true },
-        project: { complete: false },
-      }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    fetchMock.mockReset()
-      .mockResolvedValueOnce(new Response(JSON.stringify(loginResponse), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(currentUser), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Сервис недоступен' }), { status: 503 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ mode: 'developer', profile: { complete: true }, project: { complete: false } }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify([]), { status: 200 }));
-    await apiAuthService.login({ email: 'test@example.com', password: 'password123' });
-
+    const page = Array.from({ length: 20 }, (_, index) => ({ id: index + 1, owner_id: 3, title: `Project ${index + 1}`, description: 'Project description', status: 'open', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z', skills: [], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' }));
+    const fetchMock = stubApi({ projects: page });
     render(<CatalogPage />);
+    await user.click(await screen.findByRole('button', { name: 'Роль' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => new URL(String(input)).searchParams.get('role_id') === '4')).toBe(true));
+    await user.click(await screen.findByRole('button', { name: 'Ещё' }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => new URL(String(input)).searchParams.get('offset') === '20')).toBe(true));
+  });
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Сервер временно недоступен. Попробуйте ещё раз.');
+  it('shows a retry state when project catalog fails', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubApi({ projects: json({ detail: 'Unavailable' }, 503) });
+    render(<CatalogPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Сервер временно недоступен');
     await user.click(screen.getByRole('button', { name: 'Повторить' }));
-
-    expect(await screen.findByText('В каталоге пока нет проектов.')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(5);
-  });
-
-  it('shows a recoverable error when the catalog request fails', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify(bothCardsComplete), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Сервис недоступен' }), { status: 503 }));
-    const user = userEvent.setup();
-    vi.stubGlobal('fetch', fetchMock);
-    fetchMock.mockReset()
-      .mockResolvedValueOnce(new Response(JSON.stringify(loginResponse), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(currentUser), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify(bothCardsComplete), { status: 200 }))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'Сервис недоступен' }), { status: 503 }));
-    await apiAuthService.login({ email: 'test@example.com', password: 'password123' });
-
-    render(<CatalogPage />);
-    await user.click(await screen.findByRole('tab', { name: 'Проекты' }));
-
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Сервер временно недоступен. Попробуйте ещё раз.'));
-    expect(screen.getByRole('button', { name: 'Повторить' })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/projects?')).length).toBeGreaterThan(1));
   });
 });

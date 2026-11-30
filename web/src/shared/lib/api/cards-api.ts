@@ -1,0 +1,60 @@
+import { apiRequest } from '../api-client';
+
+export type CatalogItem = { id: number; name: string };
+export type CardSkill = { skill_id: number; level: number };
+export type ProjectSkill = { skill_id: number; weight: number };
+export type PublicProfile = {
+  user_id: number; username: string; first_name: string; last_name: string; bio: string;
+  github_url: string | null; experience: string; interests: string; role_id: number | null;
+  work_format: 'remote' | 'hybrid' | 'onsite'; skills: CardSkill[];
+};
+export type Profile = PublicProfile & {
+  id: number; birth_date: string | null; visibility: 'draft' | 'published' | 'hidden';
+};
+export type Project = {
+  id: number; owner_id: number; title: string; description: string; status: string;
+  created_at: string; updated_at: string; skills: ProjectSkill[]; role_ids: number[];
+  kind: 'project' | 'company'; work_format: 'remote' | 'hybrid' | 'onsite';
+  commitment: 'full_time' | 'part_time' | 'flexible'; website_url: string | null;
+  logo_url: string | null; visibility: 'draft' | 'published' | 'hidden';
+};
+export type ProjectInput = Omit<Project, 'id' | 'owner_id' | 'status' | 'created_at' | 'updated_at'>;
+export type ProfileInput = Pick<Profile, 'first_name' | 'last_name' | 'bio' | 'birth_date' | 'github_url' | 'experience' | 'interests' | 'role_id' | 'visibility' | 'work_format'>;
+export type ProfileFilters = { q?: string; role_id?: number; skill_id?: number; work_format?: Profile['work_format']; offset?: number; limit?: number };
+export type ProjectFilters = { q?: string; role_id?: number; skill_id?: number; work_format?: Project['work_format']; kind?: Project['kind']; offset?: number; limit?: number };
+
+function queryString(values: object) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) if (value !== undefined && value !== '') params.set(key, String(value));
+  return params.toString();
+}
+
+function pageParams(offset = 0, limit = 20) {
+  return {
+    offset: Number.isFinite(offset) ? Math.max(0, Math.floor(offset)) : 0,
+    limit: Number.isFinite(limit) ? Math.max(1, Math.min(Math.floor(limit), 100)) : 20,
+  };
+}
+
+export function getRoles(signal?: AbortSignal) { return apiRequest<CatalogItem[]>('/roles?offset=0&limit=100', { signal }); }
+export function getSkills(signal?: AbortSignal) { return apiRequest<CatalogItem[]>('/skills?offset=0&limit=100', { signal }); }
+export function getProfile(signal?: AbortSignal) { return apiRequest<Profile>('/profiles/me', { signal }); }
+export function updateProfile(input: ProfileInput, signal?: AbortSignal) {
+  return apiRequest<Profile>('/profiles/me', { method: 'PATCH', body: JSON.stringify(input), signal });
+}
+export function updateProfileSkills(skills: CardSkill[], signal?: AbortSignal) {
+  return apiRequest<Profile>('/profiles/me/skills', { method: 'PUT', body: JSON.stringify({ skills }), signal });
+}
+export function getProfiles(filters: ProfileFilters = {}, signal?: AbortSignal) {
+  return apiRequest<PublicProfile[]>(`/profiles?${queryString({ ...filters, ...pageParams(filters.offset, filters.limit) })}`, { signal });
+}
+export function getProjects(filters: ProjectFilters = {}, signal?: AbortSignal) {
+  return apiRequest<Project[]>(`/projects?${queryString({ ...filters, ...pageParams(filters.offset, filters.limit) })}`, { signal });
+}
+export function getMyProject(signal?: AbortSignal) { return apiRequest<Project | null>('/projects/mine', { signal }); }
+export function createProject(input: ProjectInput, signal?: AbortSignal) {
+  return apiRequest<Project>('/projects', { method: 'POST', body: JSON.stringify(input), signal });
+}
+export function updateProject(id: number, input: ProjectInput, signal?: AbortSignal) {
+  return apiRequest<Project>(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(input), signal });
+}

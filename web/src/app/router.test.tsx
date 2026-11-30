@@ -55,7 +55,7 @@ describe('AppRouter', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
     expect(screen.getByRole('navigation', { name: 'Основная навигация' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Matchmaker' })).toHaveAttribute('href', '/feed');
     expect(screen.getByText(/Подходят тебе/i)).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('AppRouter', () => {
   });
 
   it.each([
-    ['/projects', 'Проекты'],
+    ['/projects', 'Мой проект'],
     ['/profile', 'Мой профиль'],
     ['/matches', 'Мэтчи'],
   ])('renders the protected placeholder for %s', async (path, heading) => {

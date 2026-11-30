@@ -1,13 +1,9 @@
-import { useEffect, useState } from 'react';
-import { readProfileDraft, saveProfileDraft, type ProfileDraft } from '../../../entities/profile/model/profile.types';
+import { useState } from 'react';
+import { emptyProfileDraft, type ProfileDraft } from '../../../entities/profile/model/profile.types';
 
 export function useProfileDraft() {
-  const [draft, setDraft] = useState<ProfileDraft>(() => readProfileDraft());
+  const [draft, setDraft] = useState<ProfileDraft>(emptyProfileDraft);
   const [skillInput, setSkillInput] = useState('');
-
-  useEffect(() => {
-    saveProfileDraft(draft);
-  }, [draft]);
 
   const updateDraft = <Field extends keyof ProfileDraft>(field: Field, value: ProfileDraft[Field]) => {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -30,6 +26,7 @@ export function useProfileDraft() {
 
   return {
     draft,
+    setDraft,
     skillInput,
     setSkillInput,
     updateDraft,

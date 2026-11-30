@@ -34,23 +34,29 @@ function clearCsrfToken() {
 }
 
 function errorFromResponse(path: string, status: number, detail?: string): AuthError {
+  const error = (code: AuthError['code'], message: string) => {
+    const result = new AuthError(code, message);
+    result.status = status;
+    return result;
+  };
   if (status === 409) {
+    if (path !== '/auth/register') return error('conflict', 'Запись уже существует или конфликтует с текущими данными.');
     const usernameConflict = detail?.toLowerCase().includes('username');
-    return new AuthError(
+    return error(
       usernameConflict ? 'duplicate_username' : 'duplicate_email',
       usernameConflict ? 'Это имя пользователя уже занято.' : 'Пользователь с таким email уже существует.',
     );
   }
   if (status === 400 && path === '/auth/verify-email-link') {
-    return new AuthError('verification_link_invalid', 'Ссылка недействительна или срок её действия истёк. Запросите новое письмо.');
+    return error('verification_link_invalid', 'Ссылка недействительна или срок её действия истёк. Запросите новое письмо.');
   }
-  if (status === 403 && path === '/auth/web/login') return new AuthError('email_unverified', 'Сначала подтвердите e-mail');
-  if (status === 403) return new AuthError('forbidden', 'Не удалось подтвердить запрос. Проверьте сессию и повторите.');
-  if (status === 401 && path === '/auth/web/refresh') return new AuthError('session_expired', 'Сессия завершена. Войдите снова.');
-  if (status === 401 && path !== '/auth/web/login') return new AuthError('session_expired', 'Сессия завершена. Войдите снова.');
-  if (status === 401) return new AuthError('invalid_credentials', 'Неверный e-mail или пароль');
-  if (status === 422) return new AuthError('validation_error', 'Проверьте введённые данные');
-  return new AuthError(
+  if (status === 403 && path === '/auth/web/login') return error('email_unverified', 'Сначала подтвердите e-mail');
+  if (status === 403) return error('forbidden', 'Не удалось подтвердить запрос. Проверьте сессию и повторите.');
+  if (status === 401 && path === '/auth/web/refresh') return error('session_expired', 'Сессия завершена. Войдите снова.');
+  if (status === 401 && path !== '/auth/web/login') return error('session_expired', 'Сессия завершена. Войдите снова.');
+  if (status === 401) return error('invalid_credentials', 'Неверный e-mail или пароль');
+  if (status === 422) return error('validation_error', 'Проверьте введённые данные');
+  return error(
     'network_error',
     status === 0 ? 'Не удалось подключиться к серверу. Проверьте, что backend запущен.' : 'Сервер временно недоступен. Попробуйте ещё раз.',
   );
@@ -125,7 +131,7 @@ export async function apiAuthRequest<T>(path: string, init: RequestInit = {}): P
   if (!token) token = await refreshAccessToken();
   const send = (bearer: string) => fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    headers: { Accept: 'application/json', Authorization: `Bearer ${bearer}`, ...init.headers },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}`, ...init.headers },
   });
   let response = await send(token);
   if (response.status === 401) {

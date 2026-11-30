@@ -191,7 +191,7 @@ describe('auth pages', () => {
     await user.type(screen.getByLabelText(/подтвердите пароль/i), 'password123');
     await user.click(screen.getByRole('button', { name: /зарегистрироваться/i }));
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
     expect(JSON.parse(localStorage.getItem('matchmaker:v1:users') ?? '[]')[0].onboardingMode).toBe('project');
   });
 
@@ -217,7 +217,7 @@ describe('auth pages', () => {
     await user.type(screen.getByLabelText(/^пароль$/i), 'password123');
     await user.click(screen.getByRole('button', { name: /войти/i }));
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
   });
 
   it('redirects a user to /feed after login', async () => {
@@ -270,7 +270,7 @@ describe('auth pages', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
   });
 
   it('shows auth errors from the provider on the login form', async () => {

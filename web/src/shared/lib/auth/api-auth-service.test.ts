@@ -62,6 +62,18 @@ describe('apiAuthService web session', () => {
     expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer new' });
   });
 
+  it('sends JSON content type for authenticated card writes', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthRequest } = await import('./api-auth-service');
+
+    await apiAuthRequest('/profiles/me', { method: 'PATCH', body: JSON.stringify({ bio: 'Profile' }) });
+
+    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ 'Content-Type': 'application/json' });
+  });
+
   it('clears the in-memory access token when refresh fails', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'old', csrf_token: 'csrf-old' }), { status: 200 }))

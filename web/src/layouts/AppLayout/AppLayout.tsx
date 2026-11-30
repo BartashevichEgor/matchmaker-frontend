@@ -15,6 +15,7 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/matches', label: 'Matches', displayLabel: 'Мэтчи', icon: 'matches', exact: true },
   { path: '/chat/demo', label: 'Chat', displayLabel: 'Чаты', icon: 'chat' },
   { path: '/profile', label: 'Profile', displayLabel: 'Профиль', icon: 'profile' },
+  { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'projects', exact: true },
 ];
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS;

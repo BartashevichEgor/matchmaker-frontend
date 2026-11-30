@@ -15,8 +15,8 @@ describe('profile and catalog interactions', () => {
       </MemoryRouter>,
     );
 
-    await user.type(screen.getByLabelText('Имя *'), 'Анна');
-    await user.click(screen.getByRole('button', { name: 'Фото и о себе · необязательно' }));
+    await user.type(await screen.findByLabelText('Имя *'), 'Анна');
+    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
     expect(screen.getByRole('button', { name: 'Добавить фото' })).toHaveTextContent('А');
 
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
@@ -25,29 +25,19 @@ describe('profile and catalog interactions', () => {
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
     await user.type(screen.getByPlaceholderText('Добавить навык'), 'React');
     await user.click(screen.getByRole('button', { name: 'Добавить навык' }));
-    expect(screen.getByText('React')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Удалить навык React' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Удалить навык React' }));
-    expect(screen.queryByText('React')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Удалить навык React' })).not.toBeInTheDocument();
   });
 
-  it('opens the related fields in profile creation and catalog filters', async () => {
+  it('opens the catalog role filter', async () => {
     const user = userEvent.setup();
-
-    const { unmount } = render(
-      <MemoryRouter initialEntries={['/profile/create?step=2']}>
-        <CreateProfilePage />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByLabelText('Уровень образования')).not.toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Образование' }));
-    expect(screen.getByLabelText('Уровень образования')).toBeVisible();
-    unmount();
-
     render(<CatalogPage />);
-    expect(screen.getByPlaceholderText('От 1 года')).not.toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Дополнительно' }));
-    expect(screen.getByPlaceholderText('От 1 года')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Найти проект' })).toBeInTheDocument();
+    const roleFilter = screen.getByRole('button', { name: 'Роль' });
+    expect(roleFilter).toHaveAttribute('aria-expanded', 'false');
+    await user.click(roleFilter);
+    expect(screen.getByRole('combobox', { name: 'Роль' })).toBeVisible();
   });
 });

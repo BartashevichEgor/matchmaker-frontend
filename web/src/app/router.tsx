@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './providers/ProtectedRoute';
+import { OnboardingRedirect } from './providers/OnboardingRedirect';
 import { AppLayout } from '../layouts/AppLayout/AppLayout';
 import { HomePage } from '../pages/home/HomePage';
 import { LoginPage } from '../pages/login/LoginPage';
@@ -10,6 +11,9 @@ import { CatalogPage } from '../pages/catalog/CatalogPage';
 import { ProfilePage } from '../pages/profile/ProfilePage';
 import { CreateProfilePage } from '../pages/profile/CreateProfilePage';
 import { ChatPage } from '../pages/chat/ChatPage';
+import { ProjectsPage } from '../pages/projects/ProjectsPage';
+import { CreateProjectPage } from '../pages/projects/CreateProjectPage';
+import { FavoritesPage } from '../pages/favorites/FavoritesPage';
 import { SectionPlaceholder } from '../shared/ui/SectionPlaceholder';
 
 export function AppRouter() {
@@ -25,7 +29,7 @@ export function AppRouter() {
       <Route
         element={
           <ProtectedRoute>
-            <AppLayout />
+            <OnboardingRedirect><AppLayout /></OnboardingRedirect>
           </ProtectedRoute>
         }
       >
@@ -33,12 +37,9 @@ export function AppRouter() {
           <Route index element={<CatalogPage />} />
         </Route>
 
-        <Route path="/projects">
-          <Route
-            index
-            element={<SectionPlaceholder title="Проекты" description="Раздел с проектами находится в разработке." />}
-          />
-        </Route>
+        <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/projects/create" element={<CreateProjectPage />} />
+        <Route path="/favorites" element={<FavoritesPage />} />
 
         <Route path="/profile">
           <Route index element={<ProfilePage />} />

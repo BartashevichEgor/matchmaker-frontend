@@ -1,0 +1,64 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ApiClientError } from '../../shared/lib/api-client';
+import { createProject, getMyProject, getRoles, getSkills, updateProject, type CatalogItem, type Project } from '../../shared/lib/api/cards-api';
+
+export function CreateProjectPage() {
+  const [search] = useSearchParams();
+  const edit = search.get('edit') === '1';
+  const navigate = useNavigate();
+  const [mine, setMine] = useState<Project | null>(null);
+  const [roles, setRoles] = useState<CatalogItem[]>([]);
+  const [skills, setSkills] = useState<CatalogItem[]>([]);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [roleIds, setRoleIds] = useState<number[]>([]);
+  const [skillIds, setSkillIds] = useState<number[]>([]);
+  const [visibility, setVisibility] = useState<'draft' | 'published' | 'hidden'>('draft');
+  const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
+  const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([getMyProject(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([project, roleList, skillList]) => {
+      setMine(project); setRoles(roleList); setSkills(skillList);
+      if (project && edit) {
+        setTitle(project.title); setDescription(project.description); setRoleIds(project.role_ids);
+        setSkillIds(project.skills.map((skill) => skill.skill_id)); setVisibility(project.visibility); setWorkFormat(project.work_format);
+      }
+      setState('ready');
+    }).catch((reason: unknown) => {
+      if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить карточку.'); setState('error'); }
+    });
+    return () => controller.abort();
+  }, [edit]);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault(); setState('saving'); setError('');
+    if (!roleIds.length && !skillIds.length) { setState('ready'); setError('Выберите хотя бы одну роль или навык для карточки.'); return; }
+    const input = { title: title.trim(), description: description.trim(), skills: skillIds.map((skill_id) => ({ skill_id, weight: 3 })), role_ids: roleIds, kind: mine?.kind ?? 'project' as const, work_format: workFormat, commitment: mine?.commitment ?? 'flexible' as const, website_url: mine?.website_url ?? null, logo_url: mine?.logo_url ?? null, visibility };
+    try {
+      if (mine) await updateProject(mine.id, input); else await createProject(input);
+      navigate('/projects', { replace: true });
+    } catch (reason) {
+      setState('ready');
+      setError(reason instanceof ApiClientError && reason.status === 409 ? 'У аккаунта уже есть карточка проекта. Обновите страницу и отредактируйте существующую.' : reason instanceof Error ? reason.message : 'Не удалось сохранить карточку.');
+    }
+  };
+
+  if (state === 'loading') return <p role="status">Загружаем форму…</p>;
+  if (state === 'error') return <div role="alert"><p>{error}</p><Link to="/projects">Вернуться к проекту</Link></div>;
+  if (mine && !edit) return <section className="profile-page"><h1>Карточка проекта уже создана</h1><p>{mine.title}</p><Link className="button button-secondary" to="/projects">Открыть карточку</Link><Link className="button button-primary" to="/projects/create?edit=1">Редактировать</Link></section>;
+  return <section className="create-profile-page"><form className="create-profile-form" onSubmit={(event) => void submit(event)}>
+    <h1>{mine ? 'Редактирование проекта' : 'Создание карточки проекта'}</h1>
+    <label className="create-profile-field"><span>Название *</span><input required minLength={3} maxLength={150} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
+    <label className="create-profile-field"><span>Описание *</span><textarea required minLength={10} maxLength={10000} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+    <label className="create-profile-field"><span>Формат работы</span><select value={workFormat} onChange={(event) => setWorkFormat(event.target.value as typeof workFormat)}><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
+    <label className="create-profile-field"><span>Публикация</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="draft">Черновик</option><option value="published">Опубликован</option><option value="hidden">Скрыт</option></select></label>
+    <fieldset className="create-profile-field"><legend>Ищем роли</legend>{roles.map((role) => <label key={role.id}><input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => setRoleIds((ids) => ids.includes(role.id) ? ids.filter((id) => id !== role.id) : [...ids, role.id])} /> {role.name}</label>)}</fieldset>
+    <fieldset className="create-profile-field"><legend>Навыки проекта</legend>{skills.map((skill) => <label key={skill.id}><input type="checkbox" checked={skillIds.includes(skill.id)} onChange={() => setSkillIds((ids) => ids.includes(skill.id) ? ids.filter((id) => id !== skill.id) : [...ids, skill.id])} /> {skill.name}</label>)}</fieldset>
+    {error ? <p role="alert">{error}</p> : null}
+    <button className="button button-primary" type="submit" disabled={state === 'saving'}>{state === 'saving' ? 'Сохраняем…' : 'Сохранить проект'}</button>
+  </form></section>;
+}

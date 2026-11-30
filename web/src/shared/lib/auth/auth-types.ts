@@ -41,11 +41,13 @@ export type AuthErrorCode =
   | 'forbidden'
   | 'network_error'
   | 'storage_unavailable'
-  | 'validation_error';
+  | 'validation_error'
+  | 'conflict';
 
 export class AuthError extends Error {
   code: AuthErrorCode;
   cause?: unknown;
+  status?: number;
 
   constructor(code: AuthErrorCode, message: string, cause?: unknown) {
     super(message);
