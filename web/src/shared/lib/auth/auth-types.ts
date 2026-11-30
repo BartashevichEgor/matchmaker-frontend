@@ -3,6 +3,7 @@ export type User = {
   username: string;
   email: string;
   createdAt: string;
+  onboardingMode?: 'developer' | 'project';
 };
 
 export type CredentialsInput = {
@@ -12,6 +13,7 @@ export type CredentialsInput = {
 
 export type RegisterInput = CredentialsInput & {
   username: string;
+  mode: 'developer' | 'project';
 };
 
 export type RegisterFormInput = RegisterInput & {
@@ -22,6 +24,8 @@ export type AuthService = {
   register(input: RegisterInput): Promise<User>;
   login(input: CredentialsInput): Promise<User>;
   verifyEmail(email: string, code: string): Promise<void>;
+  verifyEmailLink(email: string, token: string): Promise<void>;
+  resendVerification(email: string): Promise<void>;
   logout(): Promise<void>;
   getCurrentUser(): Promise<User | null>;
 };
@@ -31,6 +35,10 @@ export type AuthErrorCode =
   | 'duplicate_username'
   | 'invalid_credentials'
   | 'email_unverified'
+  | 'verification_link_invalid'
+  | 'session_expired'
+  | 'session_changed'
+  | 'forbidden'
   | 'network_error'
   | 'storage_unavailable'
   | 'validation_error';

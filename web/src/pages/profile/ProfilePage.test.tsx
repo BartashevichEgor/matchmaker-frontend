@@ -20,6 +20,8 @@ describe('ProfilePage', () => {
       login: vi.fn(),
       register: vi.fn(),
       verifyEmail: vi.fn(),
+      verifyEmailLink: vi.fn(),
+      resendVerification: vi.fn(),
       logout: vi.fn().mockResolvedValue(undefined),
     };
 

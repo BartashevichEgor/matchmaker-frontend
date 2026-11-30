@@ -94,6 +94,7 @@ export function AuthForm({
   const passwordId = useId();
   const confirmPasswordId = useId();
   const [username, setUsername] = useState('');
+  const [modeChoice, setModeChoice] = useState<'developer' | 'project'>('developer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -135,7 +136,7 @@ export function AuthForm({
     clearExternalError();
 
     if (mode === 'register') {
-      const validationResult = registerFormSchema.safeParse({ username, email, password, confirmPassword });
+      const validationResult = registerFormSchema.safeParse({ username, email, password, confirmPassword, mode: modeChoice });
 
       if (!validationResult.success) {
         setFieldErrors(getFieldErrors(validationResult.error.issues));
@@ -213,6 +214,20 @@ export function AuthForm({
             </p>
           ) : null}
         </div>
+      ) : null}
+
+      {mode === 'register' ? (
+        <fieldset className="auth-form__field auth-form__account-mode">
+          <legend>Я хочу найти</legend>
+          <label>
+            <input type="radio" name="registration-mode" value="developer" checked={modeChoice === 'developer'} onChange={() => setModeChoice('developer')} />
+            Команду или проект
+          </label>
+          <label>
+            <input type="radio" name="registration-mode" value="project" checked={modeChoice === 'project'} onChange={() => setModeChoice('project')} />
+            Участников в проект
+          </label>
+        </fieldset>
       ) : null}
 
       <div className="auth-form__field">

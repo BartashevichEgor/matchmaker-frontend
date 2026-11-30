@@ -1,47 +1,59 @@
 import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type User } from './auth-types';
-import { normalizeEmail, normalizeUsername } from './auth-schemas';
+import { normalizeEmail, normalizeUsername, registerInputSchema } from './auth-schemas';
 
-type TokenPayload = { access_token: string; refresh_token: string };
+type WebTokens = { access_token: string; csrf_token: string };
 type ApiError = { detail?: string };
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '');
-const TOKENS_STORAGE_KEY = 'matchmaker:v1:tokens';
+let accessToken: string | null = null;
+let refreshPromise: Promise<string> | null = null;
+const CSRF_STORAGE_KEY = 'matchmaker:v1:csrf';
+const AUTH_CHANGE_STORAGE_KEY = 'matchmaker:v1:auth-change';
+export const AUTH_SESSION_CHANGED_EVENT = 'matchmaker:auth-session-changed';
+let sessionChangedInAnotherTab = false;
+if (typeof window !== 'undefined') {
+  try { window.localStorage.removeItem('matchmaker:v1:tokens'); } catch { /* Storage may be disabled. */ }
+  window.addEventListener('storage', (event) => {
+    if (event.key !== AUTH_CHANGE_STORAGE_KEY) return;
+    accessToken = null;
+    sessionChangedInAnotherTab = true;
+    window.dispatchEvent(new Event(AUTH_SESSION_CHANGED_EVENT));
+  });
+}
 
-function readTokens(): TokenPayload | null {
+function csrfToken() {
   try {
-    const value = window.localStorage.getItem(TOKENS_STORAGE_KEY);
-    if (!value) return null;
-    const parsed = JSON.parse(value) as Partial<TokenPayload>;
-    return typeof parsed.access_token === 'string' && typeof parsed.refresh_token === 'string' ? parsed as TokenPayload : null;
-  } catch (error) {
-    throw new AuthError('storage_unavailable', 'Локальное хранилище недоступно', error);
+    return window.localStorage.getItem(CSRF_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
   }
 }
 
-/**
- * Returns the current bearer token for authenticated API requests outside the
- * auth flow. Keeping the storage format here prevents feature clients from
- * depending on the localStorage key directly.
- */
-export function getApiAccessToken(): string | null {
-  return readTokens()?.access_token ?? null;
+function clearCsrfToken() {
+  try { window.localStorage.removeItem(CSRF_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
 
-function writeTokens(tokens: TokenPayload | null) {
-  try {
-    if (tokens) window.localStorage.setItem(TOKENS_STORAGE_KEY, JSON.stringify(tokens));
-    else window.localStorage.removeItem(TOKENS_STORAGE_KEY);
-  } catch (error) {
-    throw new AuthError('storage_unavailable', 'Локальное хранилище недоступно', error);
+function errorFromResponse(path: string, status: number, detail?: string): AuthError {
+  if (status === 409) {
+    const usernameConflict = detail?.toLowerCase().includes('username');
+    return new AuthError(
+      usernameConflict ? 'duplicate_username' : 'duplicate_email',
+      usernameConflict ? 'Это имя пользователя уже занято.' : 'Пользователь с таким email уже существует.',
+    );
   }
-}
-
-function errorFromResponse(status: number, detail?: string): AuthError {
-  if (status === 409) return new AuthError(detail?.toLowerCase().includes('username') ? 'duplicate_username' : 'duplicate_email', detail ?? 'Такой пользователь уже существует');
-  if (status === 403) return new AuthError('email_unverified', 'Сначала подтвердите e-mail');
+  if (status === 400 && path === '/auth/verify-email-link') {
+    return new AuthError('verification_link_invalid', 'Ссылка недействительна или срок её действия истёк. Запросите новое письмо.');
+  }
+  if (status === 403 && path === '/auth/web/login') return new AuthError('email_unverified', 'Сначала подтвердите e-mail');
+  if (status === 403) return new AuthError('forbidden', 'Не удалось подтвердить запрос. Проверьте сессию и повторите.');
+  if (status === 401 && path === '/auth/web/refresh') return new AuthError('session_expired', 'Сессия завершена. Войдите снова.');
+  if (status === 401 && path !== '/auth/web/login') return new AuthError('session_expired', 'Сессия завершена. Войдите снова.');
   if (status === 401) return new AuthError('invalid_credentials', 'Неверный e-mail или пароль');
   if (status === 422) return new AuthError('validation_error', 'Проверьте введённые данные');
-  return new AuthError('network_error', detail ?? 'Сервер временно недоступен. Попробуйте ещё раз.');
+  return new AuthError(
+    'network_error',
+    status === 0 ? 'Не удалось подключиться к серверу. Проверьте, что backend запущен.' : 'Сервер временно недоступен. Попробуйте ещё раз.',
+  );
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -49,68 +61,161 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
       ...init,
-      headers: { 'Content-Type': 'application/json', ...init.headers },
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init.headers },
     });
-  } catch (error) {
-    throw new AuthError('network_error', 'Не удалось подключиться к серверу. Проверьте, что backend запущен.', error);
+  } catch {
+    throw errorFromResponse(path, 0, undefined);
   }
-
   const body = await response.json().catch(() => ({})) as ApiError & T;
-  if (!response.ok) throw errorFromResponse(response.status, body.detail);
+  if (!response.ok) throw errorFromResponse(path, response.status, body.detail);
+  return body as T;
+}
+
+function updateAccessToken(tokens: WebTokens) {
+  try {
+    window.localStorage.setItem(CSRF_STORAGE_KEY, tokens.csrf_token);
+  } catch (error) {
+    throw new AuthError('storage_unavailable', 'Не удалось сохранить данные сессии в этом окне.', error);
+  }
+  accessToken = tokens.access_token;
+  return accessToken;
+}
+
+export function getApiAccessToken(): string | null {
+  return accessToken;
+}
+
+function notifyOtherTabs() {
+  try {
+    window.localStorage.setItem(AUTH_CHANGE_STORAGE_KEY, `${Date.now()}:${Math.random()}`);
+  } catch { /* Cross-tab notification is best effort. */ }
+}
+
+export async function refreshAccessToken(): Promise<string> {
+  if (sessionChangedInAnotherTab) {
+    throw new AuthError('session_changed', 'Сессия изменилась в другой вкладке. Войдите снова.');
+  }
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = request<WebTokens>('/auth/web/refresh', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'X-CSRF-Token': csrfToken() },
+  }).then((tokens) => {
+    if (sessionChangedInAnotherTab) {
+      throw new AuthError('session_changed', 'Сессия изменилась в другой вкладке. Войдите снова.');
+    }
+    return updateAccessToken(tokens);
+  }).catch((error: unknown) => {
+    accessToken = null;
+    if (error instanceof AuthError && error.code === 'session_expired') {
+      clearCsrfToken();
+    }
+    throw error;
+  }).finally(() => {
+    refreshPromise = null;
+  });
+  return refreshPromise;
+}
+
+export async function apiAuthRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  if (sessionChangedInAnotherTab) {
+    throw new AuthError('session_changed', 'Сессия изменилась в другой вкладке. Войдите снова.');
+  }
+  let token = accessToken;
+  if (!token) token = await refreshAccessToken();
+  const send = (bearer: string) => fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: { Accept: 'application/json', Authorization: `Bearer ${bearer}`, ...init.headers },
+  });
+  let response = await send(token);
+  if (response.status === 401) {
+    token = await refreshAccessToken();
+    response = await send(token);
+  }
+  const body = await response.json().catch(() => ({})) as ApiError & T;
+  if (!response.ok) {
+    if (response.status === 401) accessToken = null;
+    throw errorFromResponse(path, response.status, body.detail);
+  }
   return body as T;
 }
 
 async function register(input: RegisterInput): Promise<User> {
+  const parsed = registerInputSchema.safeParse({
+    ...input, username: normalizeUsername(input.username), email: normalizeEmail(input.email),
+  });
+  if (!parsed.success) {
+    throw new AuthError('validation_error', parsed.error.issues[0]?.message ?? 'Проверьте введённые данные');
+  }
+  const values = parsed.data;
   await request('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ username: normalizeUsername(input.username), email: normalizeEmail(input.email), password: input.password }),
+    body: JSON.stringify({
+      username: values.username, email: values.email, password: values.password, mode: values.mode,
+    }),
   });
-  // Registration does not authenticate a real user before e-mail verification.
-  // The empty id is a private AuthProvider signal: route to verification rather
-  // than creating a client session.
-  return { id: '', username: normalizeUsername(input.username), email: normalizeEmail(input.email), createdAt: '' };
+  return { id: '', username: values.username, email: values.email, createdAt: '', onboardingMode: values.mode };
 }
 
 async function verifyEmail(email: string, code: string): Promise<void> {
   await request('/auth/verify-email', { method: 'POST', body: JSON.stringify({ email: normalizeEmail(email), code }) });
 }
 
-async function getCurrentUserOrThrow(accessToken: string): Promise<User> {
-  return request<User>('/auth/session', { headers: { Authorization: `Bearer ${accessToken}` } });
+async function verifyEmailLink(email: string, token: string): Promise<void> {
+  await request('/auth/verify-email-link', { method: 'POST', body: JSON.stringify({ email: normalizeEmail(email), token }) });
+}
+
+async function resendVerification(email: string): Promise<void> {
+  await request('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email: normalizeEmail(email) }) });
 }
 
 async function login(input: CredentialsInput): Promise<User> {
-  const tokens = await request<TokenPayload>('/auth/login', {
-    method: 'POST',
+  const tokens = await request<WebTokens>('/auth/web/login', {
+    method: 'POST', credentials: 'include',
     body: JSON.stringify({ email: normalizeEmail(input.email), password: input.password }),
   });
-  writeTokens(tokens);
+  sessionChangedInAnotherTab = false;
+  notifyOtherTabs();
   try {
-    return await getCurrentUserOrThrow(tokens.access_token);
+    updateAccessToken(tokens);
+    const user = await getCurrentUserOrThrow();
+    return user;
   } catch (error) {
-    writeTokens(null);
+    accessToken = null;
     throw error;
   }
 }
 
+async function getCurrentUserOrThrow(): Promise<User> {
+  return apiAuthRequest<User>('/auth/session');
+}
+
 async function getCurrentUser(): Promise<User | null> {
-  const tokens = readTokens();
-  if (!tokens) return null;
   try {
-    return await getCurrentUserOrThrow(tokens.access_token);
+    await refreshAccessToken();
+    return await getCurrentUserOrThrow();
   } catch (error) {
-    if (error instanceof AuthError && error.code === 'invalid_credentials') writeTokens(null);
+    accessToken = null;
+    if (error instanceof AuthError && error.code === 'session_expired') return null;
     throw error;
   }
 }
 
 async function logout(): Promise<void> {
-  const tokens = readTokens();
   try {
-    if (tokens) await request('/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${tokens.access_token}` } });
+    await request('/auth/web/logout', {
+      method: 'POST', credentials: 'include', headers: { 'X-CSRF-Token': csrfToken() },
+    });
+    clearCsrfToken();
+  } catch (error) {
+    if (error instanceof AuthError && error.code === 'session_expired') {
+      clearCsrfToken();
+    }
+    throw error;
   } finally {
-    writeTokens(null);
+    accessToken = null;
   }
+  notifyOtherTabs();
 }
 
-export const apiAuthService: AuthService = { register, verifyEmail, login, logout, getCurrentUser };
+export const apiAuthService: AuthService = { register, verifyEmail, verifyEmailLink, resendVerification, login, logout, getCurrentUser };

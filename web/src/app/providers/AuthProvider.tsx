@@ -8,15 +8,19 @@ import {
   type User,
 } from '../../shared/lib/auth/auth-types';
 import { mockAuthService } from '../../shared/lib/auth/mock-auth-service';
+import { AUTH_SESSION_CHANGED_EVENT } from '../../shared/lib/auth/api-auth-service';
 
 type AuthContextValue = {
   user: User | null;
   isInitialized: boolean;
   authError: string | null;
   authErrorCode: AuthErrorCode | null;
+  retrySession: () => Promise<void>;
   login: (input: CredentialsInput) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
   verifyEmail: (email: string, code: string) => Promise<void>;
+  verifyEmailLink: (email: string, token: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<void>;
   logout: () => Promise<void>;
   clearAuthError: () => void;
 };
@@ -85,12 +89,38 @@ export function AuthProvider({
     };
   }, [authService]);
 
+  useEffect(() => {
+    const handleSessionChanged = () => {
+      setUser(null);
+      setAuthError('Сессия изменилась в другой вкладке. Войдите снова.');
+      setAuthErrorCode('session_changed');
+    };
+
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
+  }, []);
+
   const contextValue = useMemo<AuthContextValue>(
     () => ({
       user,
       isInitialized,
       authError,
       authErrorCode,
+      retrySession: async () => {
+        setIsInitialized(false);
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          setUser(await authService.getCurrentUser());
+        } catch (error) {
+          setUser(null);
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+        } finally {
+          setIsInitialized(true);
+        }
+      },
       clearAuthError: () => {
         setAuthError(null);
         setAuthErrorCode(null);
@@ -133,6 +163,30 @@ export function AuthProvider({
         setAuthErrorCode(null);
         try {
           await authService.verifyEmail(email, code);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      verifyEmailLink: async (email: string, token: string) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.verifyEmailLink(email, token);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      resendVerification: async (email: string) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.resendVerification(email);
         } catch (error) {
           const details = getErrorDetails(error);
           setAuthError(details.message);

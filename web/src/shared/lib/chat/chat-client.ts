@@ -1,4 +1,4 @@
-type StoredTokens = { access_token: string };
+import { getApiAccessToken } from '../auth/api-auth-service';
 
 export type ChatMessage = {
   id: string;
@@ -6,15 +6,12 @@ export type ChatMessage = {
   sentAt: string;
 };
 
-const TOKEN_STORAGE_KEY = 'matchmaker:v1:tokens';
 const CHAT_URL = import.meta.env.VITE_CHAT_WS_URL ?? 'ws://127.0.0.1:8010/ws';
 
 function getAccessToken() {
-  const raw = window.localStorage.getItem(TOKEN_STORAGE_KEY);
-  if (!raw) throw new Error('Сначала войдите в аккаунт.');
-  const tokens = JSON.parse(raw) as Partial<StoredTokens>;
-  if (!tokens.access_token) throw new Error('Сессия устарела. Войдите повторно.');
-  return tokens.access_token;
+  const token = getApiAccessToken();
+  if (!token) throw new Error('Сессия устарела. Войдите повторно.');
+  return token;
 }
 
 export function connectToChat(matchId: string, onMessage: (message: ChatMessage) => void, onError: (message: string) => void) {

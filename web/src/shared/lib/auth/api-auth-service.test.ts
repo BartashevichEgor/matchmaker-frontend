@@ -1,0 +1,203 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const originalFetch = globalThis.fetch;
+
+afterEach(() => vi.stubGlobal('fetch', originalFetch));
+
+beforeEach(() => {
+  vi.resetModules();
+  localStorage.clear();
+  sessionStorage.clear();
+});
+
+describe('apiAuthService web session', () => {
+  it('sends registration mode and keeps web tokens out of localStorage', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'sent' }), { status: 201 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        access_token: 'memory-access', token_type: 'bearer', expires_in: 900, csrf_token: 'csrf-value',
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        id: '1', username: 'name', email: 'dev@example.com', onboardingMode: 'project', createdAt: '2026-01-01T00:00:00Z',
+      }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, getApiAccessToken } = await import('./api-auth-service');
+
+    await apiAuthService.register({ username: 'name', email: 'dev@example.com', password: 'password123', mode: 'project' });
+    await apiAuthService.login({ email: 'dev@example.com', password: 'password123' });
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toMatchObject({ mode: 'project' });
+    expect(fetchMock.mock.calls[1][0]).toContain('/auth/web/login');
+    expect(fetchMock.mock.calls[1][1]).toMatchObject({ credentials: 'include' });
+    expect(getApiAccessToken()).toBe('memory-access');
+    expect(localStorage.getItem('matchmaker:v1:tokens')).toBeNull();
+    expect(localStorage.getItem('matchmaker:v1:csrf')).toBe('csrf-value');
+  });
+
+  it('rejects unsupported registration modes before making a request', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService } = await import('./api-auth-service');
+
+    await expect(apiAuthService.register({
+      username: 'name', email: 'dev@example.com', password: 'password123', mode: 'both' as 'developer',
+    })).rejects.toMatchObject({ code: 'validation_error' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('refreshes once after 401 and retries the authenticated request once', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'old', csrf_token: 'csrf-old' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'n', email: 'a@b.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'expired' }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'new', csrf_token: 'csrf-new' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, apiAuthRequest } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+
+    await expect(apiAuthRequest('/profiles')).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock.mock.calls[3][0]).toContain('/auth/web/refresh');
+    expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer new' });
+  });
+
+  it('clears the in-memory access token when refresh fails', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'old', csrf_token: 'csrf-old' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'n', email: 'a@b.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'expired' }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'invalid refresh' }), { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, apiAuthRequest, getApiAccessToken } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+
+    await expect(apiAuthRequest('/profiles')).rejects.toThrow();
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(getApiAccessToken()).toBeNull();
+  });
+
+  it('sends verification code, link and resend credentials only in POST bodies', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValue(new Response(JSON.stringify({ message: 'ok' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService } = await import('./api-auth-service');
+
+    await apiAuthService.verifyEmail(' User@Example.com ', '123456');
+    await apiAuthService.verifyEmailLink('User@Example.com', 'opaque-secret');
+    await apiAuthService.resendVerification(' User@Example.com ');
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining('/auth/verify-email'),
+      expect.stringContaining('/auth/verify-email-link'),
+      expect.stringContaining('/auth/resend-verification'),
+    ]);
+    expect(fetchMock.mock.calls.map(([, init]) => JSON.parse(init?.body as string))).toEqual([
+      { email: 'user@example.com', code: '123456' },
+      { email: 'user@example.com', token: 'opaque-secret' },
+      { email: 'user@example.com' },
+    ]);
+  });
+
+  it('logs out through the web cookie endpoint and clears client session state', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'active', csrf_token: 'csrf-value' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'n', email: 'a@b.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'Session ended.' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, getApiAccessToken } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+
+    await apiAuthService.logout();
+    expect(fetchMock.mock.calls[2][0]).toContain('/auth/web/logout');
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({
+      credentials: 'include', headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-value' }),
+    });
+    expect(getApiAccessToken()).toBeNull();
+    expect(localStorage.getItem('matchmaker:v1:csrf')).toBeNull();
+  });
+
+  it('keeps the refresh CSRF value after a temporary server failure', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'active', csrf_token: 'csrf-value' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'n', email: 'a@b.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'expired' }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'temporarily unavailable' }), { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, apiAuthRequest, getApiAccessToken } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+
+    await expect(apiAuthRequest('/profiles')).rejects.toThrow();
+    expect(getApiAccessToken()).toBeNull();
+    expect(localStorage.getItem('matchmaker:v1:csrf')).toBe('csrf-value');
+  });
+
+  it('keeps CSRF state and does not report a refresh 403 as an unverified email', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'active', csrf_token: 'csrf-value' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'n', email: 'a@b.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'csrf mismatch' }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'origin rejected' }), { status: 403 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, apiAuthRequest } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+
+    await expect(apiAuthRequest('/profiles')).rejects.toMatchObject({ code: 'forbidden' });
+    expect(localStorage.getItem('matchmaker:v1:csrf')).toBe('csrf-value');
+  });
+
+  it('invalidates the in-memory session after a cross-tab session change', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'active', csrf_token: 'csrf-value' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'n', email: 'a@b.com', createdAt: 'now' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, apiAuthRequest, getApiAccessToken } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+
+    window.dispatchEvent(new StorageEvent('storage', { key: 'matchmaker:v1:auth-change', newValue: 'changed' }));
+
+    expect(getApiAccessToken()).toBeNull();
+    await expect(apiAuthRequest('/profiles')).rejects.toMatchObject({ code: 'session_changed' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('notifies other tabs as soon as login succeeds, even if session lookup fails', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'new-account', csrf_token: 'csrf-new' }), { status: 200 }))
+      .mockImplementationOnce(async () => {
+        expect(localStorage.getItem('matchmaker:v1:auth-change')).not.toBeNull();
+        return new Response(JSON.stringify({ detail: 'temporarily unavailable' }), { status: 503 });
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService } = await import('./api-auth-service');
+
+    await expect(apiAuthService.login({ email: 'new@example.com', password: 'password123' }))
+      .rejects.toMatchObject({ code: 'network_error' });
+    expect(localStorage.getItem('matchmaker:v1:auth-change')).not.toBeNull();
+  });
+
+  it('treats expired refresh as a guest but propagates temporary session lookup failures', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'expired' }), { status: 401 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService } = await import('./api-auth-service');
+    await expect(apiAuthService.getCurrentUser()).resolves.toBeNull();
+
+    vi.resetModules();
+    const unavailableFetch = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'temporarily unavailable' }), { status: 503 }));
+    vi.stubGlobal('fetch', unavailableFetch);
+    const unavailableService = await import('./api-auth-service');
+    await expect(unavailableService.apiAuthService.getCurrentUser()).rejects.toMatchObject({ code: 'network_error' });
+  });
+
+  it('does not expose server error details to the UI', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: 'database password should not be exposed' }), { status: 500 }),
+    ));
+    const { apiAuthService } = await import('./api-auth-service');
+
+    await expect(apiAuthService.resendVerification('user@example.com'))
+      .rejects.toMatchObject({ code: 'network_error', message: 'Сервер временно недоступен. Попробуйте ещё раз.' });
+  });
+});

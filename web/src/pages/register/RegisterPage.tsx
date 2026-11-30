@@ -15,7 +15,7 @@ export function RegisterPage() {
   const handleSubmit = async (input: RegisterInput) => {
     const createdUser = await register(input);
     navigate(
-      createdUser.id ? '/feed' : `/verify-email?email=${encodeURIComponent(input.email.trim().toLowerCase())}`,
+      createdUser.id ? '/feed' : `/verify-email?email=${encodeURIComponent(input.email.trim().toLowerCase())}&mode=${input.mode}`,
       { replace: true },
     );
   };

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { AuthProvider, useAuth } from './AuthProvider';
 import { ProtectedRoute } from './ProtectedRoute';
 import type { AuthService, User } from '../../shared/lib/auth/auth-types';
@@ -95,6 +96,31 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(screen.getByText(/feed content/i)).toBeInTheDocument());
   });
 
+  it('clears the current user when another tab changes the shared session', async () => {
+    localStorage.setItem(
+      'matchmaker:v1:users',
+      JSON.stringify([
+        { id: 'user-1', email: 'test@example.com', password: 'password123', createdAt: '2026-01-01T00:00:00.000Z' },
+      ]),
+    );
+    localStorage.setItem('matchmaker:v1:session', JSON.stringify({ userId: 'user-1' }));
+
+    render(
+      <MemoryRouter initialEntries={['/feed']}>
+        <AuthProvider>
+          <Routes>
+            <Route path="/feed" element={<ProtectedRoute><div>feed content</div></ProtectedRoute>} />
+            <Route path="/login" element={<div>login page</div>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByText('feed content')).toBeInTheDocument());
+    act(() => window.dispatchEvent(new Event('matchmaker:auth-session-changed')));
+    await waitFor(() => expect(screen.getByText('login page')).toBeInTheDocument());
+  });
+
   it('shows a storage unavailable error in the UI when localStorage cannot be accessed', async () => {
     const originalStorage = Object.getOwnPropertyDescriptor(window, 'localStorage');
 
@@ -139,6 +165,30 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(screen.getByText(/initialized: yes/i)).toBeInTheDocument());
     expect(screen.getByText(/Не удалось выполнить операцию/i)).toBeInTheDocument();
     expect(screen.queryByText(/database password/i)).not.toBeInTheDocument();
+  });
+
+  it('offers a retry when restoring the session fails temporarily', async () => {
+    const user = userEvent.setup();
+    const authService = createAuthService(null);
+    authService.getCurrentUser = vi.fn()
+      .mockRejectedValueOnce(new Error('temporary outage'))
+      .mockResolvedValueOnce(createUser('restored@example.com'));
+
+    render(
+      <MemoryRouter initialEntries={['/feed']}>
+        <AuthProvider authService={authService}>
+          <Routes>
+            <Route path="/feed" element={<ProtectedRoute><div>feed content</div></ProtectedRoute>} />
+            <Route path="/login" element={<div>login page</div>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    const retry = await screen.findByRole('button', { name: 'Повторить проверку сессии' });
+    await user.click(retry);
+    await waitFor(() => expect(screen.getByText('feed content')).toBeInTheDocument());
+    expect(authService.getCurrentUser).toHaveBeenCalledTimes(2);
   });
 
   it('uses the latest auth service when the provider receives a replacement', async () => {
@@ -187,6 +237,8 @@ function createAuthService(currentUser: User | null): AuthService {
     login: vi.fn().mockResolvedValue(fallbackUser),
     register: vi.fn().mockResolvedValue(fallbackUser),
     verifyEmail: vi.fn().mockResolvedValue(undefined),
+    verifyEmailLink: vi.fn().mockResolvedValue(undefined),
+    resendVerification: vi.fn().mockResolvedValue(undefined),
     logout: vi.fn().mockResolvedValue(undefined),
   };
 }
