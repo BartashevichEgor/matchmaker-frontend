@@ -18,7 +18,12 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     if (path.endsWith('/onboarding')) return json(overrides.onboarding ?? onboarding('developer', true, true));
     if (path.endsWith('/roles')) return json([{ id: 4, name: 'Backend-разработчик' }]);
     if (path.endsWith('/skills')) return json([{ id: 2, name: 'TypeScript' }]);
-    if (path.endsWith('/favorites')) return json([]);
+    if (path.endsWith('/favorites')) {
+      const favorites = Array.isArray(overrides.favorites) ? overrides.favorites : [];
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 20);
+      return json(favorites.slice(offset, offset + limit));
+    }
     if (path.endsWith('/projects') && init?.method !== 'PUT') return overrides.projects instanceof Response ? overrides.projects : json(overrides.projects ?? []);
     if (path.endsWith('/profiles')) return json(overrides.profiles ?? []);
     if (path.includes('/favorites/')) return new Response(null, { status: 204 });
@@ -42,10 +47,30 @@ describe('CatalogPage API integration', () => {
     expect(await screen.findByRole('heading', { name: 'Matchmaker' })).toBeInTheDocument();
     const card = screen.getByRole('article');
     expect(within(card).getByText('TypeScript')).toBeInTheDocument();
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Сохранить в избранное' })).toBeEnabled());
     await user.click(within(card).getByRole('button', { name: 'Сохранить в избранное' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/favorites/project/7'), expect.objectContaining({ method: 'PUT' })));
     await user.click(within(card).getByRole('button', { name: 'Убрать из избранного' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/favorites/project/7'), expect.objectContaining({ method: 'DELETE' })));
+  });
+
+  it('loads saved state beyond the first 100 favorites', async () => {
+    const project = { id: 101, owner_id: 3, title: 'Saved project', description: 'Project description.', status: 'open', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z', skills: [], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };
+    const favorites = Array.from({ length: 101 }, (_, index) => ({ ...project, id: index + 1 }));
+    stubApi({ projects: [project], favorites });
+    render(<CatalogPage />);
+    const savedButton = await screen.findByRole('button', { name: 'Убрать из избранного' });
+    expect(savedButton).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('does not reload favorites while the search query changes', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubApi({ onboarding: onboarding('developer', true, false), projects: [] });
+    render(<CatalogPage />);
+    expect(await screen.findByText('В каталоге пока нет проектов.')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Поиск' }), 'frontend');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => new URL(String(input)).searchParams.get('q') === 'frontend')).toBe(true));
+    expect(fetchMock.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith('/favorites'))).toHaveLength(1);
   });
 
   it('shows people cards for project owners without a catalog switcher', async () => {
