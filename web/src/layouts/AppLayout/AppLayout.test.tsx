@@ -7,6 +7,9 @@ import { AuthProvider } from '../../app/providers/AuthProvider';
 import { ProtectedRoute } from '../../app/providers/ProtectedRoute';
 import type { AuthService } from '../../shared/lib/auth/auth-types';
 
+const notificationApi = vi.hoisted(() => ({ getUnreadCount: vi.fn() }));
+vi.mock('../../shared/lib/api/matching-api', () => ({ getUnreadCount: notificationApi.getUnreadCount, NOTIFICATIONS_UPDATED_EVENT: 'matchmaker:notifications-updated' }));
+
 // Мокаем сервис аутентификации, чтобы инициализация происходила синхронно
 vi.mock('../../shared/lib/auth/mock-auth-service', () => ({
   mockAuthService: {
@@ -29,6 +32,7 @@ vi.mock('../../shared/lib/auth/mock-auth-service', () => ({
 describe('AppLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    notificationApi.getUnreadCount.mockResolvedValue({ unread_count: 0 });
     localStorage.clear();
   });
 
@@ -58,7 +62,16 @@ describe('AppLayout', () => {
     expect(within(sidebarNavigation).getByRole('link', { name: 'Feed' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Matches' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat/demo');
+  });
+
+  it('shows the unread count in the notifications navigation', async () => {
+    notificationApi.getUnreadCount.mockResolvedValue({ unread_count: 4 });
+    renderAppLayout(<div data-testid="child-content">Child content</div>);
+
+    const sidebar = screen.getByRole('navigation', { name: 'Основная навигация' });
+    expect(await within(sidebar).findByRole('link', { name: 'Notifications, 4 непрочитанных' })).toBeInTheDocument();
   });
 
   it('renders logout button when user is authenticated', async () => {

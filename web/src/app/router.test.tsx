@@ -82,7 +82,8 @@ describe('AppRouter', () => {
     ['/projects', 'Мой проект'],
     ['/profile', 'Мой профиль'],
     ['/matches', 'Мэтчи'],
-  ])('renders the protected placeholder for %s', async (path, heading) => {
+    ['/notifications', 'Уведомления'],
+  ])('renders the protected page for %s', async (path, heading) => {
     setAuthenticatedUser();
     render(
       <MemoryRouter initialEntries={[path]}>

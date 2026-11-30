@@ -18,6 +18,8 @@ export type Project = {
   commitment: 'full_time' | 'part_time' | 'flexible'; website_url: string | null;
   logo_url: string | null; visibility: 'draft' | 'published' | 'hidden';
 };
+export type ProjectScore = { project: Project; score: number; matched_skill_ids: number[] };
+export type CandidateScore = { profile: PublicProfile; score: number; matched_skill_ids: number[] };
 export type ProjectInput = Omit<Project, 'id' | 'owner_id' | 'status' | 'created_at' | 'updated_at'>;
 export type ProfileInput = Pick<Profile, 'first_name' | 'last_name' | 'bio' | 'birth_date' | 'github_url' | 'experience' | 'interests' | 'role_id' | 'visibility' | 'work_format'>;
 export type ProfileFilters = { q?: string; role_id?: number; skill_id?: number; work_format?: Profile['work_format']; offset?: number; limit?: number };
@@ -50,6 +52,12 @@ export function getProfiles(filters: ProfileFilters = {}, signal?: AbortSignal) 
 }
 export function getProjects(filters: ProjectFilters = {}, signal?: AbortSignal) {
   return apiRequest<Project[]>(`/projects?${queryString({ ...filters, ...pageParams(filters.offset, filters.limit) })}`, { signal });
+}
+export function getRecommendedProjects(filters: Pick<ProjectFilters, 'role_id' | 'offset' | 'limit'> = {}, signal?: AbortSignal) {
+  return apiRequest<ProjectScore[]>(`/recommendations/projects?${queryString({ ...filters, ...pageParams(filters.offset, filters.limit) })}`, { signal });
+}
+export function getRecommendedCandidates(projectId: number, filters: Pick<ProfileFilters, 'role_id' | 'offset' | 'limit'> = {}, signal?: AbortSignal) {
+  return apiRequest<CandidateScore[]>(`/projects/${projectId}/recommendations/candidates?${queryString({ ...filters, ...pageParams(filters.offset, filters.limit) })}`, { signal });
 }
 export function getMyProject(signal?: AbortSignal) { return apiRequest<Project | null>('/projects/mine', { signal }); }
 export function createProject(input: ProjectInput, signal?: AbortSignal) {

@@ -33,7 +33,7 @@ describe('profile and catalog interactions', () => {
 
   it('opens the catalog role filter', async () => {
     const user = userEvent.setup();
-    render(<CatalogPage />);
+    render(<MemoryRouter><CatalogPage /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Найти проект' })).toBeInTheDocument();
     const roleFilter = screen.getByRole('button', { name: 'Роль' });
     expect(roleFilter).toHaveAttribute('aria-expanded', 'false');

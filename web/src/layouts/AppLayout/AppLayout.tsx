@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, Link, Outlet, type Location as RouterLocation } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { getUnreadCount, NOTIFICATIONS_UPDATED_EVENT } from '../../shared/lib/api/matching-api';
 
 type NavItem = {
   path: string;
@@ -13,6 +14,7 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { path: '/feed', label: 'Feed', displayLabel: 'Каталог', icon: 'feed', exact: true },
   { path: '/matches', label: 'Matches', displayLabel: 'Мэтчи', icon: 'matches', exact: true },
+  { path: '/notifications', label: 'Notifications', displayLabel: 'Уведомления', icon: 'notifications', exact: true },
   { path: '/chat/demo', label: 'Chat', displayLabel: 'Чаты', icon: 'chat' },
   { path: '/profile', label: 'Profile', displayLabel: 'Профиль', icon: 'profile' },
   { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'projects', exact: true },
@@ -20,7 +22,7 @@ const NAV_ITEMS: NavItem[] = [
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS;
 
-type SidebarIconName = 'feed' | 'projects' | 'profile' | 'matches' | 'chat' | 'logout' | 'menu';
+type SidebarIconName = 'feed' | 'projects' | 'profile' | 'matches' | 'notifications' | 'chat' | 'logout' | 'menu';
 
 function SidebarIcon({ name }: { name: SidebarIconName }) {
   const commonProps = {
@@ -62,6 +64,13 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
           <path d="M20.25 8.5c0 5.25-8.25 10-8.25 10S3.75 13.75 3.75 8.5A4.25 4.25 0 0 1 12 6.8a4.25 4.25 0 0 1 8.25 1.7Z" />
         </svg>
       );
+    case 'notifications':
+      return (
+        <svg {...commonProps}>
+          <path d="M18 9a6 6 0 0 0-12 0c0 7-2.5 7-2.5 8.5h17C20.5 16 18 16 18 9Z" />
+          <path d="M10 21h4" />
+        </svg>
+      );
     case 'chat':
       return (
         <svg {...commonProps}>
@@ -98,6 +107,24 @@ export function AppLayout() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const refreshUnreadCount = () => {
+      getUnreadCount(controller.signal).then(({ unread_count }) => {
+        if (Number.isFinite(unread_count) && unread_count >= 0) setUnreadCount(unread_count);
+      }).catch(() => {
+        if (!controller.signal.aborted) setUnreadCount(0);
+      });
+    };
+    refreshUnreadCount();
+    window.addEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshUnreadCount);
+    return () => {
+      window.removeEventListener(NOTIFICATIONS_UPDATED_EVENT, refreshUnreadCount);
+      controller.abort();
+    };
+  }, [location.pathname]);
 
   const closeMobileMenu = () => {
     setIsMobileMenuOpen(false);
@@ -150,12 +177,13 @@ export function AppLayout() {
                   to={item.path}
                   className={`app-sidebar__link${isActive(location, item.path, item.exact) ? ' app-sidebar__link--active' : ''}`}
                   title={item.label}
-                  aria-label={item.label}
+                  aria-label={item.path === '/notifications' && unreadCount > 0 ? `${item.label}, ${unreadCount} непрочитанных` : item.label}
                   aria-current={isActive(location, item.path, item.exact) ? 'page' : undefined}
                   onClick={closeMobileMenu}
                 >
                   <SidebarIcon name={item.icon} />
                   <span className="app-sidebar__label">{item.displayLabel}</span>
+                  {item.path === '/notifications' && unreadCount > 0 ? <span className="notification-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
                 </Link>
               </li>
             ))}
@@ -194,11 +222,13 @@ export function AppLayout() {
             key={item.path}
             to={item.path}
             className={`mobile-bottom-nav__item${isActive(location, item.path, item.exact) ? ' mobile-bottom-nav__item--active' : ''}`}
+            aria-label={item.path === '/notifications' && unreadCount > 0 ? `${item.displayLabel}, ${unreadCount} непрочитанных` : item.displayLabel}
             aria-current={isActive(location, item.path, item.exact) ? 'page' : undefined}
             onClick={closeMobileMenu}
           >
             <SidebarIcon name={item.icon} />
             <span>{item.displayLabel}</span>
+            {item.path === '/notifications' && unreadCount > 0 ? <span className="notification-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
           </Link>
         ))}
       </nav>
@@ -215,10 +245,11 @@ export function AppLayout() {
                 key={item.path}
                 to={item.path}
                 className={`app-header__link${isActive(location, item.path, item.exact) ? ' app-header__link--active' : ''}`}
-                aria-label={item.label}
+                aria-label={item.path === '/notifications' && unreadCount > 0 ? `${item.label}, ${unreadCount} непрочитанных` : item.label}
                 aria-current={isActive(location, item.path, item.exact) ? 'page' : undefined}
               >
                 {item.displayLabel}
+                {item.path === '/notifications' && unreadCount > 0 ? <span className="notification-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
               </Link>
             ))}
           </nav>

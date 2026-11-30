@@ -14,7 +14,8 @@ import { ChatPage } from '../pages/chat/ChatPage';
 import { ProjectsPage } from '../pages/projects/ProjectsPage';
 import { CreateProjectPage } from '../pages/projects/CreateProjectPage';
 import { FavoritesPage } from '../pages/favorites/FavoritesPage';
-import { SectionPlaceholder } from '../shared/ui/SectionPlaceholder';
+import { MatchesPage } from '../pages/matches/MatchesPage';
+import { NotificationsPage } from '../pages/notifications/NotificationsPage';
 
 export function AppRouter() {
   return (
@@ -46,12 +47,8 @@ export function AppRouter() {
           <Route path="create" element={<CreateProfilePage />} />
         </Route>
 
-        <Route path="/matches">
-          <Route
-            index
-            element={<SectionPlaceholder title="Мэтчи" description="Список мэтчей будет доступен позже." />}
-          />
-        </Route>
+        <Route path="/matches" element={<MatchesPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
 
         <Route path="/chat/:matchId">
           <Route index element={<ChatPage />} />
