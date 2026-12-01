@@ -18,7 +18,7 @@ React 18, TypeScript, Vite, React Router, Zod, Vitest и React Testing Library. 
 
 ## Подключение API
 
-Контракт backend: [api.md](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/core-api/docs/api.md). Интерактивная документация доступна у запущенного backend на `http://127.0.0.1:8000/docs`.
+Общая документация backend: [docs/README.md](https://github.com/BartashevichEgor/matchmaker-backend/tree/main/docs). Контракт REST API: [OpenAPI YAML](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/api/openapi.yaml) и [примеры API](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/core-api/docs/api.md). Интерактивная документация доступна у запущенного backend на `http://127.0.0.1:8000/docs`.
 
 ```powershell
 # in the repository root
