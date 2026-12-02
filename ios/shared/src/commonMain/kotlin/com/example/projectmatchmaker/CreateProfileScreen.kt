@@ -84,21 +84,21 @@ fun CreateProfileScreen(
                         )
                         Text("⌄", color = PrimaryButtonColor, fontSize = 22.sp)
                     }
-                    ExpandableHeader("Фото и о себе · необязательно", optionalExpanded) {
+                    ExpandableHeader("Фото · необязательно", optionalExpanded) {
                         optionalExpanded = !optionalExpanded
                     }
+                    FormLabel("О себе *")
+                    FormField(
+                        profile.about,
+                        { onProfileChange(profile.copy(about = it)) },
+                        "Расскажите, чем вы занимаетесь",
+                        minLines = 3,
+                    )
                     if (optionalExpanded) {
                         FormLabel("Фото профиля")
                         PhotoPickerField(profile.photoBase64) { photo ->
                             onProfileChange(profile.copy(photoBase64 = photo))
                         }
-                        FormLabel("О себе")
-                        FormField(
-                            profile.about,
-                            { onProfileChange(profile.copy(about = it)) },
-                            "Расскажите, чем вы занимаетесь",
-                            minLines = 3,
-                        )
                     }
                     Text(
                         if (canContinue) "* Обязательные поля заполнены" else "* Обязательные поля",

@@ -1,8 +1,14 @@
 package com.example.projectmatchmaker.network
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.plugin
+import io.ktor.http.HttpHeaders
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
@@ -30,12 +36,41 @@ import kotlinx.serialization.json.jsonPrimitive
 class CardsApi(
     private val baseUrl: String = platformApiBaseUrl(),
     private val accessToken: () -> String? = { null },
+    private val refreshSession: suspend () -> Boolean = { false },
+    engine: HttpClientEngine? = null,
 ) {
     private val apiUrl = "${baseUrl.trimEnd('/')}/api/v1"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
-    private val client = HttpClient {
+    private val configure: HttpClientConfig<*>.() -> Unit = {
         expectSuccess = false
         install(ContentNegotiation) { json(json) }
+        install(HttpTimeout) { requestTimeoutMillis = 15_000; connectTimeoutMillis = 5_000 }
+    }
+    private val client = if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
+
+    init {
+        client.plugin(HttpSend).intercept { request ->
+            val response = execute(request)
+            if (response.response.status.value == 401 && refreshSession()) {
+                request.headers.remove(HttpHeaders.Authorization)
+                request.authorize()
+                execute(request)
+            } else response
+        }
+    }
+
+    suspend fun allRoles(): List<CatalogItemDto> = allCatalogItems { offset -> roles(offset, 100) }
+    suspend fun allSkills(): List<CatalogItemDto> = allCatalogItems { offset -> skills(offset, 100) }
+
+    private suspend fun allCatalogItems(page: suspend (Int) -> List<CatalogItemDto>): List<CatalogItemDto> {
+        val result = mutableListOf<CatalogItemDto>()
+        var offset = 0
+        while (true) {
+            val items = page(offset)
+            result += items
+            if (items.size < 100) return result.distinctBy { it.id }
+            offset += items.size
+        }
     }
 
     suspend fun myProfile(): ProfileReadDto =

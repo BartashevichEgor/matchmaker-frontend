@@ -74,6 +74,9 @@ kotlin {
         commonTest.dependencies {
             implementation(libs.kotlin.test)
         }
+        jvmTest.dependencies {
+            implementation("io.ktor:ktor-client-mock:${libs.versions.ktor.get()}")
+        }
     }
 }
 

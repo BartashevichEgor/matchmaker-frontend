@@ -37,6 +37,8 @@ fun ProfileScreen(
     onChats: () -> Unit,
     onModeChange: (String) -> Unit = {},
     projectPublished: Boolean = false,
+    profileComplete: Boolean = true,
+    errorMessage: String? = null,
 ) {
     var educationExpanded by remember { mutableStateOf(false) }
     val projectMode = profile.registrationMode == "project"
@@ -48,6 +50,7 @@ fun ProfileScreen(
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     PageTitle("Мой профиль")
+                    errorMessage?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
 
                     Row(
                         Modifier.fillMaxWidth().padding(top = 8.dp),
@@ -104,7 +107,7 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(top = 7.dp),
                             )
                             Text(
-                                "Персональная анкета, Опубликовано",
+                                if (profileComplete) "Персональная анкета, Опубликовано" else "Персональная анкета, Черновик",
                                 color = TextDarkColor,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,

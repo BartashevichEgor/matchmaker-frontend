@@ -109,6 +109,7 @@ fun ChatsScreen(
     accessToken: String? = null,
     currentUserId: Int? = null,
     initialDemoChatRequest: Int = 0,
+    initialMatchId: Int? = null,
     initialDemoChatId: String = DEMO_CONVERSATION_ID,
     demoMessages: Map<String, List<ChatMessageDto>> = emptyMap(),
     onDemoMessagesChange: (String, List<ChatMessageDto>) -> Unit = { _, _ -> },
@@ -117,6 +118,7 @@ fun ChatsScreen(
     var conversations by remember { mutableStateOf(emptyList<ChatConversationDto>()) }
     var messages by remember { mutableStateOf(emptyList<ChatMessageDto>()) }
     var selected by remember { mutableStateOf<ChatConversationDto?>(null) }
+    var pendingSend by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var draft by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
@@ -140,7 +142,7 @@ fun ChatsScreen(
         if (initialDemoChatRequest > 0) openDemoChat(demoConversationList.firstOrNull { it.id == initialDemoChatId } ?: demoConversation)
     }
 
-    LaunchedEffect(api, accessToken, reload) {
+    LaunchedEffect(api, accessToken, reload, initialMatchId) {
         if (api == null || accessToken.isNullOrBlank()) {
             conversations = if (api == null) emptyList() else conversations
             error = if (api == null) "Чат-сервис не подключён." else "Войдите в аккаунт, чтобы открыть чаты."
@@ -149,7 +151,10 @@ fun ChatsScreen(
         loading = true
         error = null
         runCatching { api.conversations() }
-            .onSuccess { conversations = it.sortedByDescending { chat -> chat.lastMessage?.createdAt ?: chat.createdAt } }
+            .onSuccess {
+                conversations = it.sortedByDescending { chat -> chat.lastMessage?.createdAt ?: chat.createdAt }
+                if (initialMatchId != null) selected = conversations.firstOrNull { chat -> chat.matchId == initialMatchId }
+            }
             .onFailure {
                 error = it.toChatMessage("Не удалось загрузить список чатов")
                 if ((it as? ApiException)?.statusCode == 401) onSessionUnauthorized()
@@ -172,7 +177,7 @@ fun ChatsScreen(
         loading = true
         runCatching { chatApi.messages(conversation.id) }
             .onSuccess { page ->
-                messages = page.messages
+                messages = (messages + page.messages).distinctBy { it.id }.sortedBy { it.createdAt }
                 runCatching { chatApi.markRead(conversation.id) }
                 conversations = conversations.map { if (it.id == conversation.id) it.copy(unreadCount = 0) else it }
             }
@@ -192,7 +197,7 @@ fun ChatsScreen(
         while (currentCoroutineContext().isActive) {
             try {
                 connection = "Подключаемся…"
-                chatApi.listen(conversation.matchId, token) { incoming ->
+                chatApi.listen(conversation.matchId, token, onConnected = { connection = "В сети" }) { incoming ->
                     messages = mergeMessages(messages, incoming)
                     conversations = conversations.map {
                         if (it.id == conversation.id) it.copy(lastMessage = incoming) else it
@@ -200,7 +205,8 @@ fun ChatsScreen(
                     connection = "В сети"
                 }
                 connection = "Соединение закрыто · переподключаемся…"
-            } catch (_: Throwable) {
+            } catch (failure: Throwable) {
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
                 connection = "Нет соединения · переподключаемся…"
             }
             delay(retryDelay)
@@ -235,15 +241,22 @@ fun ChatsScreen(
         }
         val chatApi = api ?: return
         sending = true
+        val request = pendingSend?.takeIf { it.first == conversation.id && it.second == body }
+            ?: Triple(conversation.id, body, "mobile-${Random.nextLong().toULong()}").also { pendingSend = it }
         scope.launch {
-            runCatching { chatApi.sendMessage(conversation.id, "mobile-${Random.nextLong().toULong()}", body) }
+            runCatching { chatApi.sendMessage(conversation.id, request.third, body) }
                 .onSuccess { sent ->
                     messages = mergeMessages(messages, sent)
                     conversations = conversations.map { if (it.id == conversation.id) it.copy(lastMessage = sent) else it }
                     draft = ""
+                    pendingSend = null
                     error = null
                 }
-                .onFailure { error = it.toChatMessage("Не удалось отправить сообщение") }
+                .onFailure {
+                    if (it is kotlinx.coroutines.CancellationException) throw it
+                    error = it.toChatMessage("Не удалось отправить сообщение")
+                    if ((it as? ApiException)?.statusCode == 401) onSessionUnauthorized()
+                }
             sending = false
         }
     }
@@ -356,8 +369,8 @@ fun ChatsScreen(
     }
 }
 
-private fun mergeMessages(current: List<ChatMessageDto>, incoming: ChatMessageDto): List<ChatMessageDto> =
-    if (current.any { it.id == incoming.id || it.clientMessageId == incoming.clientMessageId }) current
+internal fun mergeMessages(current: List<ChatMessageDto>, incoming: ChatMessageDto): List<ChatMessageDto> =
+    if (current.any { it.id == incoming.id || (it.senderUserId == incoming.senderUserId && it.clientMessageId == incoming.clientMessageId) }) current
     else (current + incoming).sortedBy(ChatMessageDto::createdAt)
 
 private fun Throwable.toChatMessage(fallback: String): String {

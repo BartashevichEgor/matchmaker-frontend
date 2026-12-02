@@ -46,15 +46,15 @@ fun CreateProjectScreen(
 ) {
     val canSave = project.title.trim().length >= 3 && project.description.trim().length >= 10
     val projectRoles = (teamRoleGroups.flatMap { (_, items) -> items.map(TeamRole::title) } + roles.map(CatalogItemDto::name)).distinct()
-    val roleCanBeSaved = project.role.isBlank() || roles.any { it.name.equals(project.role, ignoreCase = true) }
+    val roleCanBeSaved = project.role.isBlank() || resolveRoleId(project.role, roles) != null
     val canSaveDraft = canSave && roleCanBeSaved
-    val canPublish = canSave && project.role.isNotBlank() && roleCanBeSaved
+    val canPublish = canSave && project.role.isNotBlank() && roleCanBeSaved && project.workFormat.isNotBlank() && project.employment.isNotBlank()
 
     ScreenFrame(MainDestination.PROFILE, onCatalog, {}, onMatches, onChats) {
         PageCard {
             ResponsivePageColumn(phonePadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    PageTitle("Создание проекта")
+                    PageTitle(if (project.id == null) "Создание проекта" else "Редактирование проекта")
                     Text(
                         "Одна карточка проекта на аккаунт. Её можно сохранить как черновик.",
                         color = MutedTextColor,
@@ -116,7 +116,7 @@ fun CreateProjectScreen(
                     } else if (project.role.isNotBlank() && !roleCanBeSaved) {
                         Text("Эта специализация пока не поддерживается сервером. Выберите вариант из каталога ролей.", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
                     } else if (!canPublish) {
-                        Text("Для публикации выберите специализацию, которую ищет команда.", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                        Text("Для публикации выберите специализацию, формат работы и занятость.", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
                     }
                     if (!errorMessage.isNullOrBlank()) {
                         Text(errorMessage, color = ErrorColor, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
@@ -146,7 +146,7 @@ fun CreateProjectScreen(
 }
 
 @Composable
-private fun ProjectSelectField(
+internal fun ProjectSelectField(
     value: String,
     placeholder: String,
     options: List<String>,
@@ -173,8 +173,7 @@ private fun ProjectSelectField(
         }
         if (expanded) {
             Popup(
-                alignment = Alignment.TopStart,
-                offset = IntOffset(0, anchorSize.height + with(density) { 6.dp.roundToPx() }),
+                popupPositionProvider = remember { BoundedMenuPositionProvider() },
                 onDismissRequest = { expanded = false },
                 properties = PopupProperties(focusable = true),
             ) {
@@ -207,7 +206,7 @@ private fun ProjectSelectField(
 }
 
 @Composable
-private fun ProjectSkillsField(
+internal fun ProjectSkillsField(
     value: String,
     onValueChange: (String) -> Unit,
 ) {

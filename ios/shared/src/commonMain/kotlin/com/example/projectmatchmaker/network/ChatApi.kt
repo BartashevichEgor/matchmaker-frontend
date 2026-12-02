@@ -3,6 +3,7 @@ package com.example.projectmatchmaker.network
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.bearerAuth
@@ -97,6 +98,7 @@ class ChatApi(
         expectSuccess = false
         install(ContentNegotiation) { json(json) }
         install(WebSockets)
+        install(HttpTimeout) { requestTimeoutMillis = 15_000; connectTimeoutMillis = 5_000 }
     }
 
     suspend fun conversations(): List<ChatConversationDto> =
@@ -121,7 +123,7 @@ class ChatApi(
         }.checked()
     }
 
-    suspend fun listen(matchId: Int, token: String, onMessage: suspend (ChatMessageDto) -> Unit) {
+    suspend fun listen(matchId: Int, token: String, onConnected: () -> Unit = {}, onMessage: suspend (ChatMessageDto) -> Unit) {
         val socketUrl = baseUrl.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/chat/ws"
         val socket = client.webSocketSession(urlString = socketUrl)
         try {
@@ -129,6 +131,7 @@ class ChatApi(
             for (frame in socket.incoming) {
                 if (frame is Frame.Text) {
                     val event = json.parseToJsonElement(frame.data.decodeToString()).jsonObject
+                    if (event["type"]?.jsonPrimitive?.content == "authenticated") onConnected()
                     if (event["type"]?.jsonPrimitive?.content == "message") {
                         event["message"]?.let { onMessage(json.decodeFromJsonElement(it)) }
                     }

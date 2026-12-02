@@ -11,19 +11,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
-import java.io.ByteArrayInputStream
 import java.util.Base64
-import javax.imageio.ImageIO
 
 @Composable
 actual fun ProfileAvatar(photoBase64: String, initials: String, modifier: Modifier, size: Dp) {
     val bitmap = remember(photoBase64) {
-        runCatching { ImageIO.read(ByteArrayInputStream(Base64.getDecoder().decode(photoBase64)))?.asImageBitmap() }.getOrNull()
+        runCatching { org.jetbrains.skia.Image.makeFromEncoded(Base64.getDecoder().decode(photoBase64)).toComposeImageBitmap() }.getOrNull()
     }
     Box(modifier.size(size).clip(CircleShape).background(ProfileAvatarColor), contentAlignment = Alignment.Center) {
         if (bitmap != null) {
