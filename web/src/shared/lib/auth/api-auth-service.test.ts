@@ -94,18 +94,6 @@ describe('apiAuthService web session', () => {
     await expect(apiAuthRequest('/projects')).rejects.toMatchObject({ code, status });
   });
 
-  it('adds request IDs to authenticated API calls', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))
-      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
-    const { apiAuthRequest } = await import('./api-auth-service');
-
-    await apiAuthRequest('/projects');
-
-    expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('X-Request-ID')).toBeTruthy();
-  });
-
   it('sends JSON content type for authenticated card writes', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))

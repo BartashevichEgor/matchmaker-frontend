@@ -50,10 +50,11 @@ describe('OnboardingRedirect', () => {
     const user = userEvent.setup();
     render(<MemoryRouter initialEntries={['/feed']}><OnboardingRedirect><Routes>
       <Route path="/feed" element={<p>Каталог</p>} />
-      <Route path="/profile/create" element={<><p>Форма профиля</p><Link to="/feed">Сохранить профиль</Link></>} />
+      <Route path="/profile" element={<p>Профиль после сохранения</p>} />
+      <Route path="/profile/create" element={<><p>Форма профиля</p><Link to="/profile">Сохранить профиль</Link></>} />
     </Routes></OnboardingRedirect></MemoryRouter>);
     expect(await screen.findByText('Форма профиля')).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Сохранить профиль' }));
-    expect(await screen.findByText('Каталог')).toBeInTheDocument();
+    expect(await screen.findByText('Профиль после сохранения')).toBeInTheDocument();
   });
 });

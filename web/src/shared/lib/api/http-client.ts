@@ -20,7 +20,7 @@ export async function httpRequest(url: string, init: RequestInit = {}): Promise<
 
   const headers = new Headers(init.headers);
   const id = requestId();
-  headers.set('X-Request-ID', id);
+  if (new URL(url, window.location.href).origin === window.location.origin) headers.set('X-Request-ID', id);
   const timeout = setTimeout(() => controller.abort(new DOMException('Request timed out.', 'TimeoutError')), REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(url, {

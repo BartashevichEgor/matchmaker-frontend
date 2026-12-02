@@ -11,11 +11,20 @@ describe('httpRequest', () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
     vi.stubGlobal('fetch', fetchMock);
 
-    await httpRequest('http://localhost/api/data');
+    await httpRequest(`${window.location.origin}/api/data`);
 
     const [, init] = fetchMock.mock.calls[0]!;
     expect(new Headers(init.headers).get('X-Request-ID')).toBeTruthy();
     expect(init).toMatchObject({ credentials: 'omit', redirect: 'error' });
+  });
+
+  it('does not add a custom CORS header to cross-origin API requests', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('{}'));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await httpRequest('http://localhost:8000/api/data');
+
+    expect(new Headers(fetchMock.mock.calls[0]?.[1]?.headers).has('X-Request-ID')).toBe(false);
   });
 
   it('maps unreachable API errors without leaking the original fetch message', async () => {

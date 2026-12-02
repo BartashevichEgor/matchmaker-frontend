@@ -81,12 +81,12 @@
 - Consumes: Backend acceptance checklist and Web Phases 1–4.
 - Produces: web release checklist and acceptance report inputs.
 
-- [ ] Step 1: Run Vitest, TypeScript check and production build.
-- [ ] Step 2: Run two-account flow: developer registration, project registration, Mailpit verification, setup, login-to-main behavior and optional second-card setup.
-- [ ] Step 3: Verify one project per account, valid developer↔project match, notifications, chat and unread state.
-- [ ] Step 4: Verify no developer↔developer/project↔project UI actions exist.
-- [ ] Step 5: Search for mock imports, backend monorepo paths and token-bearing URLs.
-- [ ] Step 6: Document environment variables and known skips; send results to backend/iOS owners and commit `docs: complete web acceptance handoff`.
+- [x] Step 1: Run Vitest, TypeScript check and production build.
+- [x] Step 2: Run two-account flow: developer registration, project registration, Mailpit verification, setup, login-to-main behavior and optional second-card setup.
+- [x] Step 3: Verify one project per account, valid developer↔project match, notifications, chat and unread state.
+- [x] Step 4: Verify no developer↔developer/project↔project UI actions exist.
+- [x] Step 5: Search for mock imports, backend monorepo paths and token-bearing URLs.
+- [ ] Step 6: Document environment variables and known skips; send results to backend/iOS owners and commit `docs: complete web acceptance handoff`. Local setup and acceptance results are documented in `README.md`; external handoff remains pending because this session is not authorized to message other owners.
 
 ## Exit Criteria
 
