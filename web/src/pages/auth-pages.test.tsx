@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AuthProvider } from '../app/providers/AuthProvider';
+import { MockAuthProvider } from '../test/MockAuthProvider';
 import { AppRouter } from '../app/router';
 import { AuthError } from '../shared/lib/auth/auth-types';
 import { mockAuthService } from '../shared/lib/auth/mock-auth-service';
@@ -15,9 +15,9 @@ describe('auth pages', () => {
   it('renders login inside a two-panel auth layout', async () => {
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -33,9 +33,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -48,7 +48,7 @@ describe('auth pages', () => {
     const verifyLink = vi.spyOn(mockAuthService, 'verifyEmailLink').mockResolvedValue(undefined);
     render(
       <MemoryRouter initialEntries={['/verify-email#email=user%40example.com&token=one-time-value']}>
-        <AuthProvider><AppRouter /><LocationProbe /></AuthProvider>
+        <MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -66,7 +66,7 @@ describe('auth pages', () => {
     const resend = vi.spyOn(mockAuthService, 'resendVerification').mockResolvedValue(undefined);
     render(
       <MemoryRouter initialEntries={['/verify-email#email=user%40example.com&token=expired-value']}>
-        <AuthProvider><AppRouter /><LocationProbe /></AuthProvider>
+        <MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -87,7 +87,7 @@ describe('auth pages', () => {
     );
     render(
       <MemoryRouter initialEntries={['/verify-email#email=user%40example.com&token=temporary-failure']}>
-        <AuthProvider><AppRouter /></AuthProvider>
+        <MockAuthProvider><AppRouter /></MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -100,7 +100,7 @@ describe('auth pages', () => {
     const verifyLink = vi.spyOn(mockAuthService, 'verifyEmailLink');
     render(
       <MemoryRouter initialEntries={['/verify-email?email=user%40example.com&token=query-secret']}>
-        <AuthProvider><AppRouter /><LocationProbe /></AuthProvider>
+        <MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -115,7 +115,7 @@ describe('auth pages', () => {
     const resend = vi.spyOn(mockAuthService, 'resendVerification').mockResolvedValue(undefined);
     render(
       <MemoryRouter initialEntries={['/verify-email?email=user%40example.com&mode=project']}>
-        <AuthProvider><AppRouter /></AuthProvider>
+        <MockAuthProvider><AppRouter /></MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -130,9 +130,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -152,9 +152,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -175,9 +175,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -207,9 +207,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -238,10 +238,10 @@ describe('auth pages', () => {
           },
         ]}
       >
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
           <LocationProbe />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -264,9 +264,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -285,9 +285,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -315,9 +315,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 

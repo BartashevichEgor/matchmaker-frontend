@@ -1,5 +1,6 @@
 import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type User } from './auth-types';
 import { normalizeEmail, normalizeUsername, registerInputSchema } from './auth-schemas';
+import { httpRequest } from '../api/http-client';
 
 type WebTokens = { access_token: string; csrf_token: string };
 type ApiError = { detail?: string };
@@ -33,10 +34,16 @@ function clearCsrfToken() {
   try { window.localStorage.removeItem(CSRF_STORAGE_KEY); } catch { /* Storage may be disabled. */ }
 }
 
-function errorFromResponse(path: string, status: number, detail?: string): AuthError {
+function errorFromResponse(path: string, status: number, detail?: string, retryAfter?: string | null): AuthError {
   const error = (code: AuthError['code'], message: string) => {
     const result = new AuthError(code, message);
     result.status = status;
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      const dateSeconds = (Date.parse(retryAfter) - Date.now()) / 1000;
+      if (Number.isFinite(seconds) && seconds >= 0) result.retryAfterSeconds = Math.ceil(seconds);
+      else if (Number.isFinite(dateSeconds) && dateSeconds > 0) result.retryAfterSeconds = Math.ceil(dateSeconds);
+    }
     return result;
   };
   if (status === 409) {
@@ -52,6 +59,9 @@ function errorFromResponse(path: string, status: number, detail?: string): AuthE
   }
   if (status === 403 && path === '/auth/web/login') return error('email_unverified', 'Сначала подтвердите e-mail');
   if (status === 403) return error('forbidden', 'Не удалось подтвердить запрос. Проверьте сессию и повторите.');
+  if (status === 404) return error('not_found', 'Запрошенные данные не найдены.');
+  if (status === 429) return error('rate_limited', 'Слишком много запросов. Попробуйте позже.');
+  if (status >= 500) return error('network_error', 'Сервер временно недоступен. Попробуйте ещё раз.');
   if (status === 401 && path === '/auth/web/refresh') return error('session_expired', 'Сессия завершена. Войдите снова.');
   if (status === 401 && path !== '/auth/web/login') return error('session_expired', 'Сессия завершена. Войдите снова.');
   if (status === 401) return error('invalid_credentials', 'Неверный e-mail или пароль');
@@ -65,7 +75,7 @@ function errorFromResponse(path: string, status: number, detail?: string): AuthE
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await httpRequest(`${API_BASE_URL}${path}`, {
       ...init,
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', ...init.headers },
     });
@@ -73,7 +83,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw errorFromResponse(path, 0, undefined);
   }
   const body = await response.json().catch(() => ({})) as ApiError & T;
-  if (!response.ok) throw errorFromResponse(path, response.status, body.detail);
+  if (!response.ok) throw errorFromResponse(path, response.status, body.detail, response.headers.get('Retry-After'));
   return body as T;
 }
 
@@ -129,7 +139,7 @@ export async function apiAuthRequest<T>(path: string, init: RequestInit = {}): P
   }
   let token = accessToken;
   if (!token) token = await refreshAccessToken();
-  const send = (bearer: string) => fetch(`${API_BASE_URL}${path}`, {
+  const send = (bearer: string) => httpRequest(`${API_BASE_URL}${path}`, {
     ...init,
     headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}`, ...init.headers },
   });
@@ -141,7 +151,7 @@ export async function apiAuthRequest<T>(path: string, init: RequestInit = {}): P
   const body = await response.json().catch(() => ({})) as ApiError & T;
   if (!response.ok) {
     if (response.status === 401) accessToken = null;
-    throw errorFromResponse(path, response.status, body.detail);
+    throw errorFromResponse(path, response.status, body.detail, response.headers.get('Retry-After'));
   }
   return body as T;
 }

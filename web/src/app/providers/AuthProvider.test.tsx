@@ -3,6 +3,7 @@ import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AuthProvider, useAuth } from './AuthProvider';
+import { MockAuthProvider } from '../../test/MockAuthProvider';
 import { ProtectedRoute } from './ProtectedRoute';
 import type { AuthService, User } from '../../shared/lib/auth/auth-types';
 
@@ -34,9 +35,9 @@ describe('AuthProvider', () => {
 
     render(
       <MemoryRouter>
-        <AuthProvider>
+        <MockAuthProvider>
           <AuthStatus />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -48,7 +49,7 @@ describe('AuthProvider', () => {
   it('redirects guests from protected routes to login after initialization', async () => {
     render(
       <MemoryRouter initialEntries={['/feed']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <Routes>
             <Route
               path="/feed"
@@ -60,7 +61,7 @@ describe('AuthProvider', () => {
             />
             <Route path="/login" element={<div>login page</div>} />
           </Routes>
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -78,7 +79,7 @@ describe('AuthProvider', () => {
 
     render(
       <MemoryRouter initialEntries={['/feed']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <Routes>
             <Route
               path="/feed"
@@ -89,7 +90,7 @@ describe('AuthProvider', () => {
               }
             />
           </Routes>
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -107,12 +108,12 @@ describe('AuthProvider', () => {
 
     render(
       <MemoryRouter initialEntries={['/feed']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <Routes>
             <Route path="/feed" element={<ProtectedRoute><div>feed content</div></ProtectedRoute>} />
             <Route path="/login" element={<div>login page</div>} />
           </Routes>
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -133,9 +134,9 @@ describe('AuthProvider', () => {
 
     render(
       <MemoryRouter>
-        <AuthProvider>
+        <MockAuthProvider>
           <AuthStatus />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 

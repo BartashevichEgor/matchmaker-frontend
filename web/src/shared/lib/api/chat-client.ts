@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { getApiAccessToken, refreshAccessToken } from '../auth/api-auth-service';
 import { AuthError } from '../auth/auth-types';
+import { httpRequest } from './http-client';
 
 export type ChatMessage = {
   id: string;
@@ -70,7 +71,7 @@ async function chatRequest(path: string, init: RequestInit = {}): Promise<unknow
     headers.set('Accept', 'application/json');
     headers.set('Content-Type', 'application/json');
     headers.set('Authorization', `Bearer ${token}`);
-    return fetch(`${baseUrl}${path}`, { ...init, headers, credentials: 'omit', redirect: 'error' });
+    return httpRequest(`${baseUrl}${path}`, { ...init, headers, credentials: 'omit' });
   };
   let token: string;
   let response: Response;

@@ -7,8 +7,7 @@ import {
   type RegisterInput,
   type User,
 } from '../../shared/lib/auth/auth-types';
-import { mockAuthService } from '../../shared/lib/auth/mock-auth-service';
-import { AUTH_SESSION_CHANGED_EVENT } from '../../shared/lib/auth/api-auth-service';
+import { apiAuthService, AUTH_SESSION_CHANGED_EVENT } from '../../shared/lib/auth/api-auth-service';
 
 type AuthContextValue = {
   user: User | null;
@@ -42,7 +41,7 @@ function getErrorDetails(error: unknown): { code: AuthErrorCode | null; message:
 
 export function AuthProvider({
   children,
-  authService = mockAuthService,
+  authService = apiAuthService,
 }: {
   children: ReactNode;
   authService?: AuthService;

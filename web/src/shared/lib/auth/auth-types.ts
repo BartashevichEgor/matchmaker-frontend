@@ -42,12 +42,15 @@ export type AuthErrorCode =
   | 'network_error'
   | 'storage_unavailable'
   | 'validation_error'
-  | 'conflict';
+  | 'conflict'
+  | 'not_found'
+  | 'rate_limited';
 
 export class AuthError extends Error {
   code: AuthErrorCode;
   cause?: unknown;
   status?: number;
+  retryAfterSeconds?: number;
 
   constructor(code: AuthErrorCode, message: string, cause?: unknown) {
     super(message);

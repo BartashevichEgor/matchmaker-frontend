@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { AppLayout } from './AppLayout';
-import { AuthProvider } from '../../app/providers/AuthProvider';
+import { MockAuthProvider } from '../../test/MockAuthProvider';
 import { ProtectedRoute } from '../../app/providers/ProtectedRoute';
 import type { AuthService } from '../../shared/lib/auth/auth-types';
 
@@ -39,7 +39,7 @@ describe('AppLayout', () => {
   function renderAppLayout(childElement: React.ReactElement) {
     return render(
       <MemoryRouter initialEntries={['/protected']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <Routes>
             <Route path="/protected" element={<AppLayout />}>
               <Route index element={childElement} />
@@ -47,7 +47,7 @@ describe('AppLayout', () => {
             <Route path="/login" element={<div>Login Page</div>} />
             <Route path="/" element={<div>Home Page</div>} />
           </Routes>
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>
     );
   }
@@ -131,7 +131,7 @@ describe('AppLayout', () => {
 
     render(
       <MemoryRouter initialEntries={['/feed']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <Routes>
             <Route
               path="/feed"
@@ -145,7 +145,7 @@ describe('AppLayout', () => {
             </Route>
             <Route path="/login" element={<div>Login Page</div>} />
           </Routes>
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 

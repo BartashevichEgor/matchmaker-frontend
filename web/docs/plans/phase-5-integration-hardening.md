@@ -40,11 +40,11 @@
 - Consumes: Web Phases 1–4 clients and backend error/rate-limit contracts.
 - Produces: one request layer with request IDs, credentials, timeout, one refresh retry and structured `ApiError`.
 
-- [ ] Step 1: Add failing tests for offline, one refresh retry, refresh cleanup, 403/404/409/429 mapping and `Retry-After`.
-- [ ] Step 2: Make App production wiring use only `apiAuthService`; retain mock service only in tests.
-- [ ] Step 3: Add abort/timeout handling and safe request logging.
-- [ ] Step 4: Verify no access/refresh token persistence outside approved memory/cookie behavior.
-- [ ] Step 5: Run Vitest/TypeScript build and commit `refactor: standardize web API wiring`.
+- [x] Step 1: Add failing tests for offline, one refresh retry, refresh cleanup, 403/404/409/429 mapping and `Retry-After`.
+- [x] Step 2: Make App production wiring use only `apiAuthService`; retain mock service only in tests.
+- [x] Step 3: Add abort/timeout handling and safe request logging.
+- [x] Step 4: Verify no access/refresh token persistence outside approved memory/cookie behavior.
+- [x] Step 5: Run Vitest/TypeScript build and commit `refactor: standardize web API wiring`.
 
 ### Task 2: Complete routes and screens
 

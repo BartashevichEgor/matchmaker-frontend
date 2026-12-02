@@ -65,7 +65,45 @@ describe('apiAuthService web session', () => {
     await expect(apiAuthRequest('/profiles')).resolves.toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(fetchMock.mock.calls[3][0]).toContain('/auth/web/refresh');
-    expect(fetchMock.mock.calls[4][1]?.headers).toMatchObject({ Authorization: 'Bearer new' });
+    expect(new Headers(fetchMock.mock.calls[4][1]?.headers).get('Authorization')).toBe('Bearer new');
+  });
+
+  it('maps rate limits and preserves Retry-After for feature clients', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'slow down' }), { status: 429, headers: { 'Retry-After': '30' } }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthRequest } = await import('./api-auth-service');
+
+    await expect(apiAuthRequest('/projects')).rejects.toMatchObject({
+      code: 'rate_limited', status: 429, retryAfterSeconds: 30,
+    });
+  });
+
+  it.each([
+    [403, 'forbidden'],
+    [404, 'not_found'],
+    [409, 'conflict'],
+  ] as const)('maps HTTP %s responses to typed errors', async (status, code) => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'private server detail' }), { status }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthRequest } = await import('./api-auth-service');
+
+    await expect(apiAuthRequest('/projects')).rejects.toMatchObject({ code, status });
+  });
+
+  it('adds request IDs to authenticated API calls', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthRequest } = await import('./api-auth-service');
+
+    await apiAuthRequest('/projects');
+
+    expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('X-Request-ID')).toBeTruthy();
   });
 
   it('sends JSON content type for authenticated card writes', async () => {
@@ -77,7 +115,7 @@ describe('apiAuthService web session', () => {
 
     await apiAuthRequest('/profiles/me', { method: 'PATCH', body: JSON.stringify({ bio: 'Profile' }) });
 
-    expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ 'Content-Type': 'application/json' });
+    expect(new Headers(fetchMock.mock.calls[1][1]?.headers).get('Content-Type')).toBe('application/json');
   });
 
   it('clears the in-memory access token when refresh fails', async () => {
@@ -128,9 +166,8 @@ describe('apiAuthService web session', () => {
 
     await apiAuthService.logout();
     expect(fetchMock.mock.calls[2][0]).toContain('/auth/web/logout');
-    expect(fetchMock.mock.calls[2][1]).toMatchObject({
-      credentials: 'include', headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-value' }),
-    });
+    expect(fetchMock.mock.calls[2][1]).toMatchObject({ credentials: 'include' });
+    expect(new Headers(fetchMock.mock.calls[2][1]?.headers).get('X-CSRF-Token')).toBe('csrf-value');
     expect(getApiAccessToken()).toBeNull();
     expect(localStorage.getItem('matchmaker:v1:csrf')).toBeNull();
   });

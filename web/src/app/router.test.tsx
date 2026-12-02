@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRouter } from './router';
-import { AuthProvider } from './providers/AuthProvider';
+import { MockAuthProvider } from '../test/MockAuthProvider';
 
 const chatMock = vi.hoisted(() => ({
   listConversations: vi.fn(), listMessages: vi.fn(), markRead: vi.fn(), sendMessage: vi.fn(),
@@ -28,9 +28,9 @@ describe('AppRouter', () => {
   it('renders the home page on /', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -40,9 +40,9 @@ describe('AppRouter', () => {
   it('renders the login page on /login', async () => {
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -52,9 +52,9 @@ describe('AppRouter', () => {
   it('renders the register page on /register', async () => {
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -65,9 +65,9 @@ describe('AppRouter', () => {
     setAuthenticatedUser();
     render(
       <MemoryRouter initialEntries={['/feed']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -81,9 +81,9 @@ describe('AppRouter', () => {
     setAuthenticatedUser();
     render(
       <MemoryRouter initialEntries={['/chat/4']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -103,9 +103,9 @@ describe('AppRouter', () => {
     setAuthenticatedUser();
     render(
       <MemoryRouter initialEntries={[path]}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -117,9 +117,9 @@ describe('AppRouter', () => {
   it('renders the public 404 page on unknown routes', async () => {
     render(
       <MemoryRouter initialEntries={['/unknown']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
