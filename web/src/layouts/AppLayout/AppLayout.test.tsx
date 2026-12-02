@@ -63,7 +63,6 @@ describe('AppLayout', () => {
     expect(within(sidebarNavigation).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Matches' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Chat' })).toHaveAttribute('href', '/chat/demo');
   });
 
   it('shows the unread count in the notifications navigation', async () => {

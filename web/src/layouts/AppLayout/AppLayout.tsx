@@ -15,14 +15,13 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/feed', label: 'Feed', displayLabel: 'Каталог', icon: 'feed', exact: true },
   { path: '/matches', label: 'Matches', displayLabel: 'Мэтчи', icon: 'matches', exact: true },
   { path: '/notifications', label: 'Notifications', displayLabel: 'Уведомления', icon: 'notifications', exact: true },
-  { path: '/chat/demo', label: 'Chat', displayLabel: 'Чаты', icon: 'chat' },
   { path: '/profile', label: 'Profile', displayLabel: 'Профиль', icon: 'profile' },
   { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'projects', exact: true },
 ];
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS;
 
-type SidebarIconName = 'feed' | 'projects' | 'profile' | 'matches' | 'notifications' | 'chat' | 'logout' | 'menu';
+type SidebarIconName = 'feed' | 'projects' | 'profile' | 'matches' | 'notifications' | 'logout' | 'menu';
 
 function SidebarIcon({ name }: { name: SidebarIconName }) {
   const commonProps = {
@@ -69,13 +68,6 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
         <svg {...commonProps}>
           <path d="M18 9a6 6 0 0 0-12 0c0 7-2.5 7-2.5 8.5h17C20.5 16 18 16 18 9Z" />
           <path d="M10 21h4" />
-        </svg>
-      );
-    case 'chat':
-      return (
-        <svg {...commonProps}>
-          <path d="M5.25 5.5h13.5A1.75 1.75 0 0 1 20.5 7.25v7.5a1.75 1.75 0 0 1-1.75 1.75h-7.5L7 19.75v-3.25H5.25a1.75 1.75 0 0 1-1.75-1.75v-7.5A1.75 1.75 0 0 1 5.25 5.5Z" />
-          <path d="M8 10h8M8 13h5" />
         </svg>
       );
     case 'logout':

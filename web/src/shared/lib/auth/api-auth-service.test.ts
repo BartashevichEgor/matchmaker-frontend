@@ -11,6 +11,12 @@ beforeEach(() => {
 });
 
 describe('apiAuthService web session', () => {
+  it('uses the same-site localhost API origin for local refresh cookies', async () => {
+    const { API_BASE_URL } = await import('./api-auth-service');
+
+    expect(API_BASE_URL).toBe('http://localhost:8000/api/v1');
+  });
+
   it('sends registration mode and keeps web tokens out of localStorage', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'sent' }), { status: 201 }))
@@ -192,15 +198,26 @@ describe('apiAuthService web session', () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'expired' }), { status: 401 }));
     vi.stubGlobal('fetch', fetchMock);
+    localStorage.setItem('matchmaker:v1:csrf', 'csrf-value');
     const { apiAuthService } = await import('./api-auth-service');
     await expect(apiAuthService.getCurrentUser()).resolves.toBeNull();
 
     vi.resetModules();
+    localStorage.setItem('matchmaker:v1:csrf', 'csrf-value');
     const unavailableFetch = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'temporarily unavailable' }), { status: 503 }));
     vi.stubGlobal('fetch', unavailableFetch);
     const unavailableService = await import('./api-auth-service');
     await expect(unavailableService.apiAuthService.getCurrentUser()).rejects.toMatchObject({ code: 'network_error' });
+  });
+
+  it('treats a missing CSRF token as a guest without making a refresh request', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService } = await import('./api-auth-service');
+
+    await expect(apiAuthService.getCurrentUser()).resolves.toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('does not expose server error details to the UI', async () => {

@@ -39,13 +39,15 @@ npm run coverage
 
 ## Подключение к backend
 
-1. Запустите API из репозитория backend на `http://127.0.0.1:8000`.
+1. Запустите API из репозитория backend на `http://localhost:8000`.
 2. Скопируйте `.env.example` в `.env`. При необходимости укажите в `VITE_API_BASE_URL` адрес доступного API с суффиксом `/api/v1`.
 3. Запустите `npm run dev`. Vite работает на `http://127.0.0.1:5173`, этот адрес уже разрешён CORS-настройкой backend.
 
 В локальном режиме `MAIL_MODE=outbox` backend сохраняет письмо с кодом и ссылкой в `backend/core-api/.local/outbox/`; при SMTP режиме используйте Mailpit inbox `http://localhost:8025`. На странице `/verify-email` можно ввести шестизначный код или запросить письмо ещё раз. Ссылка из письма подтверждается автоматически.
 
 Веб-вход использует `/auth/web/login`, `/auth/web/refresh` и `/auth/web/logout`: access JWT хранится только в памяти вкладки, refresh JWT — только в HttpOnly cookie. CSRF токен хранится отдельно в `localStorage` и передаётся заголовком `X-CSRF-Token`; refresh токен никогда не доступен JavaScript.
+
+Чат подключается к отдельному сервису по `VITE_CHAT_API_URL` (локально `http://localhost:3000`, Docker Compose). Сначала веб загружает список доступных текущему пользователю мэтчей и историю через REST; только после проверки доступа открывает `WS /chat/ws`. Access token передаётся только в `Authorization` REST-запросов и в первом JSON событии `authenticate`, не в URL. Сообщения используют `send`/`message_ack`, историю — курсор, прочтение — REST и WebSocket `read`; при разрыве соединение переподключается с повторной авторизацией.
 
 Каталоги используют `/onboarding`, `/roles`, `/skills`, `/profiles`, `/projects` и `/favorites`. Matching feed по умолчанию загружает `/recommendations/projects` для разработчика и `/projects/{id}/recommendations/candidates` для владельца проекта, чтобы не показывать уже оценённые карточки; расширенный поиск по тексту, навыку и формату использует соответствующие каталожные endpoints. Режим `developer` открывает проекты, режим `project` — специалистов; вкладки доступны после заполнения обеих карточек. Видимость `published` задаётся отдельно от режима. Пользователь может иметь одну карточку проекта.
 

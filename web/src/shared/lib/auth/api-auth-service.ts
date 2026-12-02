@@ -4,7 +4,7 @@ import { normalizeEmail, normalizeUsername, registerInputSchema } from './auth-s
 type WebTokens = { access_token: string; csrf_token: string };
 type ApiError = { detail?: string };
 
-export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000/api/v1').replace(/\/$/, '');
+export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1').replace(/\/$/, '');
 let accessToken: string | null = null;
 let refreshPromise: Promise<string> | null = null;
 const CSRF_STORAGE_KEY = 'matchmaker:v1:csrf';
@@ -197,6 +197,10 @@ async function getCurrentUserOrThrow(): Promise<User> {
 }
 
 async function getCurrentUser(): Promise<User | null> {
+  if (!csrfToken()) {
+    accessToken = null;
+    return null;
+  }
   try {
     await refreshAccessToken();
     return await getCurrentUserOrThrow();
