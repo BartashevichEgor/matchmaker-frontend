@@ -32,6 +32,8 @@ fun SkillsScreen(
     onCatalog: () -> Unit,
     onMatches: () -> Unit = {},
     onChats: () -> Unit = {},
+    errorMessage: String? = null,
+    isSaving: Boolean = false,
 ) {
     var skillText by remember { mutableStateOf("") }
     var coursesExpanded by remember { mutableStateOf(false) }
@@ -112,6 +114,7 @@ fun SkillsScreen(
                     Spacer(Modifier.height(12.dp))
                 }
 
+                errorMessage?.let { Text(it, color = ErrorColor, fontSize = 12.sp, modifier = Modifier.padding(vertical = 8.dp)) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = onBack,
@@ -122,7 +125,7 @@ fun SkillsScreen(
                         Text("Назад", color = PrimaryButtonColor, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.weight(2f)) {
-                        PrimaryButton("Сохранить профиль", onCreate, canCreate)
+                        PrimaryButton(if (isSaving) "Сохраняем…" else "Сохранить профиль", onCreate, canCreate)
                     }
                 }
             }

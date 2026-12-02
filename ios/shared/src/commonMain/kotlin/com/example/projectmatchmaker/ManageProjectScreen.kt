@@ -20,6 +20,9 @@ fun ManageProjectScreen(
     onCatalog: () -> Unit,
     onMatches: () -> Unit,
     onChats: () -> Unit,
+    roles: List<com.example.projectmatchmaker.network.CatalogItemDto> = emptyList(),
+    isSaving: Boolean = false,
+    errorMessage: String? = null,
 ) {
     ScreenFrame(MainDestination.PROFILE, onCatalog, {}, onMatches, onChats) {
         PageCard {
@@ -28,7 +31,7 @@ fun ManageProjectScreen(
                     PageTitle("Управление проектом")
                     Text("Здесь можно редактировать проект, менять видимость и закрывать набор.", color = MutedTextColor, fontSize = 12.sp)
                     FormLabel("Видимость карточки")
-                    SecondaryButton(if (project.visible) "Опубликовано" else "Скрыто", { onProjectChange(project.copy(visible = !project.visible)) })
+                    SecondaryButton(if (project.visibility == "published") "Опубликовано · скрыть" else "Черновик · опубликовать", { onProjectChange(project.copy(visibility = if (project.visibility == "published") "draft" else "published")) })
                     FormLabel("Статус набора")
                     SecondaryButton(if (project.published) "Закрыть набор" else "Открыть набор", { onProjectChange(project.copy(published = !project.published)) })
                     FormLabel("Название проекта")
@@ -36,15 +39,20 @@ fun ManageProjectScreen(
                     FormLabel("Описание")
                     FormField(project.description, { onProjectChange(project.copy(description = it)) }, "Сервис для командной работы")
                     FormLabel("Кого ищете")
-                    FormField(project.role, { onProjectChange(project.copy(role = it)) }, "Backend-разработчик")
+                    ProjectSelectField(project.role, "Выберите специализацию", (teamRoleGroups.flatMap { it.second.map(TeamRole::title) } + roles.map { it.name }).distinct()) { onProjectChange(project.copy(role = it)) }
                     FormLabel("Навыки")
-                    FormField(project.skills, { onProjectChange(project.copy(skills = it)) }, "Python, SQL")
+                    ProjectSkillsField(project.skills) { onProjectChange(project.copy(skills = it)) }
+                    FormLabel("Формат работы")
+                    ProjectSelectField(project.workFormat, "Выберите формат работы", listOf("Удалённо", "Гибридный", "В офисе")) { onProjectChange(project.copy(workFormat = it)) }
+                    FormLabel("Занятость")
+                    ProjectSelectField(project.employment, "Выберите занятость", listOf("Гибкий график", "Полная занятость", "Частичная занятость")) { onProjectChange(project.copy(employment = it)) }
+                    errorMessage?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
                     androidx.compose.foundation.layout.Row(
                         Modifier.fillMaxWidth().padding(top = 18.dp),
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
                     ) {
-                        SecondaryButton("Скрыть", onBack, Modifier.weight(1f))
-                        PrimaryButton("Сохранить", onSave, project.title.isNotBlank(), Modifier.weight(1f))
+                        SecondaryButton("Назад", onBack, Modifier.weight(1f))
+                        PrimaryButton(if (isSaving) "Сохраняем…" else "Сохранить", onSave, !isSaving && project.title.trim().length >= 3 && project.description.trim().length >= 10, Modifier.weight(1f))
                     }
                 }
             }
