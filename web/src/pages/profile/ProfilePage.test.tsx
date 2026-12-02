@@ -22,6 +22,11 @@ describe('ProfilePage', () => {
       verifyEmail: vi.fn(),
       verifyEmailLink: vi.fn(),
       resendVerification: vi.fn(),
+      requestPasswordReset: vi.fn(),
+      resetPassword: vi.fn(),
+      getSessions: vi.fn().mockResolvedValue([]),
+      revokeSession: vi.fn(),
+      logoutAll: vi.fn(),
       logout: vi.fn().mockResolvedValue(undefined),
     };
 

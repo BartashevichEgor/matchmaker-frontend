@@ -1,9 +1,18 @@
-import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type User } from './auth-types';
+import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type ResetPasswordInput, type User, type WebSession } from './auth-types';
 import { normalizeEmail, normalizeUsername, registerInputSchema } from './auth-schemas';
 import { httpRequest } from '../api/http-client';
 
 type WebTokens = { access_token: string; csrf_token: string };
 type ApiError = { detail?: string };
+type ApiSession = {
+  id: string;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: number;
+  revoked_at: string | null;
+  revocation_reason: string | null;
+  user_agent: string | null;
+};
 
 export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000/api/v1').replace(/\/$/, '');
 let accessToken: string | null = null;
@@ -130,6 +139,7 @@ export async function refreshAccessToken(): Promise<string> {
     accessToken = null;
     if (error instanceof AuthError && error.code === 'session_expired') {
       clearCsrfToken();
+      notifyOtherTabs();
       notifySessionExpired();
     }
     throw error;
@@ -194,6 +204,47 @@ async function resendVerification(email: string): Promise<void> {
   await request('/auth/resend-verification', { method: 'POST', body: JSON.stringify({ email: normalizeEmail(email) }) });
 }
 
+async function requestPasswordReset(email: string): Promise<void> {
+  await request('/auth/forgot-password', { method: 'POST', body: JSON.stringify({ email: normalizeEmail(email) }) });
+}
+
+async function resetPassword(input: ResetPasswordInput): Promise<void> {
+  await request('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify({
+      email: normalizeEmail(input.email),
+      code: input.code,
+      password: input.password,
+      password_confirm: input.passwordConfirm,
+    }),
+  });
+}
+
+async function getSessions(): Promise<WebSession[]> {
+  const sessions = await apiAuthRequest<ApiSession[]>('/auth/sessions');
+  return sessions.map((session) => ({
+    id: session.id,
+    createdAt: session.created_at,
+    lastUsedAt: session.last_used_at,
+    expiresAt: session.expires_at,
+    revokedAt: session.revoked_at,
+    revocationReason: session.revocation_reason,
+    userAgent: session.user_agent,
+  }));
+}
+
+async function revokeSession(sessionId: string): Promise<void> {
+  await apiAuthRequest<void>(`/auth/sessions/${encodeURIComponent(sessionId)}`, { method: 'DELETE' });
+}
+
+async function logoutAll(): Promise<void> {
+  await apiAuthRequest('/auth/web/logout-all', { method: 'POST', credentials: 'include' });
+  accessToken = null;
+  clearCsrfToken();
+  notifyOtherTabs();
+  notifySessionExpired();
+}
+
 async function login(input: CredentialsInput): Promise<User> {
   const tokens = await request<WebTokens>('/auth/web/login', {
     method: 'POST', credentials: 'include',
@@ -247,4 +298,7 @@ async function logout(): Promise<void> {
   notifyOtherTabs();
 }
 
-export const apiAuthService: AuthService = { register, verifyEmail, verifyEmailLink, resendVerification, login, logout, getCurrentUser };
+export const apiAuthService: AuthService = {
+  register, verifyEmail, verifyEmailLink, resendVerification, requestPasswordReset, resetPassword,
+  getSessions, revokeSession, logoutAll, login, logout, getCurrentUser,
+};

@@ -24,6 +24,11 @@ function AuthStatus() {
   );
 }
 
+function LogoutAllControl() {
+  const { logoutAll } = useAuth();
+  return <button type="button" onClick={() => void logoutAll()}>Завершить все сессии</button>;
+}
+
 describe('AuthProvider', () => {
   it('restores an existing session on mount', async () => {
     localStorage.setItem(
@@ -211,6 +216,17 @@ describe('AuthProvider', () => {
     expect(await screen.findByText('login page')).toBeInTheDocument();
   });
 
+  it('clears provider authentication after logout-all succeeds', async () => {
+    const user = userEvent.setup();
+    const authService = createAuthService(createUser('active@example.com'));
+    render(<MemoryRouter><AuthProvider authService={authService}><AuthStatus /><LogoutAllControl /></AuthProvider></MemoryRouter>);
+
+    expect(await screen.findByText('user: active@example.com')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Завершить все сессии' }));
+    await waitFor(() => expect(screen.getByText('user: none')).toBeInTheDocument());
+    expect(authService.logoutAll).toHaveBeenCalledOnce();
+  });
+
   it('uses the latest auth service when the provider receives a replacement', async () => {
     const firstUser = createUser('first@example.com');
     const secondUser = createUser('second@example.com');
@@ -259,6 +275,11 @@ function createAuthService(currentUser: User | null): AuthService {
     verifyEmail: vi.fn().mockResolvedValue(undefined),
     verifyEmailLink: vi.fn().mockResolvedValue(undefined),
     resendVerification: vi.fn().mockResolvedValue(undefined),
+    requestPasswordReset: vi.fn().mockResolvedValue(undefined),
+    resetPassword: vi.fn().mockResolvedValue(undefined),
+    getSessions: vi.fn().mockResolvedValue([]),
+    revokeSession: vi.fn().mockResolvedValue(undefined),
+    logoutAll: vi.fn().mockResolvedValue(undefined),
     logout: vi.fn().mockResolvedValue(undefined),
   };
 }

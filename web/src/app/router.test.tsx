@@ -61,6 +61,14 @@ describe('AppRouter', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Регистрация' })).toBeInTheDocument());
   });
 
+  it.each([
+    ['/forgot-password', 'Сброс пароля'],
+    ['/reset-password', 'Новый пароль'],
+  ])('renders the public auth page at %s', async (path, heading) => {
+    render(<MemoryRouter initialEntries={[path]}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument());
+  });
+
   it('renders the catalog on /feed for an authenticated user', async () => {
     setAuthenticatedUser();
     render(
@@ -99,6 +107,7 @@ describe('AppRouter', () => {
     ['/profile', 'Мой профиль'],
     ['/matches', 'Мэтчи'],
     ['/notifications', 'Уведомления'],
+    ['/sessions', 'Активные сессии'],
   ])('renders the protected page for %s', async (path, heading) => {
     setAuthenticatedUser();
     render(

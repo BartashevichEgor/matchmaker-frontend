@@ -74,6 +74,7 @@ export function ProfilePage() {
           Редактировать профиль
         </Link>
         <Link className="button button-secondary" to="/projects">Мой проект</Link>
+        <Link className="button button-secondary" to="/sessions">Активные сессии</Link>
 
         <div className="profile-details">
           <section>

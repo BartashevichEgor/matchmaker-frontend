@@ -280,7 +280,7 @@ export function AuthForm({
         ) : null}
       </div>
 
-      {mode === 'login' ? <div className="auth-form__forgot-password">Забыли пароль?</div> : null}
+      {mode === 'login' ? <Link className="auth-form__forgot-password" to="/forgot-password">Забыли пароль?</Link> : null}
 
       {mode === 'register' ? (
         <div className="auth-form__field">

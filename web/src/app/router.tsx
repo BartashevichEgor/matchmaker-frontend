@@ -16,6 +16,9 @@ import { CreateProjectPage } from '../pages/projects/CreateProjectPage';
 import { FavoritesPage } from '../pages/favorites/FavoritesPage';
 import { MatchesPage } from '../pages/matches/MatchesPage';
 import { NotificationsPage } from '../pages/notifications/NotificationsPage';
+import { ForgotPasswordPage } from '../pages/forgot-password/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/reset-password/ResetPasswordPage';
+import { SessionsPage } from '../pages/sessions/SessionsPage';
 
 export function AppRouter() {
   return (
@@ -25,6 +28,8 @@ export function AppRouter() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       
       {/* All authenticated pages share one layout and one header. */}
       <Route
@@ -49,6 +54,7 @@ export function AppRouter() {
 
         <Route path="/matches" element={<MatchesPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/sessions" element={<SessionsPage />} />
 
         <Route path="/chat/:matchId">
           <Route index element={<ChatPage />} />

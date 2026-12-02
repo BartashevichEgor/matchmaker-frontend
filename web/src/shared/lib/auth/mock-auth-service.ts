@@ -1,4 +1,4 @@
-import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type User } from './auth-types';
+import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type ResetPasswordInput, type User, type WebSession } from './auth-types';
 import { credentialsSchema, normalizeEmail, normalizeUsername, registerInputSchema } from './auth-schemas';
 
 type StoredUser = User & { password: string };
@@ -230,6 +230,16 @@ async function verifyEmailLink(_email: string, _token: string): Promise<void> {}
 
 async function resendVerification(_email: string): Promise<void> {}
 
+async function requestPasswordReset(_email: string): Promise<void> {}
+
+async function resetPassword(_input: ResetPasswordInput): Promise<void> {}
+
+async function getSessions(): Promise<WebSession[]> { return []; }
+
+async function revokeSession(_sessionId: string): Promise<void> {}
+
+async function logoutAll(): Promise<void> { writeSession(null); }
+
 async function logout(): Promise<void> {
   writeSession(null);
 }
@@ -258,6 +268,11 @@ export const mockAuthService: AuthService = {
   verifyEmail,
   verifyEmailLink,
   resendVerification,
+  requestPasswordReset,
+  resetPassword,
+  getSessions,
+  revokeSession,
+  logoutAll,
   logout,
   getCurrentUser,
 };

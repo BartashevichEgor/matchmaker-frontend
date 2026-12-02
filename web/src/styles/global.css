@@ -688,10 +688,107 @@ a {
 }
 
 .auth-form__forgot-password {
+  display: block;
   margin-top: -8px;
   color: #a2837b;
   font-size: 0.78rem;
   text-align: right;
+}
+
+.auth-form__notice {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--mm-outline);
+  border-radius: 12px;
+  color: var(--mm-ink);
+  background: rgba(255, 248, 226, 0.72);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+.sessions-page {
+  display: grid;
+  gap: 20px;
+  max-width: 920px;
+  margin: 0 auto;
+  color: var(--mm-ink);
+}
+
+.sessions-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.sessions-page__header h1,
+.sessions-page__item h2 {
+  margin: 0;
+}
+
+.sessions-page__header p,
+.sessions-page__item p {
+  margin: 8px 0 0;
+  color: var(--mm-muted);
+}
+
+.sessions-page__list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sessions-page__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid var(--mm-outline);
+  border-radius: 16px;
+  background: var(--mm-cream);
+}
+
+.sessions-page__item dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0 0;
+}
+
+.sessions-page__item dt {
+  color: var(--mm-muted);
+  font-size: 0.75rem;
+}
+
+.sessions-page__item dd {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+}
+
+.sessions-page__message,
+.sessions-page__empty {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 248, 226, 0.72);
+}
+
+.sessions-page__message--error {
+  color: var(--mm-red);
+}
+
+@media (max-width: 620px) {
+  .sessions-page__header,
+  .sessions-page__item {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .sessions-page__item dl {
+    grid-template-columns: 1fr;
+  }
 }
 
 .auth-form__switch {

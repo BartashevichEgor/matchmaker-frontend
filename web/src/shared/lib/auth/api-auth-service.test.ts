@@ -11,6 +11,58 @@ beforeEach(() => {
 });
 
 describe('apiAuthService web session', () => {
+  it('maps password recovery requests to the existing API contract without putting the code in a URL', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'sent' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'changed' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService } = await import('./api-auth-service');
+
+    await apiAuthService.requestPasswordReset('  USER@Example.com ');
+    await apiAuthService.resetPassword({
+      email: 'USER@Example.com', code: '123456', password: 'password123', passwordConfirm: 'password123',
+    });
+
+    expect(fetchMock.mock.calls[0][0]).toContain('/auth/forgot-password');
+    expect(JSON.parse(fetchMock.mock.calls[0][1]?.body as string)).toEqual({ email: 'user@example.com' });
+    expect(fetchMock.mock.calls[1][0]).toContain('/auth/reset-password');
+    expect(String(fetchMock.mock.calls[1][0])).not.toContain('123456');
+    expect(JSON.parse(fetchMock.mock.calls[1][1]?.body as string)).toEqual({
+      email: 'user@example.com', code: '123456', password: 'password123', password_confirm: 'password123',
+    });
+  });
+
+  it('maps session responses and uses protected revoke and logout-all endpoints', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'u1', username: 'user', email: 'u@example.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify([{ id: 'session / 1', created_at: '2026-01-01T00:00:00Z', last_used_at: null, expires_at: 1760000000, revoked_at: null, revocation_reason: null, user_agent: 'Browser' }]), { status: 200 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'done' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'u@example.com', password: 'password123' });
+
+    await expect(apiAuthService.getSessions()).resolves.toEqual([{
+      id: 'session / 1', createdAt: '2026-01-01T00:00:00Z', lastUsedAt: null,
+      expiresAt: 1760000000, revokedAt: null, revocationReason: null, userAgent: 'Browser',
+    }]);
+    await apiAuthService.revokeSession('session / 1');
+    const sessionExpired = vi.fn();
+    window.addEventListener('matchmaker:auth-session-expired', sessionExpired);
+    await apiAuthService.logoutAll();
+
+    expect(fetchMock.mock.calls[3][0]).toContain('/auth/sessions/session%20%2F%201');
+    expect(fetchMock.mock.calls[3][1]?.method).toBe('DELETE');
+    expect(fetchMock.mock.calls[4][0]).toContain('/auth/web/logout-all');
+    expect(fetchMock.mock.calls[4][1]?.method).toBe('POST');
+    expect(fetchMock.mock.calls[4][1]?.credentials).toBe('include');
+    expect(localStorage.getItem('matchmaker:v1:csrf')).toBeNull();
+    expect(localStorage.getItem('matchmaker:v1:auth-change')).not.toBeNull();
+    expect(sessionExpired).toHaveBeenCalledOnce();
+    window.removeEventListener('matchmaker:auth-session-expired', sessionExpired);
+  });
+
   it('uses the same-site localhost API origin for local refresh cookies', async () => {
     const { API_BASE_URL } = await import('./api-auth-service');
 
@@ -121,6 +173,7 @@ describe('apiAuthService web session', () => {
     await expect(apiAuthRequest('/profiles')).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(getApiAccessToken()).toBeNull();
+    expect(localStorage.getItem('matchmaker:v1:auth-change')).not.toBeNull();
     expect(expiredEvent).toHaveBeenCalledOnce();
     window.removeEventListener('matchmaker:auth-session-expired', expiredEvent);
   });

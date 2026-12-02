@@ -12,6 +12,53 @@ beforeEach(() => {
 });
 
 describe('auth pages', () => {
+  it('shows the same generic password reset confirmation and sends the email', async () => {
+    const user = userEvent.setup();
+    const requestReset = vi.spyOn(mockAuthService, 'requestPasswordReset').mockResolvedValue(undefined);
+    render(<MemoryRouter initialEntries={['/forgot-password']}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+
+    expect(await screen.findByRole('heading', { name: 'Сброс пароля' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('E-mail'), 'user@example.com');
+    await user.click(screen.getByRole('button', { name: 'Отправить инструкции' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Если аккаунт существует, мы отправили инструкции');
+    expect(requestReset).toHaveBeenCalledWith('user@example.com');
+    requestReset.mockRestore();
+  });
+
+  it('requires a six-digit reset code and validates matching bounded passwords', async () => {
+    const user = userEvent.setup();
+    const reset = vi.spyOn(mockAuthService, 'resetPassword').mockResolvedValue(undefined);
+    render(<MemoryRouter initialEntries={['/reset-password']}><MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider></MemoryRouter>);
+
+    await user.type(screen.getByLabelText('E-mail'), 'user@example.com');
+    const code = screen.getByLabelText('Код из письма');
+    await user.type(code, '123');
+    await user.type(screen.getByLabelText('Новый пароль'), 'password123');
+    await user.type(screen.getByLabelText('Повторите пароль'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'Изменить пароль' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('шестизначный код');
+    expect(reset).not.toHaveBeenCalled();
+
+    await user.clear(code);
+    await user.type(code, '123456');
+    await user.clear(screen.getByLabelText('Повторите пароль'));
+    await user.type(screen.getByLabelText('Повторите пароль'), 'different123');
+    await user.click(screen.getByRole('button', { name: 'Изменить пароль' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Пароли не совпадают');
+    expect(reset).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Новый пароль')).toHaveAttribute('minLength', '8');
+    expect(screen.getByLabelText('Новый пароль')).toHaveAttribute('maxLength', '128');
+
+    await user.clear(screen.getByLabelText('Повторите пароль'));
+    await user.type(screen.getByLabelText('Повторите пароль'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'Изменить пароль' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Вход' })).toBeInTheDocument());
+    expect(reset).toHaveBeenCalledWith({ email: 'user@example.com', code: '123456', password: 'password123', passwordConfirm: 'password123' });
+    expect(screen.getByTestId('current-location')).not.toHaveTextContent('123456');
+    reset.mockRestore();
+  });
+
   it('renders login inside a two-panel auth layout', async () => {
     render(
       <MemoryRouter initialEntries={['/login']}>

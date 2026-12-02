@@ -5,7 +5,9 @@ import {
   type AuthService,
   type CredentialsInput,
   type RegisterInput,
+  type ResetPasswordInput,
   type User,
+  type WebSession,
 } from '../../shared/lib/auth/auth-types';
 import { apiAuthService, AUTH_SESSION_CHANGED_EVENT, AUTH_SESSION_EXPIRED_EVENT } from '../../shared/lib/auth/api-auth-service';
 
@@ -20,6 +22,11 @@ type AuthContextValue = {
   verifyEmail: (email: string, code: string) => Promise<void>;
   verifyEmailLink: (email: string, token: string) => Promise<void>;
   resendVerification: (email: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (input: ResetPasswordInput) => Promise<void>;
+  getSessions: () => Promise<WebSession[]>;
+  revokeSession: (sessionId: string) => Promise<void>;
+  logoutAll: () => Promise<void>;
   logout: () => Promise<void>;
   clearAuthError: () => void;
 };
@@ -196,6 +203,55 @@ export function AuthProvider({
         setAuthErrorCode(null);
         try {
           await authService.resendVerification(email);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      requestPasswordReset: async (email: string) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.requestPasswordReset(email);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      resetPassword: async (input: ResetPasswordInput) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.resetPassword(input);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      getSessions: () => authService.getSessions(),
+      revokeSession: async (sessionId: string) => {
+        try {
+          await authService.revokeSession(sessionId);
+          setUser(await authService.getCurrentUser());
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      logoutAll: async () => {
+        try {
+          await authService.logoutAll();
+          setUser(null);
+          setAuthError(null);
+          setAuthErrorCode(null);
         } catch (error) {
           const details = getErrorDetails(error);
           setAuthError(details.message);
