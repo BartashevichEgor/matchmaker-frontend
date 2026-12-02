@@ -7,7 +7,7 @@ import {
   type RegisterInput,
   type User,
 } from '../../shared/lib/auth/auth-types';
-import { apiAuthService, AUTH_SESSION_CHANGED_EVENT } from '../../shared/lib/auth/api-auth-service';
+import { apiAuthService, AUTH_SESSION_CHANGED_EVENT, AUTH_SESSION_EXPIRED_EVENT } from '../../shared/lib/auth/api-auth-service';
 
 type AuthContextValue = {
   user: User | null;
@@ -97,6 +97,16 @@ export function AuthProvider({
 
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
     return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
+  }, []);
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setUser(null);
+      setAuthError('Сессия завершилась. Войдите снова.');
+      setAuthErrorCode('session_expired');
+    };
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
   }, []);
 
   const contextValue = useMemo<AuthContextValue>(

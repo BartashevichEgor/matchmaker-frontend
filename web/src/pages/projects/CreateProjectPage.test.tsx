@@ -35,6 +35,31 @@ describe('CreateProjectPage', () => {
     expect(screen.getByRole('link', { name: 'Редактировать' })).toHaveAttribute('href', '/projects/create?edit=1');
   });
 
+  it('retries project form loading after a temporary API failure', async () => {
+    let failMineOnce = true;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith('/auth/web/refresh')) return json({ access_token: 'token', csrf_token: 'csrf' });
+      if (url.pathname.endsWith('/projects/mine') && failMineOnce) {
+        failMineOnce = false;
+        return json({ detail: 'internal detail' }, 503);
+      }
+      if (url.pathname.endsWith('/projects/mine')) return json(null);
+      if (url.pathname.endsWith('/roles')) return json([{ id: 1, name: 'Designer' }]);
+      if (url.pathname.endsWith('/skills')) return json([{ id: 2, name: 'Figma' }]);
+      return json(existingProject);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+    render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Сервер временно недоступен');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('internal detail');
+    await user.click(screen.getByRole('button', { name: 'Повторить' }));
+    expect(await screen.findByLabelText('Название *')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/projects/mine'))).toHaveLength(2);
+  });
+
   it('shows a safe conflict message if a concurrent create wins', async () => {
     const user = userEvent.setup();
     const fetchMock = stubProjectApi(null, 409);

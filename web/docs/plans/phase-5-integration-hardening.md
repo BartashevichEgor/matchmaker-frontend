@@ -63,11 +63,11 @@
 - Consumes: Web Phases 1–4 routes and API clients.
 - Produces: complete `/feed`, `/projects`, `/profile`, `/matches`, `/notifications` and `/chat/:matchId` flows.
 
-- [ ] Step 1: Add route tests for onboarding redirect, unauthorized redirect, empty catalog, match detail, notifications and chat.
-- [ ] Step 2: Remove static cards, local favorites, local matches and chat placeholders from production paths.
-- [ ] Step 3: Ensure mode gating and one-project manage state are consistent across navigation and refresh.
-- [ ] Step 4: Add accessible keyboard/focus/aria behavior to card, match, notification and chat actions.
-- [ ] Step 5: Run web tests and commit `feat: complete web product routes`.
+- [x] Step 1: Add route tests for onboarding redirect, unauthorized redirect, empty catalog, match detail, notifications and chat.
+- [x] Step 2: Remove static cards, local favorites, local matches and chat placeholders from production paths.
+- [x] Step 3: Ensure mode gating and one-project manage state are consistent across navigation and refresh.
+- [x] Step 4: Add accessible keyboard/focus/aria behavior to card, match, notification and chat actions.
+- [x] Step 5: Run web tests and commit `feat: complete web product routes`.
 
 ### Task 3: Run web acceptance and handoff
 

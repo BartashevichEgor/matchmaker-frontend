@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from './AuthProvider';
 import { MockAuthProvider } from '../../test/MockAuthProvider';
 import { ProtectedRoute } from './ProtectedRoute';
 import type { AuthService, User } from '../../shared/lib/auth/auth-types';
+import { AUTH_SESSION_EXPIRED_EVENT } from '../../shared/lib/auth/api-auth-service';
 
 beforeEach(() => {
   localStorage.clear();
@@ -190,6 +191,24 @@ describe('AuthProvider', () => {
     await user.click(retry);
     await waitFor(() => expect(screen.getByText('feed content')).toBeInTheDocument());
     expect(authService.getCurrentUser).toHaveBeenCalledTimes(2);
+  });
+
+  it('redirects an active session to login when an API request expires it', async () => {
+    const authService = createAuthService(createUser('active@example.com'));
+    render(
+      <MemoryRouter initialEntries={['/feed']}>
+        <AuthProvider authService={authService}>
+          <Routes>
+            <Route path="/feed" element={<ProtectedRoute><div>feed content</div></ProtectedRoute>} />
+            <Route path="/login" element={<div>login page</div>} />
+          </Routes>
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText('feed content')).toBeInTheDocument();
+    act(() => window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT)));
+    expect(await screen.findByText('login page')).toBeInTheDocument();
   });
 
   it('uses the latest auth service when the provider receives a replacement', async () => {

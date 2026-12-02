@@ -11,7 +11,12 @@ let refreshPromise: Promise<string> | null = null;
 const CSRF_STORAGE_KEY = 'matchmaker:v1:csrf';
 const AUTH_CHANGE_STORAGE_KEY = 'matchmaker:v1:auth-change';
 export const AUTH_SESSION_CHANGED_EVENT = 'matchmaker:auth-session-changed';
+export const AUTH_SESSION_EXPIRED_EVENT = 'matchmaker:auth-session-expired';
 let sessionChangedInAnotherTab = false;
+
+function notifySessionExpired() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(AUTH_SESSION_EXPIRED_EVENT));
+}
 if (typeof window !== 'undefined') {
   try { window.localStorage.removeItem('matchmaker:v1:tokens'); } catch { /* Storage may be disabled. */ }
   window.addEventListener('storage', (event) => {
@@ -125,6 +130,7 @@ export async function refreshAccessToken(): Promise<string> {
     accessToken = null;
     if (error instanceof AuthError && error.code === 'session_expired') {
       clearCsrfToken();
+      notifySessionExpired();
     }
     throw error;
   }).finally(() => {
@@ -150,7 +156,10 @@ export async function apiAuthRequest<T>(path: string, init: RequestInit = {}): P
   }
   const body = await response.json().catch(() => ({})) as ApiError & T;
   if (!response.ok) {
-    if (response.status === 401) accessToken = null;
+    if (response.status === 401) {
+      accessToken = null;
+      notifySessionExpired();
+    }
     throw errorFromResponse(path, response.status, body.detail, response.headers.get('Retry-After'));
   }
   return body as T;

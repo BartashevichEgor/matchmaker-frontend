@@ -24,9 +24,11 @@ export function CreateProfilePage() {
   const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
   const [interests, setInterests] = useState('');
   const [birthDate, setBirthDate] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setFormState('loading'); setFormError('');
     Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([profile, roleItems, skillItems]) => {
       setRoles(roleItems); setSkillsCatalog(skillItems);
       setVisibility(profile.visibility); setWorkFormat(profile.work_format); setInterests(profile.interests);
@@ -38,7 +40,7 @@ export function CreateProfilePage() {
       setFormState('ready');
     }).catch((error: unknown) => { if (!controller.signal.aborted) { setFormError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); setFormState('error'); } });
     return () => controller.abort();
-  }, []);
+  }, [retry]);
 
   const saveProfile = async () => {
     const role = roles.find((item) => item.name === draft.role);
@@ -58,7 +60,7 @@ export function CreateProfilePage() {
   };
 
   if (formState === 'loading') return <p role="status">Загружаем профиль…</p>;
-  if (formState === 'error') return <section role="alert"><p>{formError}</p></section>;
+  if (formState === 'error') return <section role="alert"><p>{formError}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>Повторить</button></section>;
 
   return (
     <section className="create-profile-page" aria-labelledby="create-profile-title">

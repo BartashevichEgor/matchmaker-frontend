@@ -18,9 +18,11 @@ export function CreateProjectPage() {
   const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
+    setState('loading'); setError('');
     Promise.all([getMyProject(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([project, roleList, skillList]) => {
       setMine(project); setRoles(roleList); setSkills(skillList);
       if (project && edit) {
@@ -32,7 +34,7 @@ export function CreateProjectPage() {
       if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить карточку.'); setState('error'); }
     });
     return () => controller.abort();
-  }, [edit]);
+  }, [edit, retry]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setState('saving'); setError('');
@@ -48,7 +50,7 @@ export function CreateProjectPage() {
   };
 
   if (state === 'loading') return <p role="status">Загружаем форму…</p>;
-  if (state === 'error') return <div role="alert"><p>{error}</p><Link to="/projects">Вернуться к проекту</Link></div>;
+  if (state === 'error') return <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>Повторить</button><Link to="/projects">Вернуться к проекту</Link></div>;
   if (mine && !edit) return <section className="profile-page"><h1>Карточка проекта уже создана</h1><p>{mine.title}</p><Link className="button button-secondary" to="/projects">Открыть карточку</Link><Link className="button button-primary" to="/projects/create?edit=1">Редактировать</Link></section>;
   return <section className="create-profile-page"><form className="create-profile-form" onSubmit={(event) => void submit(event)}>
     <h1>{mine ? 'Редактирование проекта' : 'Создание карточки проекта'}</h1>

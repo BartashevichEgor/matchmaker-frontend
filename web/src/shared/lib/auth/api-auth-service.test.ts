@@ -127,10 +127,14 @@ describe('apiAuthService web session', () => {
     vi.stubGlobal('fetch', fetchMock);
     const { apiAuthService, apiAuthRequest, getApiAccessToken } = await import('./api-auth-service');
     await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+    const expiredEvent = vi.fn();
+    window.addEventListener('matchmaker:auth-session-expired', expiredEvent);
 
     await expect(apiAuthRequest('/profiles')).rejects.toThrow();
     expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(getApiAccessToken()).toBeNull();
+    expect(expiredEvent).toHaveBeenCalledOnce();
+    window.removeEventListener('matchmaker:auth-session-expired', expiredEvent);
   });
 
   it('sends verification code, link and resend credentials only in POST bodies', async () => {
