@@ -9,6 +9,12 @@ plugins {
 }
 
 kotlin {
+    compilerOptions {
+        // The app intentionally uses expect/actual objects for platform storage.
+        // Opt in to the Kotlin 2.x API instead of emitting the Beta warning.
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
     listOf(
         iosArm64(),
         iosSimulatorArm64()
