@@ -17,8 +17,8 @@ export function FavoritesPage() {
   }, [kind, offset, retry]);
   return <section className="profile-page" aria-labelledby="favorites-title"><h1 id="favorites-title">Избранное</h1>
     <div className="catalog-switcher" role="tablist" aria-label="Тип избранного">
-      <button type="button" role="tab" aria-selected={kind === 'profile'} onClick={() => { setKind('profile'); setOffset(0); }}>Специалисты</button>
-      <button type="button" role="tab" aria-selected={kind === 'project'} onClick={() => { setKind('project'); setOffset(0); }}>Проекты</button>
+      <button type="button" role="tab" aria-selected={kind === 'profile'} onClick={() => { setState('loading'); setCards([]); setKind('profile'); setOffset(0); }}>Специалисты</button>
+      <button type="button" role="tab" aria-selected={kind === 'project'} onClick={() => { setState('loading'); setCards([]); setKind('project'); setOffset(0); }}>Проекты</button>
     </div>
     {state === 'loading' ? <p role="status">Загружаем избранное…</p> : null}
     {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" onClick={() => setRetry((value) => value + 1)}>Повторить</button></div> : null}
