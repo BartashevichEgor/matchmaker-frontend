@@ -87,6 +87,7 @@ fun CatalogScreen(
     isLoading: Boolean = false,
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
+    isSwiping: Boolean = false,
     onSwipeProject: (Int, String) -> Unit = { _, _ -> },
     onSwipePerson: (Int, String) -> Unit = { _, _ -> },
 ) {
@@ -106,18 +107,14 @@ fun CatalogScreen(
     var showExamples by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     val hasCardsForMode = if (tab == CatalogTab.PROJECTS) projects.isNotEmpty() else people.isNotEmpty()
-    val demoMode = showExamples || (!hasCardsForMode && !isLoading)
+    val demoMode = showExamples || !backendEnabled
     val availableProjects = if (demoMode) demoProjects else projects
     val availablePeople = if (demoMode) demoPeople else people
     val filteredProjects = availableProjects.filter { item ->
-        (appliedFilter.role == "Все роли" || item.role.contains(appliedFilter.role, ignoreCase = true)) &&
-            (appliedFilter.skill == "Любые навыки" || item.skills.any { it.equals(appliedFilter.skill, ignoreCase = true) }) &&
-            (searchQuery.isBlank() || listOf(item.title, item.description, item.role, item.skills.joinToString(" ")).any { it.contains(searchQuery.trim(), ignoreCase = true) })
+        catalogMatches(item.role, item.skills, listOf(item.title, item.description, item.role) + item.skills, appliedFilter.role, appliedFilter.skill, searchQuery)
     }
     val filteredPeople = availablePeople.filter { item ->
-        (appliedFilter.role == "Все роли" || item.role.contains(appliedFilter.role, ignoreCase = true)) &&
-            (appliedFilter.skill == "Любые навыки" || item.skills.any { it.equals(appliedFilter.skill, ignoreCase = true) }) &&
-            (searchQuery.isBlank() || listOf(item.name, item.bio, item.role, item.skills.joinToString(" ")).any { it.contains(searchQuery.trim(), ignoreCase = true) })
+        catalogMatches(item.role, item.skills, listOf(item.name, item.bio, item.role) + item.skills, appliedFilter.role, appliedFilter.skill, searchQuery)
     }
     val visibleProject = filteredProjects.getOrNull(cardIndex)
     val visiblePerson = filteredPeople.getOrNull(cardIndex)
@@ -127,13 +124,17 @@ fun CatalogScreen(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val isTablet = maxWidth >= 600.dp
                 val horizontalPadding = if (isTablet) 64.dp else 16.dp
+                val catalogModifier = if (isTablet) {
+                    Modifier.fillMaxHeight()
+                        .widthIn(max = 960.dp)
+                        .fillMaxWidth()
+                        .align(Alignment.Center)
+                        .padding(start = horizontalPadding, end = horizontalPadding, top = 28.dp, bottom = 14.dp)
+                } else {
+                    Modifier.fillMaxSize().padding(start = horizontalPadding, end = horizontalPadding, top = 14.dp, bottom = 14.dp)
+                }
                 Column(
-                    Modifier.fillMaxSize().padding(
-                        start = horizontalPadding,
-                        end = horizontalPadding,
-                        top = if (isTablet) 28.dp else 14.dp,
-                        bottom = 14.dp,
-                    ),
+                    catalogModifier,
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                         PageTitle("Каталог")
@@ -220,8 +221,8 @@ fun CatalogScreen(
                     if (demoMode) {
                         Text("Примеры · фильтры и закладки работают локально", color = MutedTextColor, fontSize = 10.sp, modifier = Modifier.padding(bottom = 8.dp))
                     }
-                    if (!isLoading && noVisibleCard && !(backendEnabled && !demoMode)) {
-                        val hasFilters = appliedFilter != CatalogFilter()
+                    if (!isLoading && noVisibleCard) {
+                        val hasFilters = appliedFilter != CatalogFilter() || searchQuery.isNotBlank()
                         Text(
                             if (hasFilters) "По выбранным фильтрам ничего не найдено." else "Карточки закончились. Можно начать просмотр заново.",
                             color = TextDarkColor,
@@ -229,7 +230,7 @@ fun CatalogScreen(
                             modifier = Modifier.weight(1f).padding(top = 20.dp),
                         )
                         if (hasFilters) {
-                            PrimaryButton("Сбросить фильтры", onClick = { appliedFilter = CatalogFilter(); draftFilter = CatalogFilter(); cardIndex = 0 })
+                            PrimaryButton("Сбросить фильтры", onClick = { appliedFilter = CatalogFilter(); draftFilter = CatalogFilter(); searchQuery = ""; cardIndex = 0 })
                         } else {
                             PrimaryButton("Посмотреть сначала", onClick = { cardIndex = 0 })
                         }
@@ -251,20 +252,20 @@ fun CatalogScreen(
                         }
                     }
                     SwipeActions(
-                        enabled = !isLoading && !noVisibleCard,
+                        enabled = !isLoading && !isSwiping && !noVisibleCard && (demoMode || if (tab == CatalogTab.PROJECTS) showProjectsTab else showPeopleTab),
                         onPass = {
                             if (backendEnabled && !demoMode) {
                                 if (tab == CatalogTab.PROJECTS) visibleProject?.id?.let { onSwipeProject(it, "pass") }
                                 else visiblePerson?.id?.let { onSwipePerson(it, "pass") }
                             }
-                            cardIndex += 1
+                            if (!backendEnabled || demoMode) cardIndex += 1
                         },
                         onLike = {
                             if (backendEnabled && !demoMode) {
                                 if (tab == CatalogTab.PROJECTS) visibleProject?.id?.let { onSwipeProject(it, "like") }
                                 else visiblePerson?.id?.let { onSwipePerson(it, "like") }
                             }
-                            cardIndex += 1
+                            if (!backendEnabled || demoMode) cardIndex += 1
                         },
                     )
                     }
@@ -282,16 +283,16 @@ private fun CatalogCard(
     project: CatalogProjectItem?,
     person: CatalogPersonItem?,
 ) {
-    if (tab == CatalogTab.PEOPLE) {
+    if (tab == CatalogTab.PEOPLE && person != null) {
         PersonCatalogCard(
-            saved = person?.let { it.toFavoriteItem() in favorites } ?: false,
+            saved = person.toFavoriteItem() in favorites,
             person = person,
-        ) { person?.toFavoriteItem()?.let(onFavoriteToggle) }
-    } else {
+        ) { onFavoriteToggle(person.toFavoriteItem()) }
+    } else if (project != null) {
         ProjectCatalogCard(
-            saved = project?.let { it.toFavoriteItem() in favorites } ?: false,
+            saved = project.toFavoriteItem() in favorites,
             project = project,
-        ) { project?.toFavoriteItem()?.let(onFavoriteToggle) }
+        ) { onFavoriteToggle(project.toFavoriteItem()) }
     }
 }
 
@@ -381,12 +382,10 @@ private fun CatalogTabButton(text: String, selected: Boolean, modifier: Modifier
 
 @Composable
 private fun PersonCatalogCard(saved: Boolean, person: CatalogPersonItem? = null, onSave: () -> Unit) {
+    var expanded by remember(person?.id, person?.name) { mutableStateOf(false) }
     Surface(color = PanelBgColor, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Box(Modifier.fillMaxWidth().height(112.dp).background(ProfileAvatarColor, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                Surface(color = PrimaryButtonColor, shape = RoundedCornerShape(16.dp), modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp)) {
-                    Text("87% совпадение", color = Color.White, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp))
-                }
                 Text(initials(person?.name ?: "Алексей Ковалёв"), color = CardBgColor, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -395,14 +394,15 @@ private fun PersonCatalogCard(saved: Boolean, person: CatalogPersonItem? = null,
             }
             Text(person?.role ?: "Backend-разработчик", color = MutedTextColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
             SkillChips(person?.skills ?: listOf("Python", "Django", "SQL"))
-            ExpandableHeader("О себе", false) {}
+            ExpandableHeader("О себе", expanded) { expanded = !expanded }
+            if (expanded) Text(person?.bio.orEmpty().ifBlank { "Описание пока не заполнено" }, color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
             Surface(
                 color = Color.Transparent,
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, BorderColor),
-                modifier = Modifier.padding(top = 12.dp).clickable { },
+                modifier = Modifier.padding(top = 12.dp).clickable { expanded = !expanded },
             ) {
-                Text("Открыть анкету", color = PrimaryButtonColor, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                Text(if (expanded) "Свернуть анкету" else "Открыть анкету", color = PrimaryButtonColor, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
             }
         }
     }
@@ -410,6 +410,7 @@ private fun PersonCatalogCard(saved: Boolean, person: CatalogPersonItem? = null,
 
 @Composable
 private fun ProjectCatalogCard(saved: Boolean, project: CatalogProjectItem? = null, onSave: () -> Unit) {
+    var expanded by remember(project?.id, project?.title) { mutableStateOf(false) }
     Surface(color = PanelBgColor, shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Box(Modifier.fillMaxWidth().height(100.dp).background(SectionBgColor, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
@@ -424,7 +425,8 @@ private fun ProjectCatalogCard(saved: Boolean, project: CatalogProjectItem? = nu
             }
             Text(project?.role ?: "Ищем UI/UX-дизайнера", color = MutedTextColor, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp))
             SkillChips(project?.skills ?: listOf("Figma", "UX", "UI"))
-            ExpandableHeader("Описание проекта", false) {}
+            ExpandableHeader("Описание проекта", expanded) { expanded = !expanded }
+            if (expanded) Text(project?.description.orEmpty(), color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

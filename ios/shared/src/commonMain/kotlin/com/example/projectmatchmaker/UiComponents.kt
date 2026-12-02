@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -98,8 +100,21 @@ fun ResponsivePageColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val padding = if (maxWidth >= 600.dp) tabletPadding else phonePadding
-        Column(Modifier.fillMaxSize().padding(padding), content = content)
+        val isTablet = maxWidth >= 600.dp
+        val padding = if (isTablet) tabletPadding else phonePadding
+        val columnModifier = if (isTablet) {
+            Modifier.fillMaxHeight()
+                .widthIn(max = 960.dp)
+                .fillMaxWidth()
+                .align(Alignment.Center)
+                .padding(padding)
+        } else {
+            Modifier.fillMaxSize().padding(padding)
+        }
+        Column(
+            columnModifier,
+            content = content,
+        )
     }
 }
 
@@ -216,8 +231,11 @@ fun FormField(
 
 @Composable
 fun SkillChips(skills: List<String>, onRemove: ((String) -> Unit)? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-        skills.take(4).forEach { skill ->
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(vertical = 6.dp).horizontalScroll(rememberScrollState()),
+    ) {
+        skills.forEach { skill ->
             Surface(
                 color = ChipBgColor,
                 shape = RoundedCornerShape(15.dp),
