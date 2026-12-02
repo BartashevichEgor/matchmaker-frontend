@@ -236,15 +236,8 @@ export function AuthProvider({
       },
       getSessions: () => authService.getSessions(),
       revokeSession: async (sessionId: string) => {
-        try {
-          await authService.revokeSession(sessionId);
-          setUser(await authService.getCurrentUser());
-        } catch (error) {
-          const details = getErrorDetails(error);
-          setAuthError(details.message);
-          setAuthErrorCode(details.code);
-          throw error;
-        }
+        await authService.revokeSession(sessionId);
+        if (!await authService.getCurrentUser()) setUser(null);
       },
       logoutAll: async () => {
         try {

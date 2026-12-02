@@ -34,10 +34,20 @@ export function SessionsPage() {
     setNotice(null);
     try {
       await revokeSession(session.id);
-      setSessions((current) => current.filter((item) => item.id !== session.id));
+      setSessions(await getSessions());
       setNotice('Сессия завершена. Если это была текущая сессия, вы вышли из аккаунта.');
     } catch {
-      setError('Не удалось завершить сессию. Обновите список и попробуйте снова.');
+      try {
+        const latest = await getSessions();
+        setSessions(latest);
+        if (!latest.some((item) => item.id === session.id)) {
+          setNotice('Сессия уже завершена. Список обновлён.');
+          return;
+        }
+      } catch {
+        // Keep the original action error when the session list cannot be refreshed.
+      }
+      setError('Не удалось завершить сессию. Попробуйте ещё раз.');
     } finally {
       setBusyId(null);
     }

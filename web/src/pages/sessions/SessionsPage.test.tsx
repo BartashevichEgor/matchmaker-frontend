@@ -19,11 +19,13 @@ beforeEach(() => {
 describe('SessionsPage', () => {
   it('lists and revokes another active session while keeping this login', async () => {
     const user = userEvent.setup();
-    const session = {
+    const otherSession = {
       id: 'other-session', createdAt: '2026-01-01T00:00:00.000Z', lastUsedAt: null, expiresAt: 1760000000,
       revokedAt: null, revocationReason: null, userAgent: 'Firefox on Linux',
     };
-    const getSessions = vi.spyOn(mockAuthService, 'getSessions').mockResolvedValueOnce([session]).mockResolvedValue([]);
+    const getSessions = vi.spyOn(mockAuthService, 'getSessions').mockResolvedValueOnce([otherSession, {
+      ...otherSession, id: 'current-old', userAgent: 'Current browser',
+    }]).mockResolvedValue([{ ...otherSession, id: 'current-new', userAgent: 'Current browser' }]);
     const revoke = vi.spyOn(mockAuthService, 'revokeSession').mockResolvedValue(undefined);
 
     render(<MemoryRouter initialEntries={['/sessions']}><AuthProvider authService={mockAuthService}><Routes>
@@ -33,7 +35,8 @@ describe('SessionsPage', () => {
 
     expect(await screen.findByText('Firefox on Linux')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Завершить сессию 1' }));
-    await waitFor(() => expect(screen.getByText('Активных сессий нет.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText('Current browser')).toBeInTheDocument());
+    expect(screen.queryByText('Firefox on Linux')).not.toBeInTheDocument();
     expect(revoke).toHaveBeenCalledWith('other-session');
     expect(screen.queryByText('login page')).not.toBeInTheDocument();
     getSessions.mockRestore();
@@ -59,5 +62,24 @@ describe('SessionsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Завершить сессию 1' }));
     expect(await screen.findByText('login page')).toBeInTheDocument();
     expect(getCurrentUser).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the list when the selected session was rotated or revoked elsewhere', async () => {
+    const user = userEvent.setup();
+    const getSessions = vi.spyOn(mockAuthService, 'getSessions').mockResolvedValueOnce([{
+      id: 'rotated-session', createdAt: '2026-01-01T00:00:00.000Z', lastUsedAt: null, expiresAt: 1760000000,
+      revokedAt: null, revocationReason: null, userAgent: 'Old browser session',
+    }]).mockResolvedValueOnce([]);
+    vi.spyOn(mockAuthService, 'revokeSession').mockRejectedValue(new Error('not found'));
+
+    render(<MemoryRouter initialEntries={['/sessions']}><AuthProvider authService={mockAuthService}><Routes>
+      <Route path="/sessions" element={<ProtectedRoute><SessionsPage /></ProtectedRoute>} />
+      <Route path="/login" element={<p>login page</p>} />
+    </Routes></AuthProvider></MemoryRouter>);
+
+    await user.click(await screen.findByRole('button', { name: 'Завершить сессию 1' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Сессия уже завершена. Список обновлён.');
+    expect(screen.getByText('Активных сессий нет.')).toBeInTheDocument();
+    expect(getSessions).toHaveBeenCalledTimes(2);
   });
 });
