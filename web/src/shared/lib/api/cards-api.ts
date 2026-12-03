@@ -44,6 +44,9 @@ export function getSkills(signal?: AbortSignal) { return apiRequest<CatalogItem[
 export function searchSkills(query: string, signal?: AbortSignal) {
   return apiRequest<CatalogItem[]>(`/skills?${queryString({ q: query.trim(), offset: 0, limit: 100 })}`, { signal });
 }
+export function createSkill(name: string, signal?: AbortSignal) {
+  return apiRequest<CatalogItem>('/skills', { method: 'POST', body: JSON.stringify({ name: name.trim() }), signal });
+}
 export function getProfile(signal?: AbortSignal) { return apiRequest<Profile>('/profiles/me', { signal }); }
 export function updateProfile(input: ProfileInput, signal?: AbortSignal) {
   return apiRequest<Profile>('/profiles/me', { method: 'PATCH', body: JSON.stringify(input), signal });

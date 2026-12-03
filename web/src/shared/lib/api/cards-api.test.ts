@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getProjects, getRecommendedCandidates, getRecommendedProjects, searchSkills, setProjectStatus } from './cards-api';
+import { createSkill, getProjects, getRecommendedCandidates, getRecommendedProjects, searchSkills, setProjectStatus } from './cards-api';
 
 describe('cards API paging', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -40,6 +40,22 @@ describe('cards API paging', () => {
     await searchSkills('C++ & SQL');
 
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/skills?q=C%2B%2B+%26+SQL&offset=0&limit=100'))).toBe(true);
+  });
+
+  it('creates a skill with a trimmed name and returns the canonical catalog item', async () => {
+    const created = { id: 38, name: 'Custom skill' };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = url.includes('/auth/web/refresh') ? { access_token: 'token', csrf_token: 'csrf' } : created;
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createSkill('  Custom skill  ')).resolves.toEqual(created);
+
+    const createRequest = fetchMock.mock.calls.find(([input]) => String(input).endsWith('/skills'));
+    expect(createRequest?.[1]?.method).toBe('POST');
+    expect(createRequest?.[1]?.body).toBe(JSON.stringify({ name: 'Custom skill' }));
   });
 
   it('patches a project with the requested open or closed status', async () => {

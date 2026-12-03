@@ -1489,6 +1489,18 @@ a {
   background: var(--mm-cream-deep);
 }
 
+.skill-picker__option--create {
+  margin-top: 4px;
+  color: var(--mm-red);
+  font-weight: 700;
+  border-top: 1px solid var(--mm-outline);
+}
+
+.skill-picker__option--create[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .skill-picker__message {
   margin: 0;
   color: var(--mm-muted);

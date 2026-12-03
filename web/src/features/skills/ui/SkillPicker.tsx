@@ -1,34 +1,37 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
-import { searchSkills, type CatalogItem } from '../../../shared/lib/api/cards-api';
+import { createSkill, searchSkills, type CatalogItem } from '../../../shared/lib/api/cards-api';
 
 type SkillPickerProps = {
   value: CatalogItem[];
   onChange: (value: CatalogItem[]) => void;
   multiple: boolean;
   label: string;
+  allowCreate?: boolean;
 };
 
-export function SkillPicker({ value, onChange, multiple, label }: SkillPickerProps) {
+function normalizedLabel(value: string) {
+  return value.trim().normalize('NFKC').toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ');
+}
+
+export function SkillPicker({ value, onChange, multiple, label, allowCreate = false }: SkillPickerProps) {
   const id = useId();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CatalogItem[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [open, setOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(false);
   const [searchState, setSearchState] = useState<'idle' | 'loading' | 'results' | 'empty' | 'error'>('idle');
+  const normalizedQuery = normalizedLabel(query);
 
   useEffect(() => {
-    const normalizedQuery = query.trim();
-    if (!normalizedQuery) {
-      setResults([]);
-      setSearchState('idle');
-      return;
-    }
+    if (!open) return;
 
-    setResults([]);
     const controller = new AbortController();
+    setResults([]);
     setSearchState('loading');
     const timeout = window.setTimeout(() => {
-      searchSkills(normalizedQuery, controller.signal).then((items) => {
+      searchSkills(query.trim(), controller.signal).then((items) => {
         if (controller.signal.aborted) return;
         setResults(items);
         setActiveIndex(-1);
@@ -39,13 +42,18 @@ export function SkillPicker({ value, onChange, multiple, label }: SkillPickerPro
           setSearchState('error');
         }
       });
-    }, 250);
+    }, query.trim() ? 250 : 0);
 
     return () => {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [query]);
+  }, [query, open]);
+
+  const exactMatch = results.some((skill) => normalizedLabel(skill.name) === normalizedQuery);
+  const canCreate = allowCreate && Boolean(normalizedQuery) && !exactMatch
+    && (searchState === 'empty' || searchState === 'results');
+  const optionCount = results.length + Number(canCreate);
 
   const select = (skill: CatalogItem) => {
     if (multiple) {
@@ -57,7 +65,23 @@ export function SkillPicker({ value, onChange, multiple, label }: SkillPickerPro
     setResults([]);
     setActiveIndex(-1);
     setOpen(false);
+    setCreateError(false);
     setSearchState('idle');
+  };
+
+  const addSkill = async () => {
+    if (!canCreate || creating) return;
+    setCreating(true);
+    setCreateError(false);
+    try {
+      const skill = await createSkill(query.trim());
+      select(skill);
+    } catch {
+      setOpen(true);
+      setCreateError(true);
+    } finally {
+      setCreating(false);
+    }
   };
 
   const remove = (skillId: number) => onChange(value.filter((skill) => skill.id !== skillId));
@@ -68,21 +92,36 @@ export function SkillPicker({ value, onChange, multiple, label }: SkillPickerPro
       setActiveIndex(-1);
       return;
     }
-    if (!open || !results.length) return;
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing && open) {
+      if (activeIndex >= 0 && activeIndex < results.length) {
+        event.preventDefault();
+        select(results[activeIndex]);
+      } else if (activeIndex >= results.length && canCreate) {
+        event.preventDefault();
+        void addSkill();
+      } else if (activeIndex < 0 && results.length) {
+        event.preventDefault();
+        select(results[0]);
+      } else if (activeIndex < 0 && canCreate) {
+        event.preventDefault();
+        void addSkill();
+      }
+      return;
+    }
+    if (!open || optionCount === 0) return;
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setActiveIndex((current) => (current + 1) % results.length);
+      setActiveIndex((current) => (current + 1) % optionCount);
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setActiveIndex((current) => (current <= 0 ? results.length - 1 : current - 1));
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      select(results[activeIndex < 0 ? 0 : activeIndex]);
+      setActiveIndex((current) => (current <= 0 ? optionCount - 1 : current - 1));
     }
   };
 
   const listboxId = `${id}-options`;
-  const activeOption = activeIndex >= 0 ? `${listboxId}-${results[activeIndex]?.id}` : undefined;
+  const activeOption = activeIndex >= 0
+    ? `${listboxId}-${activeIndex < results.length ? results[activeIndex]?.id : 'create'}`
+    : undefined;
 
   return (
     <div className="skill-picker">
@@ -101,22 +140,28 @@ export function SkillPicker({ value, onChange, multiple, label }: SkillPickerPro
       <input
         id={`${id}-input`}
         role="combobox"
-        aria-label={label}
         aria-autocomplete="list"
-        aria-expanded={open && results.length > 0}
+        aria-expanded={open && optionCount > 0}
         aria-controls={listboxId}
         aria-activedescendant={activeOption}
         autoComplete="off"
         maxLength={80}
+        disabled={creating}
         value={query}
         placeholder="Начните вводить навык"
-        onChange={(event) => { setQuery(event.target.value); setResults([]); setActiveIndex(-1); setOpen(true); }}
-        onFocus={() => { if (results.length || searchState === 'empty' || searchState === 'error') setOpen(true); }}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setResults([]);
+          setActiveIndex(-1);
+          setOpen(true);
+          setCreateError(false);
+        }}
+        onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
       />
-      {searchState === 'loading' ? <p className="skill-picker__message" role="status">Ищем навыки…</p> : null}
-      {open && results.length ? (
+      {searchState === 'loading' && open ? <p className="skill-picker__message" role="status">Ищем навыки…</p> : null}
+      {open && optionCount > 0 ? (
         <ul className="skill-picker__options" id={listboxId} role="listbox" aria-label={`${label}: результаты поиска`} aria-multiselectable={multiple || undefined}>
           {results.map((skill, index) => {
             const selected = value.some((item) => item.id === skill.id);
@@ -134,10 +179,24 @@ export function SkillPicker({ value, onChange, multiple, label }: SkillPickerPro
               </li>
             );
           })}
+          {canCreate ? (
+            <li
+              className={`skill-picker__option skill-picker__option--create${activeIndex === results.length ? ' is-active' : ''}`}
+              id={`${listboxId}-create`}
+              role="option"
+              aria-selected={activeIndex === results.length}
+              aria-disabled={creating || undefined}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => void addSkill()}
+            >
+              {creating ? 'Добавляем…' : `＋ Добавить «${query.trim()}»`}
+            </li>
+          ) : null}
         </ul>
       ) : null}
-      {open && searchState === 'empty' ? <p className="skill-picker__message" role="status">Навыки не найдены. Выберите другой запрос.</p> : null}
+      {open && searchState === 'empty' && !canCreate ? <p className="skill-picker__message" role="status">Навыки не найдены. Выберите другой запрос.</p> : null}
       {open && searchState === 'error' ? <p className="skill-picker__message" role="alert">Не удалось загрузить навыки. Попробуйте ещё раз.</p> : null}
+      {createError ? <p className="skill-picker__message" role="alert">Не удалось добавить навык. Проверьте подключение и попробуйте ещё раз.</p> : null}
     </div>
   );
 }
