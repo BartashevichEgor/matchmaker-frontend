@@ -61,6 +61,7 @@
 - Modify: `backend/core-api/app/schemas.py`
 - Modify: `backend/core-api/app/models.py`
 - Modify: `backend/core-api/app/cli.py` so seed skills populate normalized identity
+- Modify: `backend/core-api/migrations/env.py` so Alembic ignores only the three retained migration snapshot tables during schema drift checks
 - Create: `backend/core-api/migrations/versions/<generated_revision>_normalize_skill_identity.py`
 - Test: `backend/core-api/tests/test_cards.py`
 - Test: `backend/core-api/tests/test_concurrency.py`
