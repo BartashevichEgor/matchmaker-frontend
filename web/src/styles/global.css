@@ -3448,4 +3448,9 @@ body {
     width: 20px;
     height: 20px;
   }
+
+}
+
+.create-profile-photo--static {
+  cursor: default;
 }

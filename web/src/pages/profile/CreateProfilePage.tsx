@@ -97,12 +97,12 @@ export function CreateProfilePage() {
               open={openSections.about}
               onToggle={() => setOpenSections((current) => ({ ...current, about: !current.about }))}
             >
-              <button className="create-profile-photo" type="button" aria-label="Добавить фото">
+              <div className="create-profile-photo create-profile-photo--static" role="img" aria-label="Инициалы профиля">
                 <ProfileAvatar name={displayName} className="create-profile-photo__avatar" />
                 <span>
-                  <strong>Добавить фото</strong>
+                  <strong>Загрузка фото пока недоступна</strong>
                 </span>
-              </button>
+              </div>
               <label className="create-profile-field create-profile-photo-about">
                 <span>О себе *</span>
                 <textarea placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
