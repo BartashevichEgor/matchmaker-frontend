@@ -5,6 +5,8 @@ export type MatchRead = {
   id: number;
   project_id: number;
   candidate_id: number;
+  candidate_joined: boolean;
+  candidate_can_join: boolean;
   created_at: string;
   room_key: string;
   project: { id: number; title: string; owner_id: number; kind: 'project' | 'company' };
@@ -38,6 +40,10 @@ export function getMatches(offset = 0, limit = 20, signal?: AbortSignal) {
 
 export function getMatch(matchId: number, signal?: AbortSignal) {
   return apiRequest<MatchRead>(`/matches/${matchId}`, { signal });
+}
+
+export function joinMatch(matchId: number, signal?: AbortSignal) {
+  return apiRequest<{ message: string }>(`/matches/${matchId}/join`, { method: 'POST', signal });
 }
 
 export function getNotifications(offset = 0, limit = 20, signal?: AbortSignal) {

@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
-import { getMatches, type MatchRead } from '../../shared/lib/api/matching-api';
+import { useAuth } from '../../app/providers/AuthProvider';
+import { getMatch, getMatches, joinMatch, type MatchRead } from '../../shared/lib/api/matching-api';
 
 const PAGE_SIZE = 20;
 
 export function MatchesPage() {
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [matches, setMatches] = useState<MatchRead[]>([]);
   const [offset, setOffset] = useState(0);
@@ -13,6 +15,8 @@ export function MatchesPage() {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [joiningMatchId, setJoiningMatchId] = useState<number | null>(null);
+  const [joinError, setJoinError] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -35,10 +39,33 @@ export function MatchesPage() {
     return () => controller.abort();
   }, [navigate, offset, retry]);
 
+  async function handleJoin(matchId: number) {
+    if (joiningMatchId !== null) return;
+    setJoiningMatchId(matchId);
+    setJoinError('');
+    try {
+      await joinMatch(matchId);
+      setMatches((current) => current.map((match) => match.id === matchId
+        ? { ...match, candidate_joined: true, candidate_can_join: false }
+        : match));
+      try {
+        const updated = await getMatch(matchId);
+        setMatches((current) => current.map((match) => match.id === matchId ? updated : match));
+      } catch {
+        // The join succeeded; keep its confirmed state if the follow-up read fails.
+      }
+    } catch (reason) {
+      setJoinError(reason instanceof ApiClientError ? reason.message : 'Не удалось присоединиться к проекту. Обновите список и попробуйте снова.');
+    } finally {
+      setJoiningMatchId(null);
+    }
+  }
+
   return <section className="matches-page" aria-labelledby="matches-title">
     <h1 id="matches-title">Мэтчи</h1>
     {state === 'loading' ? <p role="status">Загружаем мэтчи…</p> : null}
     {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>Повторить</button></div> : null}
+    {joinError ? <p role="alert">{joinError}</p> : null}
     {state === 'ready' && matches.length === 0 && offset === 0 ? <p>Пока нет взаимных симпатий. Они появятся здесь.</p> : null}
     {matches.map((match) => <article className="match-card" key={match.id}>
       <div>
@@ -48,6 +75,8 @@ export function MatchesPage() {
         {match.candidate.headline ? <p>{match.candidate.headline}</p> : null}
       </div>
       <Link className="button button-primary" to={`/chat/${match.id}`}>Открыть чат</Link>
+      {match.candidate_joined ? <p role="status">{user && String(match.candidate_id) === user.id ? 'Вы присоединились к проекту.' : 'Кандидат присоединился к проекту.'}</p> : null}
+      {user && String(match.candidate_id) === user.id && match.candidate_can_join && !match.candidate_joined ? <button className="button button-secondary" type="button" disabled={joiningMatchId !== null} onClick={() => void handleJoin(match.id)}>{joiningMatchId === match.id ? 'Подключаем…' : 'Принять участие'}</button> : null}
     </article>)}
     {state === 'ready' && offset > 0 ? <button className="button button-secondary" type="button" onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Назад</button> : null}
     {state === 'ready' && hasMore ? <button className="button button-primary" type="button" onClick={() => setOffset(offset + PAGE_SIZE)}>Ещё</button> : null}

@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { MatchRead } from './matching-api';
 import {
   getMatch,
   getMatches,
   getNotifications,
   getUnreadCount,
+  joinMatch,
   markAllNotificationsRead,
   markNotificationRead,
   swipeDeveloperToProject,
@@ -12,6 +14,11 @@ import {
 
 describe('matching API', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('types membership state as booleans', () => {
+    expectTypeOf<MatchRead['candidate_joined']>().toEqualTypeOf<boolean>();
+    expectTypeOf<MatchRead['candidate_can_join']>().toEqualTypeOf<boolean>();
+  });
 
   it('keeps the two swipe actor contexts distinct', async () => {
     const fetchMock = stubApi({ decision: 'like', match: null });
@@ -41,6 +48,12 @@ describe('matching API', () => {
     expect(urls.some((url) => url.includes('/notifications/unread-count'))).toBe(true);
     expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/notifications/9/read') && init?.method === 'PATCH')).toBe(true);
     expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/notifications/read-all') && init?.method === 'POST')).toBe(true);
+  });
+
+  it('posts a join request for one match id', async () => {
+    const fetchMock = stubApi({ message: 'joined' });
+    await joinMatch(42);
+    expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/matches/42/join') && init?.method === 'POST')).toBe(true);
   });
 });
 

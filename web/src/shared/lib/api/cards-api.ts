@@ -3,6 +3,7 @@ import { apiRequest } from '../api-client';
 export type CatalogItem = { id: number; name: string };
 export type CardSkill = { skill_id: number; level: number };
 export type ProjectSkill = { skill_id: number; weight: number };
+export type ProjectStatus = 'open' | 'closed' | 'blocked';
 export type PublicProfile = {
   user_id: number; username: string; first_name: string; last_name: string; bio: string;
   github_url: string | null; experience: string; interests: string; role_id: number | null;
@@ -12,7 +13,7 @@ export type Profile = PublicProfile & {
   id: number; birth_date: string | null; visibility: 'draft' | 'published' | 'hidden';
 };
 export type Project = {
-  id: number; owner_id: number; title: string; description: string; status: string;
+  id: number; owner_id: number; title: string; description: string; status: ProjectStatus;
   created_at: string; updated_at: string; skills: ProjectSkill[]; role_ids: number[];
   kind: 'project' | 'company'; work_format: 'remote' | 'hybrid' | 'onsite';
   commitment: 'full_time' | 'part_time' | 'flexible'; website_url: string | null;
@@ -65,4 +66,7 @@ export function createProject(input: ProjectInput, signal?: AbortSignal) {
 }
 export function updateProject(id: number, input: ProjectInput, signal?: AbortSignal) {
   return apiRequest<Project>(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(input), signal });
+}
+export function setProjectStatus(id: number, status: Exclude<ProjectStatus, 'blocked'>, signal?: AbortSignal) {
+  return apiRequest<Project>(`/projects/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }), signal });
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getProjects, getRecommendedCandidates, getRecommendedProjects } from './cards-api';
+import { getProjects, getRecommendedCandidates, getRecommendedProjects, setProjectStatus } from './cards-api';
 
 describe('cards API paging', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -28,5 +28,16 @@ describe('cards API paging', () => {
     const urls = fetchMock.mock.calls.map(([input]) => String(input));
     expect(urls.some((url) => url.includes('/recommendations/projects?role_id=4&offset=20&limit=20'))).toBe(true);
     expect(urls.some((url) => url.includes('/projects/9/recommendations/candidates?role_id=3&offset=0&limit=100'))).toBe(true);
+  });
+
+  it('patches a project with the requested open or closed status', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const body = url.includes('/auth/web/refresh') ? { access_token: 'token', csrf_token: 'csrf' } : { id: 9, status: 'closed' };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    await setProjectStatus(9, 'closed');
+    expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/projects/9/status') && init?.method === 'PATCH' && init.body === JSON.stringify({ status: 'closed' }))).toBe(true);
   });
 });
