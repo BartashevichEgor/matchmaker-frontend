@@ -13,9 +13,9 @@ function stubProjectApi(mine: unknown, createStatus = 201) {
     if (url.pathname.endsWith('/projects/mine')) return json(mine);
     if (url.pathname.endsWith('/roles')) return json([{ id: 1, name: 'Designer' }]);
     if (url.pathname.endsWith('/skills')) {
-      const skills = [{ id: 2, name: 'Figma' }, { id: 3, name: 'React' }];
+      const skills = [{ id: 2, name: 'Figma' }, { id: 3, name: 'React' }, { id: 999, name: 'Legacy Skill' }];
       const query = url.searchParams.get('q')?.trim().toLocaleLowerCase();
-      return json(query ? skills.filter((skill) => skill.name.toLocaleLowerCase().includes(query)) : skills);
+      return json(query ? skills.filter((skill) => skill.name.toLocaleLowerCase().includes(query)) : skills.slice(0, 2));
     }
     if (url.pathname.endsWith('/projects') && createStatus === 409) return json({ detail: 'Conflict' }, 409);
     return json(existingProject, createStatus);
@@ -92,6 +92,24 @@ describe('CreateProjectPage', () => {
       const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects/8') && init?.method === 'PUT');
       expect(request).toBeDefined();
       expect(JSON.parse(String(request?.[1]?.body)).skills).toEqual([{ skill_id: 2, weight: 3 }, { skill_id: 3, weight: 3 }]);
+    });
+  });
+
+  it('shows and saves an existing skill found beyond the initial catalog page only once', async () => {
+    const user = userEvent.setup();
+    const project = { ...existingProject, skills: [{ skill_id: 999, weight: 2 }] };
+    const fetchMock = stubProjectApi(project);
+    render(<MemoryRouter initialEntries={['/projects/create?edit=1']}><CreateProjectPage /></MemoryRouter>);
+
+    const picker = await screen.findByRole('combobox', { name: 'Поиск и выбор навыков проекта' });
+    await user.type(picker, 'legacy');
+    await user.click(await screen.findByRole('option', { name: 'Legacy Skill' }));
+    expect(screen.getByText('Legacy Skill')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Сохранить проект' }));
+
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects/8') && init?.method === 'PUT');
+      expect(JSON.parse(String(request?.[1]?.body)).skills).toEqual([{ skill_id: 999, weight: 3 }]);
     });
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SkillPicker } from './SkillPicker';
 import type { CatalogItem } from '../../../shared/lib/api/cards-api';
@@ -101,5 +101,24 @@ describe('SkillPicker', () => {
     await screen.findByRole('option', { name: 'React' });
     fireEvent.keyDown(input, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+  });
+
+  it('keeps results closed when Escape is pressed while the search is pending', async () => {
+    const user = userEvent.setup();
+    let resolveSearch!: (items: CatalogItem[]) => void;
+    const pendingSearch = new Promise<CatalogItem[]>((resolve) => { resolveSearch = resolve; });
+    searchSkillsMock.mockReturnValue(pendingSearch);
+    render(<SkillPicker value={[]} onChange={vi.fn()} multiple={false} label="Навык" />);
+    const input = screen.getByRole('combobox', { name: 'Навык' });
+
+    await user.type(input, 's');
+    await waitFor(() => expect(searchSkillsMock).toHaveBeenCalledWith('s', expect.any(AbortSignal)));
+    fireEvent.keyDown(input, { key: 'Escape' });
+    await act(async () => {
+      resolveSearch([sql]);
+      await pendingSearch;
+    });
+
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
   });
 });

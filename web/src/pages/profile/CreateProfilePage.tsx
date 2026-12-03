@@ -38,6 +38,12 @@ export function CreateProfilePage() {
     setPhotoUrl(url);
   };
 
+  const updateSelectedSkills = (skills: CatalogItem[]) => {
+    const selectedIds = new Set(skills.map((skill) => skill.id));
+    setSelectedSkills(skills);
+    setPreservedSkillLevels((current) => current.filter((skill) => !selectedIds.has(skill.skill_id)));
+  };
+
   useEffect(() => () => { if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current); }, []);
 
   useEffect(() => {
@@ -199,7 +205,7 @@ export function CreateProfilePage() {
           <div className="create-profile-form__body">
             <div className="create-profile-field">
               <span>Навыки *</span>
-              <SkillPicker value={selectedSkills} onChange={setSelectedSkills} multiple label="Поиск и выбор навыков" />
+              <SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и выбор навыков" />
               {preservedSkillLevels.length ? <small>Ранее сохранённые навыки также будут сохранены.</small> : null}
             </div>
 

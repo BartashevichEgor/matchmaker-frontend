@@ -110,6 +110,41 @@ describe('profile and catalog interactions', () => {
     expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/skills'))).toBe(false);
   });
 
+  it('does not duplicate a saved skill outside the initial catalog page', async () => {
+    const user = userEvent.setup();
+    const existingSkill = { id: 999, name: 'Legacy Skill' };
+    const catalogPage = Array.from({ length: 100 }, (_, index) => ({ id: index + 1, name: `Skill ${index + 1}` }));
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
+      if (url.pathname.endsWith('/profiles/me') && init?.method === 'PATCH') return new Response(JSON.stringify({}), { status: 200 });
+      if (url.pathname.endsWith('/profiles/me')) return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [{ skill_id: existingSkill.id, level: 2 }] }), { status: 200 });
+      if (url.pathname.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Developer' }]), { status: 200 });
+      if (url.pathname.endsWith('/skills')) {
+        const query = url.searchParams.get('q')?.trim();
+        return new Response(JSON.stringify(query ? [existingSkill] : catalogPage), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter initialEntries={['/profile/create?step=1']}><CreateProfilePage /></MemoryRouter>);
+    await user.type(await screen.findByLabelText('Имя *'), 'Анна');
+    await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
+    await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
+    await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
+    await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'Legacy');
+    await user.click(await screen.findByRole('option', { name: 'Legacy Skill' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
+
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH');
+      const skills = JSON.parse(String(request?.[1]?.body)).skills as { skill_id: number }[];
+      expect(skills.map((skill) => skill.skill_id)).toEqual([existingSkill.id]);
+    });
+  });
+
   it('does not allow saving a skill that is absent from the catalog', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {

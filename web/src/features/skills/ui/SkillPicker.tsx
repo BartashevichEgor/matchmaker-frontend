@@ -33,12 +33,10 @@ export function SkillPicker({ value, onChange, multiple, label }: SkillPickerPro
         setResults(items);
         setActiveIndex(-1);
         setSearchState(items.length ? 'results' : 'empty');
-        setOpen(true);
       }).catch(() => {
         if (!controller.signal.aborted) {
           setResults([]);
           setSearchState('error');
-          setOpen(true);
         }
       });
     }, 250);
@@ -113,7 +111,7 @@ export function SkillPicker({ value, onChange, multiple, label }: SkillPickerPro
         value={query}
         placeholder="Начните вводить навык"
         onChange={(event) => { setQuery(event.target.value); setResults([]); setActiveIndex(-1); setOpen(true); }}
-        onFocus={() => { if (results.length) setOpen(true); }}
+        onFocus={() => { if (results.length || searchState === 'empty' || searchState === 'error') setOpen(true); }}
         onBlur={() => setOpen(false)}
         onKeyDown={handleKeyDown}
       />
