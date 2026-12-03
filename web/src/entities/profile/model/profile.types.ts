@@ -3,7 +3,6 @@ export type ProfileDraft = {
   lastName: string;
   role: string;
   about: string;
-  skills: string[];
   experience: string;
   github: string;
 };
@@ -13,7 +12,6 @@ export const emptyProfileDraft: ProfileDraft = {
   lastName: '',
   role: '',
   about: '',
-  skills: [],
   experience: '',
   github: '',
 };

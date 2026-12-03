@@ -77,7 +77,7 @@ describe('CatalogPage API integration', () => {
     expect(savedButton).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('has no free-text search and retains skill filtering without sending q', async () => {
+  it('has no free-text search and applies catalog filters to project recommendations', async () => {
     const user = userEvent.setup();
     const fetchMock = stubApi({ onboarding: onboarding('developer', true, false), projects: [] });
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
@@ -85,15 +85,39 @@ describe('CatalogPage API integration', () => {
     expect(screen.queryByRole('textbox', { name: 'Поиск' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Роль' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Навык' }), '2');
+    await user.type(screen.getByRole('combobox', { name: 'Навык' }), 'Type');
+    await user.click(await screen.findByRole('option', { name: 'TypeScript' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Формат работы' }), 'hybrid');
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
       const url = new URL(String(input), 'http://localhost');
-      return url.pathname.endsWith('/projects') && url.searchParams.get('role_id') === '4'
+      return url.pathname.endsWith('/recommendations/projects') && url.searchParams.get('role_id') === '4'
         && url.searchParams.get('skill_id') === '2' && url.searchParams.get('work_format') === 'hybrid';
     })).toBe(true));
-    expect(fetchMock.mock.calls.every(([input]) => !new URL(String(input), 'http://localhost').searchParams.has('q'))).toBe(true);
+    expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').pathname === '/api/v1/projects')).toBe(false);
+    expect(fetchMock.mock.calls.filter(([input]) => !new URL(String(input), 'http://localhost').pathname.endsWith('/skills'))
+      .every(([input]) => !new URL(String(input), 'http://localhost').searchParams.has('q'))).toBe(true);
     expect(fetchMock.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith('/favorites'))).toHaveLength(1);
+  });
+
+  it('applies catalog filters to candidate recommendations for a project owner', async () => {
+    const user = userEvent.setup();
+    const myProject = { id: 9, owner_id: 3, title: 'My project', description: 'My project description.', status: 'open', created_at: '', updated_at: '', skills: [], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };
+    const fetchMock = stubApi({ onboarding: onboarding('project', false, true), myProject, profiles: [] });
+    render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+
+    await screen.findByText('По выбранным фильтрам специалистов нет.');
+    await user.click(screen.getByRole('button', { name: 'Роль' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
+    await user.type(screen.getByRole('combobox', { name: 'Навык' }), 'Type');
+    await user.click(await screen.findByRole('option', { name: 'TypeScript' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Формат работы' }), 'hybrid');
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
+      const url = new URL(String(input), 'http://localhost');
+      return url.pathname.endsWith('/recommendations/candidates') && url.searchParams.get('role_id') === '4'
+        && url.searchParams.get('skill_id') === '2' && url.searchParams.get('work_format') === 'hybrid';
+    })).toBe(true));
+    expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles'))).toBe(false);
   });
 
   it('shows people cards for project owners without a catalog switcher', async () => {

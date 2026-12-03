@@ -7,12 +7,16 @@ import { CreateProjectPage } from './CreateProjectPage';
 const existingProject = { id: 8, owner_id: 1, title: 'Existing project', description: 'An existing project card.', status: 'open', created_at: '2026-11-01T00:00:00Z', updated_at: '2026-11-02T00:00:00Z', skills: [], role_ids: [1], kind: 'company', work_format: 'hybrid', commitment: 'part_time', website_url: 'https://example.com', logo_url: null, visibility: 'published' };
 
 function stubProjectApi(mine: unknown, createStatus = 201) {
-  const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+  const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/auth/web/refresh')) return json({ access_token: 'token', csrf_token: 'csrf' });
     if (url.pathname.endsWith('/projects/mine')) return json(mine);
     if (url.pathname.endsWith('/roles')) return json([{ id: 1, name: 'Designer' }]);
-    if (url.pathname.endsWith('/skills')) return json([{ id: 2, name: 'Figma' }]);
+    if (url.pathname.endsWith('/skills')) {
+      const skills = [{ id: 2, name: 'Figma' }, { id: 3, name: 'React' }];
+      const query = url.searchParams.get('q')?.trim().toLocaleLowerCase();
+      return json(query ? skills.filter((skill) => skill.name.toLocaleLowerCase().includes(query)) : skills);
+    }
     if (url.pathname.endsWith('/projects') && createStatus === 409) return json({ detail: 'Conflict' }, 409);
     return json(existingProject, createStatus);
   });
@@ -70,5 +74,24 @@ describe('CreateProjectPage', () => {
     await user.click(screen.getByRole('button', { name: 'Сохранить проект' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('У аккаунта уже есть карточка проекта');
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/projects'), expect.objectContaining({ method: 'POST' })));
+  });
+
+  it('keeps saved project skills while searching for and adding another skill', async () => {
+    const user = userEvent.setup();
+    const project = { ...existingProject, skills: [{ skill_id: 2, weight: 3 }] };
+    const fetchMock = stubProjectApi(project);
+    render(<MemoryRouter initialEntries={['/projects/create?edit=1']}><CreateProjectPage /></MemoryRouter>);
+
+    const picker = await screen.findByRole('combobox', { name: 'Поиск и выбор навыков проекта' });
+    expect(screen.getByText('Figma')).toBeInTheDocument();
+    await user.type(picker, 'react');
+    await user.click(await screen.findByRole('option', { name: 'React' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить проект' }));
+
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects/8') && init?.method === 'PUT');
+      expect(request).toBeDefined();
+      expect(JSON.parse(String(request?.[1]?.body)).skills).toEqual([{ skill_id: 2, weight: 3 }, { skill_id: 3, weight: 3 }]);
+    });
   });
 });

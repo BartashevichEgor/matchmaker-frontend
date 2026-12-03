@@ -5,21 +5,21 @@ import { getProfileDisplayName } from '../../entities/profile/model/profile.type
 import { Accordion } from '../../shared/ui/Accordion';
 import { SelectField } from '../../shared/ui/SelectField';
 import { useProfileDraft } from '../../features/profile-edit/model/use-profile-draft';
-import { ProfileSkillsInput } from '../../features/profile-edit/ui/ProfileSkillsInput';
-import { normalizeSkillName } from '../../features/profile-edit/model/normalize-skill-name';
 import { ApiClientError } from '../../shared/lib/api-client';
-import { getProfile, getRoles, getSkills, updateProfile, updateProfileSkills, type CatalogItem } from '../../shared/lib/api/cards-api';
+import { getProfile, getRoles, getSkills, updateProfile, type CatalogItem, type CardSkill } from '../../shared/lib/api/cards-api';
+import { SkillPicker } from '../../features/skills/ui/SkillPicker';
 import { deleteProfilePhoto, getOwnProfilePhoto, uploadProfilePhoto } from '../../shared/lib/api/profile-photo-api';
 
 export function CreateProfilePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(searchParams.get('step') === '2' ? 2 : 1);
-  const [openSections, setOpenSections] = useState({ about: false, skills: false });
-  const { draft, skillInput, setSkillInput, updateDraft, addSkill, removeSkill } = useProfileDraft();
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const { draft, updateDraft } = useProfileDraft();
   const displayName = getProfileDisplayName(draft);
   const [roles, setRoles] = useState<CatalogItem[]>([]);
-  const [skillsCatalog, setSkillsCatalog] = useState<CatalogItem[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<CatalogItem[]>([]);
+  const [preservedSkillLevels, setPreservedSkillLevels] = useState<CardSkill[]>([]);
   const [formState, setFormState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [formError, setFormError] = useState('');
   const [visibility, setVisibility] = useState<'draft' | 'published' | 'hidden'>('draft');
@@ -43,7 +43,13 @@ export function CreateProfilePage() {
     const controller = new AbortController();
     setFormState('loading'); setFormError('');
     Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([profile, roleItems, skillItems]) => {
-      setRoles(roleItems); setSkillsCatalog(skillItems);
+      setRoles(roleItems);
+      const knownSkillIds = new Set(skillItems.map((skill) => skill.id));
+      setSelectedSkills(profile.skills.flatMap((item) => {
+        const skill = skillItems.find((candidate) => candidate.id === item.skill_id);
+        return skill ? [skill] : [];
+      }));
+      setPreservedSkillLevels(profile.skills.filter((item) => !knownSkillIds.has(item.skill_id)));
       if (profile.has_photo) getOwnProfilePhoto().then((blob) => {
         if (!controller.signal.aborted) updatePhotoUrl(URL.createObjectURL(blob));
       }).catch(() => { if (!controller.signal.aborted) setPhotoError('Не удалось загрузить фото профиля.'); });
@@ -52,7 +58,6 @@ export function CreateProfilePage() {
       updateDraft('firstName', profile.first_name); updateDraft('lastName', profile.last_name);
       updateDraft('about', profile.bio); updateDraft('experience', profile.experience);
       updateDraft('github', profile.github_url ?? ''); updateDraft('role', roleItems.find((item) => item.id === profile.role_id)?.name ?? '');
-      updateDraft('skills', profile.skills.map((item) => skillItems.find((skill) => skill.id === item.skill_id)?.name).filter((name): name is string => !!name));
       setFormState('ready');
     }).catch((error: unknown) => { if (!controller.signal.aborted) { setFormError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); setFormState('error'); } });
     return () => controller.abort();
@@ -86,35 +91,17 @@ export function CreateProfilePage() {
 
   const saveProfile = async () => {
     const role = roles.find((item) => item.name === draft.role);
-    const skillsByName = new Map(skillsCatalog.map((skill) => [normalizeSkillName(skill.name), skill]));
-    const unknownSkill = draft.skills.find((name) => !skillsByName.has(normalizeSkillName(name)));
-    if (unknownSkill) {
-      setFormError(`Навык «${unknownSkill}» не найден в каталоге. Выберите навык из списка.`);
-      return;
-    }
-    const selectedSkills = [...new Map(draft.skills.map((name) => skillsByName.get(normalizeSkillName(name))!).map((skill) => [skill.id, skill])).values()];
-    if (!draft.firstName.trim() || !draft.lastName.trim() || !draft.about.trim() || !role || !selectedSkills.length) {
+    if (!draft.firstName.trim() || !draft.lastName.trim() || !draft.about.trim() || !role || !(selectedSkills.length + preservedSkillLevels.length)) {
       setFormError('Укажите имя, фамилию, описание, роль и хотя бы один навык из каталога.'); return;
     }
     setFormState('saving'); setFormError('');
     try {
-      await updateProfileSkills(selectedSkills.map((skill) => ({ skill_id: skill.id, level: 3 })));
-      await updateProfile({ first_name: draft.firstName.trim(), last_name: draft.lastName.trim(), bio: draft.about.trim(), birth_date: birthDate || null, github_url: draft.github.trim() || null, experience: draft.experience.trim(), interests, role_id: role.id, visibility, work_format: workFormat });
+      await updateProfile({ first_name: draft.firstName.trim(), last_name: draft.lastName.trim(), bio: draft.about.trim(), birth_date: birthDate || null, github_url: draft.github.trim() || null, experience: draft.experience.trim(), interests, role_id: role.id, visibility, work_format: workFormat, skills: [...preservedSkillLevels, ...selectedSkills.map((skill) => ({ skill_id: skill.id, level: 3 }))] });
       navigate('/profile');
     } catch (error) {
       setFormState('ready');
       setFormError(error instanceof ApiClientError && error.status === 409 ? 'Профиль конфликтует с текущими данными. Обновите страницу.' : error instanceof Error ? error.message : 'Не удалось сохранить профиль.');
     }
-  };
-
-  const addSkillToDraft = () => {
-    const canonicalSkill = skillsCatalog.find((skill) => normalizeSkillName(skill.name) === normalizeSkillName(skillInput));
-    if (canonicalSkill) {
-      updateDraft('skills', [...draft.skills.filter((name) => normalizeSkillName(name) !== normalizeSkillName(canonicalSkill.name)), canonicalSkill.name]);
-      setSkillInput('');
-      return;
-    }
-    addSkill();
   };
 
   if (formState === 'loading') return <p role="status">Загружаем профиль…</p>;
@@ -152,8 +139,8 @@ export function CreateProfilePage() {
             <Accordion
               className="create-profile-accordion"
               title="Фото и описание профиля"
-              open={openSections.about}
-              onToggle={() => setOpenSections((current) => ({ ...current, about: !current.about }))}
+              open={aboutOpen}
+              onToggle={() => setAboutOpen((open) => !open)}
             >
               <div className="create-profile-photo">
                 <ProfileAvatar name={displayName || 'Ваш профиль'} src={photoUrl} className="create-profile-photo__avatar" />
@@ -183,28 +170,8 @@ export function CreateProfilePage() {
           <div className="create-profile-form__body">
             <div className="create-profile-field">
               <span>Навыки *</span>
-              <ProfileSkillsInput skills={draft.skills} value={skillInput} onChange={setSkillInput} onAdd={addSkillToDraft} onRemove={removeSkill} />
-              <Accordion
-                className="create-profile-skills-accordion"
-                title="Выбрать навыки"
-                open={openSections.skills}
-                onToggle={() => setOpenSections((current) => ({ ...current, skills: !current.skills }))}
-              >
-                <div className="create-profile-skill-options" aria-label="Готовые навыки">
-                {skillsCatalog.map((skill) => (
-                    <label className="create-profile-skill-option" key={skill.id}>
-                      <input
-                        type="checkbox"
-                        checked={draft.skills.includes(skill.name)}
-                        onChange={() => updateDraft('skills', draft.skills.includes(skill.name)
-                          ? draft.skills.filter((currentSkill) => currentSkill !== skill.name)
-                          : [...draft.skills, skill.name])}
-                      />
-                      <span>{skill.name}</span>
-                    </label>
-                  ))}
-                </div>
-              </Accordion>
+              <SkillPicker value={selectedSkills} onChange={setSelectedSkills} multiple label="Поиск и выбор навыков" />
+              {preservedSkillLevels.length ? <small>Ранее сохранённые навыки также будут сохранены.</small> : null}
             </div>
 
             <label className="create-profile-field">

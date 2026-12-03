@@ -9,6 +9,7 @@ import { NOTIFICATIONS_UPDATED_EVENT, swipeDeveloperToProject, swipeProjectToDev
 import { safeGitHubUrl } from '../../shared/lib/safe-url';
 import { publicProfilePhotoUrl } from '../../shared/lib/api/profile-photo-api';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
+import { SkillPicker } from '../../features/skills/ui/SkillPicker';
 
 type CatalogMode = 'profiles' | 'projects';
 const PAGE_SIZE = 20;
@@ -68,7 +69,7 @@ export function CatalogPage() {
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [roleId, setRoleId] = useState('');
-  const [skillId, setSkillId] = useState('');
+  const [selectedSkill, setSelectedSkill] = useState<CatalogItem | null>(null);
   const [workFormat, setWorkFormat] = useState<'' | 'remote' | 'hybrid' | 'onsite'>('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [roleFilterOpen, setRoleFilterOpen] = useState(false);
@@ -158,14 +159,11 @@ export function CatalogPage() {
     if (mode === 'profiles' && projectContextState === 'loading') return;
     const controller = new AbortController();
     setState('loading'); setError('');
-    const filters = { role_id: roleId ? Number(roleId) : undefined, skill_id: skillId ? Number(skillId) : undefined, work_format: workFormat || undefined, offset, limit: PAGE_SIZE };
-    const hasExtendedFilters = Boolean(skillId || workFormat);
+    const filters = { role_id: roleId ? Number(roleId) : undefined, skill_id: selectedSkill?.id, work_format: workFormat || undefined, offset, limit: PAGE_SIZE };
     const load: Promise<Project[] | PublicProfile[]> = mode === 'projects'
-      ? hasExtendedFilters
-        ? getProjects(filters, controller.signal)
-        : getRecommendedProjects({ role_id: filters.role_id, offset, limit: PAGE_SIZE }, controller.signal).then((page) => page.map(({ project }) => project))
-      : myProject?.status === 'open' && myProject.visibility === 'published' && !hasExtendedFilters
-        ? getRecommendedCandidates(myProject.id, { role_id: filters.role_id, offset, limit: PAGE_SIZE }, controller.signal).then((page) => page.map(({ profile }) => profile))
+      ? getRecommendedProjects(filters, controller.signal).then((page) => page.map(({ project }) => project))
+      : myProject?.status === 'open' && myProject.visibility === 'published'
+        ? getRecommendedCandidates(myProject.id, filters, controller.signal).then((page) => page.map(({ profile }) => profile))
         : getProfiles(filters, controller.signal);
     load.then((cards) => {
       if (mode === 'projects') setProjects(cards as Project[]);
@@ -175,7 +173,7 @@ export function CatalogPage() {
       if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить каталог.'); setState('error'); }
     });
     return () => controller.abort();
-  }, [onboarding, mode, canBrowseProfiles, canBrowseProjects, projectContextState, myProject, offset, roleId, skillId, workFormat, request]);
+  }, [onboarding, mode, canBrowseProfiles, canBrowseProjects, projectContextState, myProject, offset, roleId, selectedSkill, workFormat, request]);
 
   const setSaved = (kind: 'profile' | 'project', id: number, value: boolean) => {
     const update = (items: number[]) => value ? [...new Set([...items, id])] : items.filter((item) => item !== id);
@@ -231,7 +229,7 @@ export function CatalogPage() {
       <aside className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
         <h2>Фильтры</h2>
         <Accordion className="catalog-filter__collapse" title="Роль" open={roleFilterOpen} onToggle={() => setRoleFilterOpen((open) => !open)}><select aria-label="Роль" value={roleId} onChange={(event) => applyFilter(() => setRoleId(event.target.value))}><option value="">Любая роль</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Accordion>
-        <label className="catalog-filter__field"><span>Навык</span><select aria-label="Навык" value={skillId} onChange={(event) => applyFilter(() => setSkillId(event.target.value))}><option value="">Любой навык</option>{skills.map((skill) => <option key={skill.id} value={skill.id}>{skill.name}</option>)}</select></label>
+        <div className="catalog-filter__field"><SkillPicker value={selectedSkill ? [selectedSkill] : []} onChange={(items) => applyFilter(() => setSelectedSkill(items[0] ?? null))} multiple={false} label="Навык" /></div>
         <label className="catalog-filter__field"><span>Формат работы</span><select value={workFormat} onChange={(event) => applyFilter(() => setWorkFormat(event.target.value as typeof workFormat))}><option value="">Любой</option><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
       </aside>
       <div className="catalog-results"><h2>Подходят тебе</h2>

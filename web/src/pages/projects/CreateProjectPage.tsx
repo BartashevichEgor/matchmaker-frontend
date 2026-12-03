@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
 import { createProject, getMyProject, getRoles, getSkills, updateProject, type CatalogItem, type Project } from '../../shared/lib/api/cards-api';
+import { SkillPicker } from '../../features/skills/ui/SkillPicker';
 
 export function CreateProjectPage() {
   const [search] = useSearchParams();
@@ -59,7 +60,7 @@ export function CreateProjectPage() {
     <label className="create-profile-field"><span>Формат работы</span><select value={workFormat} onChange={(event) => setWorkFormat(event.target.value as typeof workFormat)}><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
     <label className="create-profile-field"><span>Публикация</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="draft">Черновик</option><option value="published">Опубликован</option><option value="hidden">Скрыт</option></select></label>
     <fieldset className="create-profile-field"><legend>Ищем роли</legend>{roles.map((role) => <label key={role.id}><input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => setRoleIds((ids) => ids.includes(role.id) ? ids.filter((id) => id !== role.id) : [...ids, role.id])} /> {role.name}</label>)}</fieldset>
-    <fieldset className="create-profile-field"><legend>Навыки проекта</legend>{skills.map((skill) => <label key={skill.id}><input type="checkbox" checked={skillIds.includes(skill.id)} onChange={() => setSkillIds((ids) => ids.includes(skill.id) ? ids.filter((id) => id !== skill.id) : [...ids, skill.id])} /> {skill.name}</label>)}</fieldset>
+    <div className="create-profile-field"><span>Навыки проекта</span><SkillPicker value={skills.filter((skill) => skillIds.includes(skill.id))} onChange={(selected) => setSkillIds((current) => [...current.filter((id) => !skills.some((skill) => skill.id === id)), ...selected.map((skill) => skill.id)])} multiple label="Поиск и выбор навыков проекта" /></div>
     {error ? <p role="alert">{error}</p> : null}
     <button className="button button-primary" type="submit" disabled={state === 'saving'}>{state === 'saving' ? 'Сохраняем…' : 'Сохранить проект'}</button>
   </form></section>;

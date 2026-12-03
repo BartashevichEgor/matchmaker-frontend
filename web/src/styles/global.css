@@ -1379,8 +1379,7 @@ a {
 
 .catalog-filter__field input,
 .create-profile-field input,
-.create-profile-field textarea,
-.create-profile-add-skill input {
+.create-profile-field textarea {
   width: 100%;
   min-height: 48px;
   padding: 0 14px;
@@ -1399,10 +1398,101 @@ a {
 
 .catalog-filter__field input::placeholder,
 .create-profile-field input::placeholder,
-.create-profile-field textarea::placeholder,
-.create-profile-add-skill input::placeholder {
+.create-profile-field textarea::placeholder {
   color: var(--mm-muted);
   opacity: 1;
+}
+
+.skill-picker {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+
+.skill-picker__label {
+  color: var(--mm-ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.skill-picker__selected {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.skill-picker__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  color: var(--mm-ink);
+  background: var(--mm-cream-deep);
+  border-radius: 999px;
+  font-size: 0.78rem;
+}
+
+.skill-picker__chip button,
+.skill-picker__clear {
+  padding: 0;
+  color: var(--mm-red);
+  background: transparent;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.skill-picker__chip button {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.skill-picker__clear {
+  justify-self: start;
+  font-size: 0.75rem;
+  text-decoration: underline;
+}
+
+.skill-picker input:focus-visible,
+.skill-picker__chip button:focus-visible,
+.skill-picker__clear:focus-visible {
+  outline: 2px solid var(--mm-red);
+  outline-offset: 2px;
+}
+
+.skill-picker__options {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 2px);
+  right: 0;
+  left: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--mm-cream-light);
+  border: 1px solid var(--mm-outline);
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(52, 33, 28, 0.16);
+}
+
+.skill-picker__option {
+  padding: 9px 10px;
+  color: var(--mm-ink);
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.skill-picker__option:hover,
+.skill-picker__option.is-active {
+  background: var(--mm-cream-deep);
+}
+
+.skill-picker__message {
+  margin: 0;
+  color: var(--mm-muted);
+  font-size: 0.78rem;
 }
 
 .catalog-filter__collapse,
@@ -1606,8 +1696,7 @@ a {
 }
 
 .catalog-card__chips,
-.profile-chips,
-.create-profile-chips {
+.profile-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -1615,30 +1704,12 @@ a {
 }
 
 .catalog-card__chips > span,
-.profile-chips > span,
-.create-profile-chips > span,
-.create-profile-chips > button {
+.profile-chips > span {
   padding: 7px 13px;
   border-radius: 999px;
   color: var(--mm-ink);
   background: var(--mm-cream-deep);
   font-size: 0.78rem;
-}
-
-.create-profile-chip {
-  display: inline-flex;
-  align-items: center;
-  border: 0;
-  font: inherit;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.create-profile-chip:hover,
-.create-profile-chip:focus-visible {
-  background: var(--mm-cream);
-  outline: 2px solid var(--mm-red);
-  outline-offset: 2px;
 }
 
 .catalog-card__description {
@@ -2051,34 +2122,6 @@ a {
   border-radius: 12px;
   background: var(--mm-red);
   box-shadow: none;
-}
-
-.create-profile-add-skill {
-  display: grid;
-  grid-template-columns: 1fr 48px;
-  margin: 12px 0 0;
-}
-
-.create-profile-add-skill input {
-  border-color: rgba(217, 155, 141, 0.38);
-  border-radius: 12px 0 0 12px;
-}
-
-.create-profile-add-skill input:focus,
-.create-profile-add-skill input:focus-visible {
-  border-color: rgba(217, 155, 141, 0.48);
-  outline: 1px solid rgba(217, 155, 141, 0.42);
-  outline-offset: -1px;
-}
-
-.create-profile-add-skill button {
-  color: var(--mm-red);
-  background: rgba(255, 248, 226, 0.72);
-  border: 1px solid var(--mm-outline);
-  border-left: 0;
-  border-radius: 0 12px 12px 0;
-  font-size: 1.6rem;
-  cursor: pointer;
 }
 
 .create-profile-accordion {
@@ -2788,16 +2831,13 @@ body {
   }
 
   .catalog-card__chips,
-  .profile-chips,
-  .create-profile-chips {
+  .profile-chips {
     gap: 5px;
     margin-top: 7px;
   }
 
   .catalog-card__chips > span,
-  .profile-chips > span,
-  .create-profile-chips > span,
-  .create-profile-chips > button {
+  .profile-chips > span {
     padding: 4px 8px;
     font-size: 0.6rem;
   }
@@ -2971,8 +3011,7 @@ body {
 
   .catalog-filter__field input,
   .create-profile-field input,
-  .create-profile-field textarea,
-  .create-profile-add-skill input {
+  .create-profile-field textarea {
     min-height: 40px;
     padding: 0 9px;
     border-radius: 8px;
@@ -2992,15 +3031,6 @@ body {
     min-height: 40px;
     border-radius: 8px;
     font-size: 0.65rem;
-  }
-
-  .create-profile-add-skill {
-    grid-template-columns: 1fr 38px;
-    margin-top: 7px;
-  }
-
-  .create-profile-add-skill button {
-    font-size: 1.15rem;
   }
 
   .create-profile-accordion-panel {
@@ -3189,60 +3219,6 @@ body {
   margin-top: 14px;
 }
 
-.create-profile-skills-accordion {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 48px;
-  margin-top: 14px;
-  padding: 0 14px;
-  color: var(--mm-ink);
-  background: rgba(255, 248, 226, 0.58);
-  border: 1px solid var(--mm-outline);
-  border-radius: 12px;
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-
-.create-profile-skills-accordion--open {
-  border-color: rgba(217, 155, 141, 0.56);
-}
-
-.create-profile-skills-accordion-panel {
-  padding: 14px 0 0;
-}
-
-.create-profile-skill-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.create-profile-skill-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 8px 10px;
-  color: var(--mm-ink);
-  background: rgba(255, 248, 226, 0.72);
-  border: 1px solid var(--mm-outline);
-  border-radius: 10px;
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-
-.create-profile-skill-option input {
-  width: 16px;
-  height: 16px;
-  margin: 0;
-  accent-color: var(--mm-red);
-}
-
 .create-profile-education-fields {
   display: grid;
   gap: 14px;
@@ -3258,29 +3234,6 @@ body {
   color: var(--mm-muted);
   font-size: 0.72rem;
   line-height: 1.35;
-}
-
-@media (max-width: 768px) {
-  .create-profile-skill-options {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  .create-profile-skill-option {
-    min-height: 36px;
-    font-size: 0.68rem;
-  }
-
-  .create-profile-skills-accordion {
-    min-height: 40px;
-    padding: 0 10px;
-    border-radius: 9px;
-    font-size: 0.64rem;
-  }
-
-  .create-profile-skills-accordion-panel {
-    padding-top: 9px;
-  }
 }
 
 .catalog-filter__options {

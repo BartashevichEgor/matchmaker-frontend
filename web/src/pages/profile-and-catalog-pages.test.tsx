@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { CatalogPage } from './catalog/CatalogPage';
@@ -53,11 +53,16 @@ describe('profile and catalog interactions', () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const path = new URL(String(input), 'http://localhost').pathname;
       if (path.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
-      if (path.endsWith('/profiles/me')) return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [] }), { status: 200 });
+      if (path.endsWith('/profiles/me')) {
+        if (_init?.method === 'PATCH') return new Response(JSON.stringify({}), { status: 200 });
+        return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [] }), { status: 200 });
+      }
       if (path.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Developer' }]), { status: 200 });
-      if (path.endsWith('/skills')) return new Response(JSON.stringify([
-        { id: 10, name: 'SQL' }, { id: 11, name: 'SQLite' }, { id: 12, name: 'React' }, { id: 13, name: 'PostgreSQL' },
-      ]), { status: 200 });
+      if (path.endsWith('/skills')) {
+        const catalog = [{ id: 10, name: 'SQL' }, { id: 11, name: 'SQLite' }, { id: 12, name: 'React' }, { id: 13, name: 'PostgreSQL' }];
+        const query = new URL(String(input), 'http://localhost').searchParams.get('q')?.trim().toLocaleLowerCase();
+        return new Response(JSON.stringify(query ? catalog.filter((skill) => skill.name.toLocaleLowerCase().includes(query)) : catalog), { status: 200 });
+      }
       return new Response(JSON.stringify({}), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -69,27 +74,32 @@ describe('profile and catalog interactions', () => {
     await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
     await user.type(screen.getByLabelText('О себе *'), 'Backend-разработчик');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByPlaceholderText('Добавить навык'), typedSkill);
-    await user.click(screen.getByRole('button', { name: 'Добавить навык' }));
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), typedSkill);
+    await user.click(await screen.findByRole('option', { name: canonicalName }));
 
     expect(screen.getByRole('button', { name: `Удалить навык ${canonicalName}` })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
 
     await waitFor(() => {
-      const request = fetchMock.mock.calls.find(([input]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/skills'));
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH');
       expect(request).toBeDefined();
-      expect(JSON.parse(String(request?.[1]?.body))).toEqual({ skills: [{ skill_id: skillId, level: 3 }] });
+      expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ first_name: 'Анна', skills: [{ skill_id: skillId, level: 3 }] });
     });
+    expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/skills'))).toBe(false);
   });
 
-  it('explains when a typed skill is absent from the catalog instead of dropping it', async () => {
+  it('does not allow saving a skill that is absent from the catalog', async () => {
     const user = userEvent.setup();
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(String(input), 'http://localhost').pathname;
       if (path.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
       if (path.endsWith('/profiles/me')) return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [] }), { status: 200 });
       if (path.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Developer' }]), { status: 200 });
-      if (path.endsWith('/skills')) return new Response(JSON.stringify([{ id: 10, name: 'SQL' }, { id: 11, name: 'SQLite' }]), { status: 200 });
+      if (path.endsWith('/skills')) {
+        const catalog = [{ id: 10, name: 'SQL' }, { id: 11, name: 'SQLite' }];
+        const query = new URL(String(input), 'http://localhost').searchParams.get('q')?.trim().toLocaleLowerCase();
+        return new Response(JSON.stringify(query ? catalog.filter((skill) => skill.name.toLocaleLowerCase().includes(query)) : catalog), { status: 200 });
+      }
       return new Response(JSON.stringify({}), { status: 200 });
     });
     vi.stubGlobal('fetch', fetchMock);
@@ -101,11 +111,45 @@ describe('profile and catalog interactions', () => {
     await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByPlaceholderText('Добавить навык'), 'sqlserver');
-    await user.click(screen.getByRole('button', { name: 'Добавить навык' }));
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'sqlserver');
+    expect(await screen.findByText('Навыки не найдены. Выберите другой запрос.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('не найден в каталоге');
+    expect(screen.getByRole('alert')).toHaveTextContent('Укажите имя, фамилию, описание, роль и хотя бы один навык');
+    expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH')).toBe(false);
+  });
+
+  it('shows a recoverable error and stays on the form when the combined profile PATCH fails', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
+      if (url.pathname.endsWith('/profiles/me') && init?.method === 'PATCH') return new Response(JSON.stringify({ detail: 'private server detail' }), { status: 500 });
+      if (url.pathname.endsWith('/profiles/me')) return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [] }), { status: 200 });
+      if (url.pathname.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Developer' }]), { status: 200 });
+      if (url.pathname.endsWith('/skills')) return new Response(JSON.stringify([{ id: 10, name: 'SQL' }]), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter initialEntries={['/profile/create?step=1']}><Routes>
+      <Route path="/profile/create" element={<CreateProfilePage />} />
+      <Route path="/profile" element={<p>Анкета сохранена</p>} />
+    </Routes></MemoryRouter>);
+    await user.type(await screen.findByLabelText('Имя *'), 'Анна');
+    await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
+    await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
+    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
+    await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
+    await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'SQL');
+    await user.click(await screen.findByRole('option', { name: 'SQL' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Сервер временно недоступен');
+    expect(screen.queryByText('private server detail')).not.toBeInTheDocument();
+    expect(screen.queryByText('Анкета сохранена')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH')).toHaveLength(1);
     expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/skills'))).toBe(false);
   });
 
@@ -126,8 +170,8 @@ describe('profile and catalog interactions', () => {
     expect(screen.getByRole('img', { name: 'Анна Иванова' })).toHaveTextContent('АИ');
 
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByPlaceholderText('Добавить навык'), 'React');
-    await user.click(screen.getByRole('button', { name: 'Добавить навык' }));
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'React');
+    await user.click(await screen.findByRole('option', { name: 'React' }));
     expect(screen.getByRole('button', { name: 'Удалить навык React' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Удалить навык React' }));
