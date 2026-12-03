@@ -1539,6 +1539,60 @@ a {
   padding-top: 14px;
 }
 
+.catalog-filter__field select {
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  color: var(--mm-ink);
+  background: rgba(255, 248, 226, 0.72);
+  border: 1px solid var(--mm-outline);
+  border-radius: 10px;
+  font: inherit;
+}
+
+.create-profile-choice-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.create-profile-choice-list legend {
+  margin-bottom: 8px;
+  color: var(--mm-muted);
+  font-size: 0.76rem;
+}
+
+.create-profile-choice-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  padding: 0 12px;
+  color: var(--mm-ink);
+  background: rgba(255, 248, 226, 0.72);
+  border: 1px solid var(--mm-outline);
+  border-radius: 10px;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.create-profile-choice-list input[type='radio'],
+.create-profile-choice-list input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--mm-red);
+}
+
+.create-profile-choice-list label:has(input:checked) {
+  border-color: var(--mm-red);
+  background: rgba(236, 214, 151, 0.55);
+}
+
 .catalog-filter__advanced {
   display: grid;
   gap: 2px;

@@ -96,7 +96,7 @@ describe('profile and catalog interactions', () => {
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
     await user.type(screen.getByLabelText('О себе *'), 'Backend-разработчик');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), typedSkill);
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и добавление навыков' }), typedSkill);
     await user.click(await screen.findByRole('option', { name: canonicalName }));
 
     expect(screen.getByRole('button', { name: `Удалить навык ${canonicalName}` })).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe('profile and catalog interactions', () => {
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'Legacy');
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и добавление навыков' }), 'Legacy');
     await user.click(await screen.findByRole('option', { name: 'Legacy Skill' }));
     await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
 
@@ -145,13 +145,14 @@ describe('profile and catalog interactions', () => {
     });
   });
 
-  it('does not allow saving a skill that is absent from the catalog', async () => {
+  it('adds a previously absent skill before saving the profile', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(String(input), 'http://localhost').pathname;
       if (path.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
       if (path.endsWith('/profiles/me')) return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [] }), { status: 200 });
       if (path.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Developer' }]), { status: 200 });
+      if (path.endsWith('/skills') && init?.method === 'POST') return new Response(JSON.stringify({ id: 15, name: 'SQL Server' }), { status: 200 });
       if (path.endsWith('/skills')) {
         const catalog = [{ id: 10, name: 'SQL' }, { id: 11, name: 'SQLite' }];
         const query = new URL(String(input), 'http://localhost').searchParams.get('q')?.trim().toLocaleLowerCase();
@@ -167,12 +168,17 @@ describe('profile and catalog interactions', () => {
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'sqlserver');
-    expect(await screen.findByText('Навыки не найдены. Выберите другой запрос.')).toBeInTheDocument();
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и добавление навыков' }), 'sqlserver');
+    await user.click(await screen.findByRole('option', { name: '＋ Добавить «sqlserver»' }));
     await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Выберите хотя бы один навык из каталога.');
-    expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH')).toBe(false);
+    await waitFor(() => {
+      const createRequest = fetchMock.mock.calls.find(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/skills') && init?.method === 'POST');
+      const saveRequest = fetchMock.mock.calls.find(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH');
+      expect(createRequest).toBeDefined();
+      expect(saveRequest).toBeDefined();
+      expect(JSON.parse(String(saveRequest?.[1]?.body))).toMatchObject({ skills: [{ skill_id: 15, level: 3 }] });
+    });
   });
 
   it('shows a recoverable error and stays on the form when the combined profile PATCH fails', async () => {
@@ -197,7 +203,7 @@ describe('profile and catalog interactions', () => {
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'SQL');
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и добавление навыков' }), 'SQL');
     await user.click(await screen.findByRole('option', { name: 'SQL' }));
     await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
 
@@ -227,12 +233,59 @@ describe('profile and catalog interactions', () => {
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
 
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
-    await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'React');
+    await user.type(screen.getByRole('combobox', { name: 'Поиск и добавление навыков' }), 'React');
     await user.click(await screen.findByRole('option', { name: 'React' }));
     expect(screen.getByRole('button', { name: 'Удалить навык React' })).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Удалить навык React' }));
     expect(screen.queryByRole('button', { name: 'Удалить навык React' })).not.toBeInTheDocument();
+  });
+
+  it('saves a custom skill ID on the profile and changes work format by keyboard', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
+      if (url.pathname.endsWith('/profiles/me') && init?.method === 'PATCH') return new Response(JSON.stringify({}), { status: 200 });
+      if (url.pathname.endsWith('/profiles/me')) return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [] }), { status: 200 });
+      if (url.pathname.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Developer' }]), { status: 200 });
+      if (url.pathname.endsWith('/skills') && init?.method === 'POST') return new Response(JSON.stringify({ id: 99, name: 'Rust' }), { status: 200 });
+      if (url.pathname.endsWith('/skills')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter initialEntries={['/profile/create?step=1']}><CreateProfilePage /></MemoryRouter>);
+    await user.type(await screen.findByLabelText('Имя *'), 'Анна');
+    await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
+    await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
+    await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
+    await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
+
+    const workFormatAccordion = screen.getByRole('button', { name: 'Формат работы' });
+    workFormatAccordion.focus();
+    await user.keyboard('{Enter}');
+    const remote = screen.getByRole('radio', { name: /Удалённо/ });
+    remote.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: /Гибрид/ })).toBeChecked();
+
+    const picker = screen.getByRole('combobox', { name: 'Поиск и добавление навыков' });
+    await user.type(picker, 'Rust');
+    await user.click(await screen.findByRole('option', { name: '＋ Добавить «Rust»' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
+
+    await waitFor(() => {
+      const createRequest = fetchMock.mock.calls.find(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/skills') && init?.method === 'POST');
+      const saveRequest = fetchMock.mock.calls.find(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH');
+      expect(createRequest).toBeDefined();
+      expect(saveRequest).toBeDefined();
+      expect(JSON.parse(String(createRequest?.[1]?.body))).toEqual({ name: 'Rust' });
+      expect(JSON.parse(String(saveRequest?.[1]?.body))).toMatchObject({
+        skills: [{ skill_id: 99, level: 3 }],
+        work_format: 'hybrid',
+      });
+    });
   });
 
   it('opens the catalog role filter', async () => {

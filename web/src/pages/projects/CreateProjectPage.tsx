@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
 import { createProject, getMyProject, getRoles, getSkills, updateProject, type CatalogItem, type Project, type ProjectSkill } from '../../shared/lib/api/cards-api';
 import { SkillPicker } from '../../features/skills/ui/SkillPicker';
+import { Accordion } from '../../shared/ui/Accordion';
 
 export function CreateProjectPage() {
   const [search] = useSearchParams();
@@ -15,6 +16,8 @@ export function CreateProjectPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [roleIds, setRoleIds] = useState<number[]>([]);
+  const [rolesOpen, setRolesOpen] = useState(false);
+  const [workFormatOpen, setWorkFormatOpen] = useState(false);
   const [visibility, setVisibility] = useState<'draft' | 'published' | 'hidden'>('draft');
   const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
@@ -69,10 +72,22 @@ export function CreateProjectPage() {
     <h1>{mine ? 'Редактирование проекта' : 'Создание карточки проекта'}</h1>
     <label className="create-profile-field"><span>Название *</span><input required minLength={3} maxLength={150} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
     <label className="create-profile-field"><span>Описание *</span><textarea required minLength={10} maxLength={10000} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-    <label className="create-profile-field"><span>Формат работы</span><select value={workFormat} onChange={(event) => setWorkFormat(event.target.value as typeof workFormat)}><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
+    <Accordion className="create-profile-accordion" title="Формат работы" open={workFormatOpen} onToggle={() => setWorkFormatOpen((open) => !open)}>
+      <fieldset className="create-profile-choice-list" aria-label="Формат работы">
+        <legend>Как вам удобно работать?</legend>
+        <label><input type="radio" name="project-work-format" value="remote" checked={workFormat === 'remote'} onChange={() => setWorkFormat('remote')} /> Удалённо</label>
+        <label><input type="radio" name="project-work-format" value="hybrid" checked={workFormat === 'hybrid'} onChange={() => setWorkFormat('hybrid')} /> Гибрид</label>
+        <label><input type="radio" name="project-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> В офисе</label>
+      </fieldset>
+    </Accordion>
     <label className="create-profile-field"><span>Публикация</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="draft">Черновик</option><option value="published">Опубликован</option><option value="hidden">Скрыт</option></select></label>
-    <fieldset className="create-profile-field"><legend>Ищем роли</legend>{roles.map((role) => <label key={role.id}><input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => setRoleIds((ids) => ids.includes(role.id) ? ids.filter((id) => id !== role.id) : [...ids, role.id])} /> {role.name}</label>)}</fieldset>
-    <div className="create-profile-field"><span>Навыки проекта</span><SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и выбор навыков проекта" />{preservedSkills.length ? <small>Ранее сохранённые навыки тоже будут сохранены.</small> : null}</div>
+    <Accordion className="create-profile-accordion" title="Ищем роли" open={rolesOpen} onToggle={() => setRolesOpen((open) => !open)}>
+      <fieldset className="create-profile-choice-list" aria-label="Ищем роли">
+        <legend>Какие специалисты нужны?</legend>
+        {roles.map((role) => <label key={role.id}><input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => setRoleIds((ids) => ids.includes(role.id) ? ids.filter((id) => id !== role.id) : [...ids, role.id])} /> {role.name}</label>)}
+      </fieldset>
+    </Accordion>
+    <div className="create-profile-field"><span>Требуемые навыки проекта</span><small>Укажите технологии и навыки, которые понадобятся участнику команды.</small><SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и добавление требуемых навыков" allowCreate />{preservedSkills.length ? <small>Ранее сохранённые навыки тоже будут сохранены.</small> : null}</div>
     {error ? <p role="alert">{error}</p> : null}
     <button className="button button-primary" type="submit" disabled={state === 'saving'}>{state === 'saving' ? 'Сохраняем…' : 'Сохранить проект'}</button>
   </form></section>;

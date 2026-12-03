@@ -18,7 +18,11 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     if (path.endsWith('/auth/web/refresh')) return json({ access_token: 'access', csrf_token: 'csrf', expires_in: 900 });
     if (path.endsWith('/onboarding')) return json(overrides.onboarding ?? onboarding('developer', true, true));
     if (path.endsWith('/roles')) return json([{ id: 4, name: 'Backend-разработчик' }]);
-    if (path.endsWith('/skills')) return json([{ id: 2, name: 'TypeScript' }]);
+    if (path.endsWith('/skills')) {
+      if (init?.method === 'POST') return json({ id: 99, name: 'Rust' });
+      if (url.searchParams.get('q')?.toLocaleLowerCase() === 'rust') return json([{ id: 99, name: 'Rust' }]);
+      return json([{ id: 2, name: 'TypeScript' }]);
+    }
     if (path.endsWith('/projects/mine')) return json(overrides.myProject ?? null);
     if (path.includes('/my-swipe') || path.endsWith('/swipe')) return overrides.swipeFailure instanceof Response ? overrides.swipeFailure : json(overrides.swipeResult ?? { decision: 'like', match: null });
     if (path.endsWith('/projects/mine')) return json(overrides.myProject ?? null);
@@ -87,6 +91,9 @@ describe('CatalogPage API integration', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
     await user.type(screen.getByRole('combobox', { name: 'Навык' }), 'Type');
     await user.click(await screen.findByRole('option', { name: 'TypeScript' }));
+    const workFormatAccordion = screen.getByRole('button', { name: 'Формат работы' });
+    workFormatAccordion.focus();
+    await user.keyboard('{Enter}');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Формат работы' }), 'hybrid');
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
       const url = new URL(String(input), 'http://localhost');
@@ -97,6 +104,25 @@ describe('CatalogPage API integration', () => {
     expect(fetchMock.mock.calls.filter(([input]) => !new URL(String(input), 'http://localhost').pathname.endsWith('/skills'))
       .every(([input]) => !new URL(String(input), 'http://localhost').searchParams.has('q'))).toBe(true);
     expect(fetchMock.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith('/favorites'))).toHaveLength(1);
+    expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/skills') && init?.method === 'POST')).toBe(false);
+  });
+
+  it('filters recommendations by the canonical ID of a custom skill without creating it', async () => {
+    const user = userEvent.setup();
+    const project = { id: 45, owner_id: 3, title: 'Rust project', description: 'A Rust team.', status: 'open', created_at: '', updated_at: '', skills: [{ skill_id: 99, weight: 3 }], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };
+    const fetchMock = stubApi({ onboarding: onboarding('developer', true, false), projects: [project] });
+    render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+
+    await user.type(await screen.findByRole('combobox', { name: 'Навык' }), 'Rust');
+    await user.click(await screen.findByRole('option', { name: 'Rust' }));
+
+    expect(await screen.findByRole('heading', { name: 'Rust project' })).toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
+      const url = new URL(String(input), 'http://localhost');
+      return url.pathname.endsWith('/recommendations/projects') && url.searchParams.get('skill_id') === '99';
+    })).toBe(true));
+    expect(within(screen.getByRole('article')).getByText('Rust')).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/skills') && init?.method === 'POST')).toBe(false);
   });
 
   it('applies catalog filters to candidate recommendations for a project owner', async () => {
@@ -110,6 +136,7 @@ describe('CatalogPage API integration', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
     await user.type(screen.getByRole('combobox', { name: 'Навык' }), 'Type');
     await user.click(await screen.findByRole('option', { name: 'TypeScript' }));
+    await user.click(screen.getByRole('button', { name: 'Формат работы' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Формат работы' }), 'hybrid');
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {

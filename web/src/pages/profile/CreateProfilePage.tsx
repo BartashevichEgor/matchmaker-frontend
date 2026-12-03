@@ -15,6 +15,7 @@ export function CreateProfilePage() {
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(searchParams.get('step') === '2' ? 2 : 1);
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [workFormatOpen, setWorkFormatOpen] = useState(false);
   const { draft, updateDraft } = useProfileDraft();
   const displayName = getProfileDisplayName(draft);
   const [roles, setRoles] = useState<CatalogItem[]>([]);
@@ -205,7 +206,7 @@ export function CreateProfilePage() {
           <div className="create-profile-form__body">
             <div className="create-profile-field">
               <span>Навыки *</span>
-              <SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и выбор навыков" />
+              <SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и добавление навыков" allowCreate />
               {preservedSkillLevels.length ? <small>Ранее сохранённые навыки также будут сохранены.</small> : null}
             </div>
 
@@ -221,12 +222,19 @@ export function CreateProfilePage() {
               <span>Интересы</span>
               <textarea value={interests} maxLength={2000} onChange={(event) => setInterests(event.target.value)} />
             </label>
-            <label className="create-profile-field">
-              <span>Формат работы</span>
-              <SelectField value={workFormat} onChange={(event) => setWorkFormat(event.target.value as typeof workFormat)}>
-                <option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option>
-              </SelectField>
-            </label>
+            <Accordion
+              className="create-profile-accordion"
+              title="Формат работы"
+              open={workFormatOpen}
+              onToggle={() => setWorkFormatOpen((open) => !open)}
+            >
+              <fieldset className="create-profile-choice-list" aria-label="Формат работы">
+                <legend>Как вам удобно работать?</legend>
+                <label><input type="radio" name="profile-work-format" value="remote" checked={workFormat === 'remote'} onChange={() => setWorkFormat('remote')} /> Удалённо</label>
+                <label><input type="radio" name="profile-work-format" value="hybrid" checked={workFormat === 'hybrid'} onChange={() => setWorkFormat('hybrid')} /> Гибрид</label>
+                <label><input type="radio" name="profile-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> В офисе</label>
+              </fieldset>
+            </Accordion>
             <label className="create-profile-field">
               <span>Видимость профиля</span>
               <SelectField value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}>

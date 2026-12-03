@@ -11,8 +11,9 @@ function stubProjectApi(mine: unknown, createStatus = 201) {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/auth/web/refresh')) return json({ access_token: 'token', csrf_token: 'csrf' });
     if (url.pathname.endsWith('/projects/mine')) return json(mine);
-    if (url.pathname.endsWith('/roles')) return json([{ id: 1, name: 'Designer' }]);
+    if (url.pathname.endsWith('/roles')) return json([{ id: 1, name: 'Designer' }, { id: 2, name: 'Developer' }]);
     if (url.pathname.endsWith('/skills')) {
+      if (_init?.method === 'POST') return json({ id: 99, name: 'Rust' });
       const skills = [{ id: 2, name: 'Figma' }, { id: 3, name: 'React' }, { id: 999, name: 'Legacy Skill' }];
       const query = url.searchParams.get('q')?.trim().toLocaleLowerCase();
       return json(query ? skills.filter((skill) => skill.name.toLocaleLowerCase().includes(query)) : skills.slice(0, 2));
@@ -70,6 +71,7 @@ describe('CreateProjectPage', () => {
     render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
     await user.type(await screen.findByLabelText('Название *'), 'New project');
     await user.type(screen.getByLabelText('Описание *'), 'A project that has enough details.');
+    await user.click(screen.getByRole('button', { name: 'Ищем роли' }));
     await user.click(screen.getByLabelText('Designer'));
     await user.click(screen.getByRole('button', { name: 'Сохранить проект' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('У аккаунта уже есть карточка проекта');
@@ -82,7 +84,7 @@ describe('CreateProjectPage', () => {
     const fetchMock = stubProjectApi(project);
     render(<MemoryRouter initialEntries={['/projects/create?edit=1']}><CreateProjectPage /></MemoryRouter>);
 
-    const picker = await screen.findByRole('combobox', { name: 'Поиск и выбор навыков проекта' });
+    const picker = await screen.findByRole('combobox', { name: 'Поиск и добавление требуемых навыков' });
     expect(screen.getByText('Figma')).toBeInTheDocument();
     await user.type(picker, 'react');
     await user.click(await screen.findByRole('option', { name: 'React' }));
@@ -101,7 +103,7 @@ describe('CreateProjectPage', () => {
     const fetchMock = stubProjectApi(project);
     render(<MemoryRouter initialEntries={['/projects/create?edit=1']}><CreateProjectPage /></MemoryRouter>);
 
-    const picker = await screen.findByRole('combobox', { name: 'Поиск и выбор навыков проекта' });
+    const picker = await screen.findByRole('combobox', { name: 'Поиск и добавление требуемых навыков' });
     await user.type(picker, 'legacy');
     await user.click(await screen.findByRole('option', { name: 'Legacy Skill' }));
     expect(screen.getByText('Legacy Skill')).toBeInTheDocument();
@@ -110,6 +112,43 @@ describe('CreateProjectPage', () => {
     await waitFor(() => {
       const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects/8') && init?.method === 'PUT');
       expect(JSON.parse(String(request?.[1]?.body)).skills).toEqual([{ skill_id: 999, weight: 3 }]);
+    });
+  });
+
+  it('saves a custom skill ID as a project requirement and supports keyboard controls', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubProjectApi(null);
+    render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
+
+    await user.type(await screen.findByLabelText('Название *'), 'Rust project');
+    await user.type(screen.getByLabelText('Описание *'), 'A project that needs Rust developers.');
+    const rolesAccordion = screen.getByRole('button', { name: 'Ищем роли' });
+    await user.click(rolesAccordion);
+    await user.click(screen.getByLabelText('Designer'));
+    await user.click(screen.getByLabelText('Developer'));
+
+    const workFormatAccordion = screen.getByRole('button', { name: 'Формат работы' });
+    workFormatAccordion.focus();
+    await user.keyboard('{Enter}');
+    expect(workFormatAccordion).toHaveAttribute('aria-expanded', 'true');
+    const remote = screen.getByRole('radio', { name: /Удалённо/ });
+    remote.focus();
+    await user.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: /Гибрид/ })).toBeChecked();
+
+    const picker = screen.getByRole('combobox', { name: 'Поиск и добавление требуемых навыков' });
+    await user.type(picker, 'Rust');
+    await user.click(await screen.findByRole('option', { name: '＋ Добавить «Rust»' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить проект' }));
+
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects') && init?.method === 'POST');
+      expect(request).toBeDefined();
+      expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({
+        skills: [{ skill_id: 99, weight: 3 }],
+        role_ids: [1, 2],
+        work_format: 'hybrid',
+      });
     });
   });
 });

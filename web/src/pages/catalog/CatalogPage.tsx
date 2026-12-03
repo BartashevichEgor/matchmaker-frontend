@@ -73,6 +73,7 @@ export function CatalogPage() {
   const [workFormat, setWorkFormat] = useState<'' | 'remote' | 'hybrid' | 'onsite'>('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [roleFilterOpen, setRoleFilterOpen] = useState(false);
+  const [workFormatFilterOpen, setWorkFormatFilterOpen] = useState(false);
   const [request, setRequest] = useState(0);
   const [pendingSwipeKey, setPendingSwipeKey] = useState('');
   const [swipeError, setSwipeError] = useState('');
@@ -229,8 +230,14 @@ export function CatalogPage() {
       <aside className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
         <h2>Фильтры</h2>
         <Accordion className="catalog-filter__collapse" title="Роль" open={roleFilterOpen} onToggle={() => setRoleFilterOpen((open) => !open)}><select aria-label="Роль" value={roleId} onChange={(event) => applyFilter(() => setRoleId(event.target.value))}><option value="">Любая роль</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Accordion>
-        <div className="catalog-filter__field"><SkillPicker value={selectedSkill ? [selectedSkill] : []} onChange={(items) => applyFilter(() => setSelectedSkill(items[0] ?? null))} multiple={false} label="Навык" /></div>
-        <label className="catalog-filter__field"><span>Формат работы</span><select value={workFormat} onChange={(event) => applyFilter(() => setWorkFormat(event.target.value as typeof workFormat))}><option value="">Любой</option><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
+        <div className="catalog-filter__field"><SkillPicker value={selectedSkill ? [selectedSkill] : []} onChange={(items) => applyFilter(() => {
+          const nextSkill = items[0] ?? null;
+          setSelectedSkill(nextSkill);
+          if (nextSkill) setSkills((current) => current.some((skill) => skill.id === nextSkill.id) ? current : [...current, nextSkill]);
+        })} multiple={false} label="Навык" allowCreate={false} /></div>
+        <Accordion className="catalog-filter__collapse" title="Формат работы" open={workFormatFilterOpen} onToggle={() => setWorkFormatFilterOpen((open) => !open)}>
+          <label className="catalog-filter__field"><span>Формат работы</span><select aria-label="Формат работы" value={workFormat} onChange={(event) => applyFilter(() => setWorkFormat(event.target.value as typeof workFormat))}><option value="">Любой</option><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
+        </Accordion>
       </aside>
       <div className="catalog-results"><h2>Подходят тебе</h2>
         {matchNotice ? <div className="catalog-match-notice" role="status"><p>Взаимная симпатия с «{matchNotice.project.title}».</p><Link to="/matches">Перейти к мэтчам</Link><button type="button" aria-label="Закрыть уведомление о мэтче" onClick={() => setMatchNotice(null)}>Закрыть</button></div> : null}
