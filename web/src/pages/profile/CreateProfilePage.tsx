@@ -14,7 +14,7 @@ export function CreateProfilePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(searchParams.get('step') === '2' ? 2 : 1);
-  const [aboutOpen, setAboutOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
   const { draft, updateDraft } = useProfileDraft();
   const displayName = getProfileDisplayName(draft);
   const [roles, setRoles] = useState<CatalogItem[]>([]);
@@ -28,6 +28,7 @@ export function CreateProfilePage() {
   const [birthDate, setBirthDate] = useState('');
   const [retry, setRetry] = useState(0);
   const [photoUrl, setPhotoUrl] = useState<string>();
+  const aboutRef = useRef<HTMLTextAreaElement>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState('');
   const photoUrlRef = useRef<string>();
@@ -38,6 +39,10 @@ export function CreateProfilePage() {
   };
 
   useEffect(() => () => { if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current); }, []);
+
+  useEffect(() => {
+    if (step === 1 && formError.startsWith('Заполните обязательное поле «О себе»')) aboutRef.current?.focus();
+  }, [formError, step]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -91,8 +96,16 @@ export function CreateProfilePage() {
 
   const saveProfile = async () => {
     const role = roles.find((item) => item.name === draft.role);
-    if (!draft.firstName.trim() || !draft.lastName.trim() || !draft.about.trim() || !role || !(selectedSkills.length + preservedSkillLevels.length)) {
-      setFormError('Укажите имя, фамилию, описание, роль и хотя бы один навык из каталога.'); return;
+    if (!draft.firstName.trim() || !draft.lastName.trim() || !draft.about.trim() || !role) {
+      setStep(1);
+      setFormError(!draft.about.trim()
+        ? 'Заполните обязательное поле «О себе», чтобы продолжить.'
+        : 'Заполните имя, фамилию и роль, чтобы продолжить.');
+      if (!draft.about.trim()) aboutRef.current?.focus();
+      return;
+    }
+    if (!(selectedSkills.length + preservedSkillLevels.length)) {
+      setFormError('Выберите хотя бы один навык из каталога.'); return;
     }
     setFormState('saving'); setFormError('');
     try {
@@ -102,6 +115,20 @@ export function CreateProfilePage() {
       setFormState('ready');
       setFormError(error instanceof ApiClientError && error.status === 409 ? 'Профиль конфликтует с текущими данными. Обновите страницу.' : error instanceof Error ? error.message : 'Не удалось сохранить профиль.');
     }
+  };
+
+  const continueToSkills = () => {
+    const role = roles.find((item) => item.name === draft.role);
+    if (!draft.firstName.trim() || !draft.lastName.trim() || !role) {
+      setFormError('Заполните имя, фамилию и роль, чтобы продолжить.'); return;
+    }
+    if (!draft.about.trim()) {
+      setFormError('Заполните обязательное поле «О себе», чтобы продолжить.');
+      aboutRef.current?.focus();
+      return;
+    }
+    setFormError('');
+    setStep(2);
   };
 
   if (formState === 'loading') return <p role="status">Загружаем профиль…</p>;
@@ -136,11 +163,16 @@ export function CreateProfilePage() {
             </label>
             <p className="create-profile-role-help">Что означают роли?</p>
 
+            <label className="create-profile-field create-profile-photo-about">
+              <span>О себе *</span>
+              <textarea ref={aboutRef} aria-required="true" placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
+            </label>
+
             <Accordion
               className="create-profile-accordion"
-              title="Фото и описание профиля"
-              open={aboutOpen}
-              onToggle={() => setAboutOpen((open) => !open)}
+              title="Фото профиля (необязательно)"
+              open={photoOpen}
+              onToggle={() => setPhotoOpen((open) => !open)}
             >
               <div className="create-profile-photo">
                 <ProfileAvatar name={displayName || 'Ваш профиль'} src={photoUrl} className="create-profile-photo__avatar" />
@@ -155,14 +187,11 @@ export function CreateProfilePage() {
                 </span>
               </div>
               {photoError ? <p role="alert">{photoError}</p> : null}
-              <label className="create-profile-field create-profile-photo-about">
-                <span>О себе *</span>
-                <textarea placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
-              </label>
             </Accordion>
 
+            {formError ? <p role="alert">{formError}</p> : null}
             <small className="create-profile-required">* Обязательные поля</small>
-            <button className="button button-primary create-profile-submit" type="button" onClick={() => setStep(2)}>
+            <button className="button button-primary create-profile-submit" type="button" onClick={continueToSkills}>
               Далее: навыки и образование
             </button>
           </div>
@@ -199,7 +228,7 @@ export function CreateProfilePage() {
               </SelectField>
             </label>
 
-            <small className="create-profile-required">Дополнительные разделы необязательны</small>
+            <small className="create-profile-required">Опыт, дата рождения и интересы необязательны.</small>
             <div className="create-profile-actions">
               <button className="create-profile-back" type="button" onClick={() => setStep(1)}>Назад</button>
               <button className="button button-primary create-profile-submit" type="button" disabled={formState === 'saving'} onClick={() => void saveProfile()}>

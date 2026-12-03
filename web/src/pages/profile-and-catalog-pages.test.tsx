@@ -20,13 +20,36 @@ describe('profile and catalog interactions', () => {
     expect(screen.getByRole('img', { name: 'Алина Петрова' })).toHaveTextContent('АП');
   });
 
+  it('blocks profile progress and focuses the required bio when it is empty', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), 'http://localhost').pathname;
+      if (path.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
+      if (path.endsWith('/profiles/me')) return new Response(JSON.stringify({ id: 1, user_id: 1, username: 'tester', first_name: '', last_name: '', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: null, visibility: 'draft', work_format: 'remote', skills: [] }), { status: 200 });
+      if (path.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Developer' }]), { status: 200 });
+      if (path.endsWith('/skills')) return new Response(JSON.stringify([{ id: 10, name: 'SQL' }]), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter initialEntries={['/profile/create?step=1']}><CreateProfilePage /></MemoryRouter>);
+    await user.type(await screen.findByLabelText('Имя *'), 'Анна');
+    await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
+    await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
+    await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
+
+    expect(screen.getByText('Шаг 1 из 2 · Основное')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Заполните обязательное поле «О себе», чтобы продолжить.');
+    expect(document.activeElement).toBe(screen.getByLabelText('О себе *'));
+  });
+
   it('offers secure profile photo upload and keeps initials as fallback', async () => {
     const user = userEvent.setup();
 
     render(<MemoryRouter initialEntries={['/profile/create?step=1']}><CreateProfilePage /></MemoryRouter>);
 
     await screen.findByLabelText('Имя *');
-    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
+    await user.click(screen.getByRole('button', { name: 'Фото профиля (необязательно)' }));
     expect(screen.getByLabelText('Загрузить фото профиля')).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
     expect(screen.getByText('JPEG, PNG или WebP · до 5 МБ')).toBeInTheDocument();
     expect(screen.getByRole('img')).toBeInTheDocument();
@@ -36,7 +59,7 @@ describe('profile and catalog interactions', () => {
     const user = userEvent.setup();
     render(<MemoryRouter><CreateProfilePage /></MemoryRouter>);
     await screen.findByLabelText('Имя *');
-    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
+    await user.click(screen.getByRole('button', { name: 'Фото профиля (необязательно)' }));
     const file = new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' });
 
     await user.upload(screen.getByLabelText('Загрузить фото профиля'), file);
@@ -71,7 +94,6 @@ describe('profile and catalog interactions', () => {
     await user.type(await screen.findByLabelText('Имя *'), 'Анна');
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
-    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
     await user.type(screen.getByLabelText('О себе *'), 'Backend-разработчик');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
     await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), typedSkill);
@@ -108,14 +130,13 @@ describe('profile and catalog interactions', () => {
     await user.type(await screen.findByLabelText('Имя *'), 'Анна');
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
-    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
     await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'sqlserver');
     expect(await screen.findByText('Навыки не найдены. Выберите другой запрос.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Укажите имя, фамилию, описание, роль и хотя бы один навык');
+    expect(screen.getByRole('alert')).toHaveTextContent('Выберите хотя бы один навык из каталога.');
     expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me') && init?.method === 'PATCH')).toBe(false);
   });
 
@@ -139,7 +160,6 @@ describe('profile and catalog interactions', () => {
     await user.type(await screen.findByLabelText('Имя *'), 'Анна');
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
-    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
     await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'SQL');
@@ -163,11 +183,13 @@ describe('profile and catalog interactions', () => {
     );
 
     await user.type(await screen.findByLabelText('Имя *'), 'Анна');
-    await user.click(screen.getByRole('button', { name: 'Фото и описание профиля' }));
+    await user.click(screen.getByRole('button', { name: 'Фото профиля (необязательно)' }));
     expect(screen.getByRole('img', { name: 'Анна' })).toHaveTextContent('А');
 
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
     expect(screen.getByRole('img', { name: 'Анна Иванова' })).toHaveTextContent('АИ');
+    await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
+    await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
 
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
     await user.type(screen.getByRole('combobox', { name: 'Поиск и выбор навыков' }), 'React');
