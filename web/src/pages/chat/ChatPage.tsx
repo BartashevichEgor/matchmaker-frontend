@@ -230,7 +230,7 @@ export function ChatPage() {
     <section className="chat-page" aria-label="Чат мэтча">
       <div className="chat-page__header">
         <div>
-          <p className="section-badge">Групповой чат</p>
+          <p className="section-badge">Чат по мэтчу</p>
           <h1>Чат: {conversation?.project.title ?? `мэтч #${matchId}`}</h1>
         </div>
         <div>

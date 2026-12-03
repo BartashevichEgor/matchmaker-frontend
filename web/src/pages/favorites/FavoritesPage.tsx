@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { getFavorites } from '../../shared/lib/api/favorites-api';
 import type { Project, PublicProfile } from '../../shared/lib/api/cards-api';
+import { publicProfilePhotoUrl } from '../../shared/lib/api/profile-photo-api';
+import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 
 export function FavoritesPage() {
   const [kind, setKind] = useState<'profile' | 'project'>('profile');
@@ -24,7 +26,7 @@ export function FavoritesPage() {
     {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" onClick={() => setRetry((value) => value + 1)}>Повторить</button></div> : null}
     {state === 'ready' && cards.length === 0 ? <p>Здесь пока ничего нет.</p> : null}
     {state === 'ready' && kind === 'project' && (cards as Project[]).map((project) => <article className="profile-card" key={project.id}><h2>{project.title}</h2><p>{project.description}</p></article>)}
-    {state === 'ready' && kind === 'profile' && (cards as PublicProfile[]).map((profile) => <article className="profile-card" key={profile.user_id}><h2>{[profile.first_name, profile.last_name].filter(Boolean).join(' ') || `@${profile.username}`}</h2><p>{profile.bio}</p></article>)}
+    {state === 'ready' && kind === 'profile' && (cards as PublicProfile[]).map((profile) => { const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || `@${profile.username}`; return <article className="profile-card" key={profile.user_id}><div className="profile-card__identity"><ProfileAvatar name={name} src={publicProfilePhotoUrl(profile.avatar_url)} className="profile-card__avatar" /><h2>{name}</h2></div><p>{profile.bio}</p></article>; })}
     {state === 'ready' && offset > 0 ? <button className="button button-secondary" onClick={() => setOffset(Math.max(0, offset - 20))}>Назад</button> : null}
     {state === 'ready' && cards.length === 20 ? <button className="button button-primary" onClick={() => setOffset(offset + 20)}>Ещё</button> : null}
   </section>;

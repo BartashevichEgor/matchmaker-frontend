@@ -77,13 +77,22 @@ describe('CatalogPage API integration', () => {
     expect(savedButton).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('does not reload favorites while the search query changes', async () => {
+  it('has no free-text search and retains skill filtering without sending q', async () => {
     const user = userEvent.setup();
     const fetchMock = stubApi({ onboarding: onboarding('developer', true, false), projects: [] });
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
     expect(await screen.findByText('В каталоге пока нет проектов.')).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Поиск' }), 'frontend');
-    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => new URL(String(input)).searchParams.get('q') === 'frontend')).toBe(true));
+    expect(screen.queryByRole('textbox', { name: 'Поиск' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Роль' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Навык' }), '2');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Формат работы' }), 'hybrid');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
+      const url = new URL(String(input), 'http://localhost');
+      return url.pathname.endsWith('/projects') && url.searchParams.get('role_id') === '4'
+        && url.searchParams.get('skill_id') === '2' && url.searchParams.get('work_format') === 'hybrid';
+    })).toBe(true));
+    expect(fetchMock.mock.calls.every(([input]) => !new URL(String(input), 'http://localhost').searchParams.has('q'))).toBe(true);
     expect(fetchMock.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith('/favorites'))).toHaveLength(1);
   });
 

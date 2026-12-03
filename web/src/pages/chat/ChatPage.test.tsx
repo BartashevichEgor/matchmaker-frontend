@@ -65,6 +65,8 @@ describe('ChatPage', () => {
     renderChat();
 
     expect(await screen.findByText('Сообщений пока нет. Напишите первое сообщение команде.')).toBeInTheDocument();
+    expect(screen.getByText('Чат по мэтчу')).toBeInTheDocument();
+    expect(screen.queryByText('Групповой чат')).not.toBeInTheDocument();
   });
 
   it('recovers from a conversation-list failure with retry', async () => {

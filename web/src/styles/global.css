@@ -3454,3 +3454,20 @@ body {
 .create-profile-photo--static {
   cursor: default;
 }
+.profile-avatar img,
+.catalog-card__initials img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+
+.create-profile-photo__button { position: relative; width: fit-content; }
+.create-profile-photo__button input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.create-profile-photo__button:focus-within { outline: 2px solid var(--mm-accent); outline-offset: 3px; }
+.create-profile-photo__remove { width: fit-content; padding: 0; color: var(--mm-ink); background: none; border: 0; text-align: left; text-decoration: underline; cursor: pointer; }
+.create-profile-photo__remove:disabled { cursor: wait; opacity: .6; }
+.create-profile-photo__button:has(input:disabled) { cursor: wait; opacity: .6; }
+.match-card__identity { display: flex; align-items: center; gap: 1rem; }
+.match-card__avatar { width: 4rem; height: 4rem; flex: 0 0 auto; overflow: hidden; border-radius: 50%; }

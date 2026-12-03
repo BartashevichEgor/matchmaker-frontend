@@ -7,6 +7,8 @@ import { getOnboarding, type Onboarding } from '../../shared/lib/api/onboarding-
 import { getFavorites, removeFavorite, saveFavorite } from '../../shared/lib/api/favorites-api';
 import { NOTIFICATIONS_UPDATED_EVENT, swipeDeveloperToProject, swipeProjectToDeveloper, type MatchRead, type SwipeDecision } from '../../shared/lib/api/matching-api';
 import { safeGitHubUrl } from '../../shared/lib/safe-url';
+import { publicProfilePhotoUrl } from '../../shared/lib/api/profile-photo-api';
+import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 
 type CatalogMode = 'profiles' | 'projects';
 const PAGE_SIZE = 20;
@@ -65,8 +67,6 @@ export function CatalogPage() {
   const [error, setError] = useState('');
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
-  const [searchInput, setSearchInput] = useState('');
-  const [query, setQuery] = useState('');
   const [roleId, setRoleId] = useState('');
   const [skillId, setSkillId] = useState('');
   const [workFormat, setWorkFormat] = useState<'' | 'remote' | 'hybrid' | 'onsite'>('');
@@ -121,14 +121,6 @@ export function CatalogPage() {
   }, [onboarding, mode, projectContextRequest]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      setQuery(searchInput);
-      setOffset(0);
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [searchInput]);
-
-  useEffect(() => {
     if (!onboarding) return;
     if ((mode === 'profiles' && !canBrowseProfiles) || (mode === 'projects' && !canBrowseProjects)) return;
     const controller = new AbortController();
@@ -166,8 +158,8 @@ export function CatalogPage() {
     if (mode === 'profiles' && projectContextState === 'loading') return;
     const controller = new AbortController();
     setState('loading'); setError('');
-    const filters = { q: query, role_id: roleId ? Number(roleId) : undefined, skill_id: skillId ? Number(skillId) : undefined, work_format: workFormat || undefined, offset, limit: PAGE_SIZE };
-    const hasExtendedFilters = Boolean(query.trim() || skillId || workFormat);
+    const filters = { role_id: roleId ? Number(roleId) : undefined, skill_id: skillId ? Number(skillId) : undefined, work_format: workFormat || undefined, offset, limit: PAGE_SIZE };
+    const hasExtendedFilters = Boolean(skillId || workFormat);
     const load: Promise<Project[] | PublicProfile[]> = mode === 'projects'
       ? hasExtendedFilters
         ? getProjects(filters, controller.signal)
@@ -183,7 +175,7 @@ export function CatalogPage() {
       if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить каталог.'); setState('error'); }
     });
     return () => controller.abort();
-  }, [onboarding, mode, canBrowseProfiles, canBrowseProjects, projectContextState, myProject, offset, query, roleId, skillId, workFormat, request]);
+  }, [onboarding, mode, canBrowseProfiles, canBrowseProjects, projectContextState, myProject, offset, roleId, skillId, workFormat, request]);
 
   const setSaved = (kind: 'profile' | 'project', id: number, value: boolean) => {
     const update = (items: number[]) => value ? [...new Set([...items, id])] : items.filter((item) => item !== id);
@@ -238,7 +230,6 @@ export function CatalogPage() {
     <div className="catalog-layout">
       <aside className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
         <h2>Фильтры</h2>
-        <label className="catalog-filter__field"><span>Поиск</span><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} maxLength={100} /></label>
         <Accordion className="catalog-filter__collapse" title="Роль" open={roleFilterOpen} onToggle={() => setRoleFilterOpen((open) => !open)}><select aria-label="Роль" value={roleId} onChange={(event) => applyFilter(() => setRoleId(event.target.value))}><option value="">Любая роль</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Accordion>
         <label className="catalog-filter__field"><span>Навык</span><select aria-label="Навык" value={skillId} onChange={(event) => applyFilter(() => setSkillId(event.target.value))}><option value="">Любой навык</option>{skills.map((skill) => <option key={skill.id} value={skill.id}>{skill.name}</option>)}</select></label>
         <label className="catalog-filter__field"><span>Формат работы</span><select value={workFormat} onChange={(event) => applyFilter(() => setWorkFormat(event.target.value as typeof workFormat))}><option value="">Любой</option><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
@@ -276,7 +267,7 @@ function ProjectCard({ project, roles, skills, saved, favoritesLoading, swipeBus
 function ProfileCard({ profile, roles, skills, saved, favoritesLoading, swipeBusy, swipeDisabled, onSwipe, onFavorite }: { profile: PublicProfile; roles: CatalogItem[]; skills: CatalogItem[]; saved: boolean; favoritesLoading: boolean; swipeBusy: boolean; swipeDisabled: boolean; onSwipe: (decision: SwipeDecision) => void; onFavorite: (value: boolean) => void }) {
   const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || `@${profile.username}`;
   const githubUrl = safeGitHubUrl(profile.github_url);
-  return <article className="catalog-card catalog-card--specialist"><div className="catalog-card__cover catalog-card__cover--portrait"><span className="catalog-card__initials">{name.slice(0, 2).toUpperCase()}</span></div>
+  return <article className="catalog-card catalog-card--specialist"><div className="catalog-card__cover catalog-card__cover--portrait"><ProfileAvatar name={name} src={publicProfilePhotoUrl(profile.avatar_url)} className="catalog-card__initials" /></div>
     <div className="catalog-card__title-row"><h3>{name}</h3><CardBookmark kind="profile" id={profile.user_id} saved={saved} disabled={favoritesLoading} onChange={(_, value) => onFavorite(value)} /></div>
     <p className="catalog-card__role">{roles.find((role) => role.id === profile.role_id)?.name ?? 'Специалист'}</p>
     <div className="catalog-card__chips">{profile.skills.map((skill) => <span key={skill.skill_id}>{skills.find((item) => item.id === skill.skill_id)?.name ?? 'Навык'}</span>)}</div>

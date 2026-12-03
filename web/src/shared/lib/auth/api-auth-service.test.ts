@@ -11,6 +11,25 @@ beforeEach(() => {
 });
 
 describe('apiAuthService web session', () => {
+  it('sends photo uploads as multipart without overriding the browser boundary', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'u', email: 'u@example.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response('photo', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, apiAuthFetch } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'u@example.com', password: 'password123' });
+    const form = new FormData();
+    form.append('file', new File(['image'], 'avatar.png', { type: 'image/png' }));
+
+    await apiAuthFetch('/profiles/me/avatar', { method: 'PUT', body: form });
+
+    const headers = new Headers(fetchMock.mock.calls[2][1]?.headers);
+    expect(headers.get('Authorization')).toBe('Bearer token');
+    expect(headers.get('Content-Type')).toBeNull();
+    expect(fetchMock.mock.calls[2][1]?.body).toBe(form);
+  });
+
   it('maps password recovery requests to the existing API contract without putting the code in a URL', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ message: 'sent' }), { status: 200 }))
@@ -117,6 +136,22 @@ describe('apiAuthService web session', () => {
     await expect(apiAuthRequest('/profiles')).resolves.toEqual({ ok: true });
     expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(fetchMock.mock.calls[3][0]).toContain('/auth/web/refresh');
+    expect(new Headers(fetchMock.mock.calls[4][1]?.headers).get('Authorization')).toBe('Bearer new');
+  });
+
+  it('keeps the refresh retry when returning an authenticated raw response', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'old', csrf_token: 'csrf-old' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: '1', username: 'n', email: 'a@b.com', createdAt: 'now' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'expired' }), { status: 401 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'new', csrf_token: 'csrf-new' }), { status: 200 }))
+      .mockResolvedValueOnce(new Response('photo', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { apiAuthService, apiAuthFetch } = await import('./api-auth-service');
+    await apiAuthService.login({ email: 'a@b.com', password: 'password123' });
+
+    await expect(apiAuthFetch('/profiles/me/avatar')).resolves.toMatchObject({ status: 200 });
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     expect(new Headers(fetchMock.mock.calls[4][1]?.headers).get('Authorization')).toBe('Bearer new');
   });
 

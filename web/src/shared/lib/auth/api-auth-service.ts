@@ -149,30 +149,39 @@ export async function refreshAccessToken(): Promise<string> {
   return refreshPromise;
 }
 
-export async function apiAuthRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiAuthFetch(path: string, init: RequestInit = {}): Promise<Response> {
   if (sessionChangedInAnotherTab) {
     throw new AuthError('session_changed', 'Сессия изменилась в другой вкладке. Войдите снова.');
   }
   let token = accessToken;
   if (!token) token = await refreshAccessToken();
-  const send = (bearer: string) => httpRequest(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Bearer ${bearer}`, ...init.headers },
-  });
+  const send = (bearer: string) => {
+    const headers = new Headers(init.headers);
+    headers.set('Accept', headers.get('Accept') ?? 'application/json');
+    headers.set('Authorization', `Bearer ${bearer}`);
+    if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    return httpRequest(`${API_BASE_URL}${path}`, { ...init, headers });
+  };
   let response = await send(token);
   if (response.status === 401) {
     token = await refreshAccessToken();
     response = await send(token);
   }
-  const body = await response.json().catch(() => ({})) as ApiError & T;
   if (!response.ok) {
+    const body = await response.json().catch(() => ({})) as ApiError;
     if (response.status === 401) {
       accessToken = null;
       notifySessionExpired();
     }
     throw errorFromResponse(path, response.status, body.detail, response.headers.get('Retry-After'));
   }
-  return body as T;
+  return response;
+}
+
+export async function apiAuthRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await apiAuthFetch(path, init);
+  const body = await response.json().catch(() => ({})) as T;
+  return body;
 }
 
 async function register(input: RegisterInput): Promise<User> {

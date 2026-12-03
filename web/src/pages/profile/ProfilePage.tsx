@@ -4,6 +4,7 @@ import { useAuth } from '../../app/providers/AuthProvider';
 import { getProfile, getRoles, getSkills, type CatalogItem, type Profile } from '../../shared/lib/api/cards-api';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 import { safeGitHubUrl } from '../../shared/lib/safe-url';
+import { getOwnProfilePhoto } from '../../shared/lib/api/profile-photo-api';
 
 function BookmarkIcon() {
   return (
@@ -21,10 +22,15 @@ export function ProfilePage() {
   const [skillsCatalog, setSkillsCatalog] = useState<CatalogItem[]>([]);
   const [loadError, setLoadError] = useState('');
   const [retry, setRetry] = useState(0);
+  const [photoUrl, setPhotoUrl] = useState<string>();
+  useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
   useEffect(() => {
     const controller = new AbortController();
     Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([card, roleList, skillList]) => {
       setProfile(card); setRoles(roleList); setSkillsCatalog(skillList);
+      if (card.has_photo) getOwnProfilePhoto().then((blob) => {
+        if (!controller.signal.aborted) setPhotoUrl(URL.createObjectURL(blob));
+      }).catch(() => undefined);
     }).catch((error: unknown) => { if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); });
     return () => controller.abort();
   }, [retry]);
@@ -58,7 +64,7 @@ export function ProfilePage() {
       <h1 id="profile-title">Мой профиль</h1>
       <article className="profile-card">
         <div className="profile-card__identity">
-          <ProfileAvatar name={profileName} className="profile-card__avatar" />
+          <ProfileAvatar name={profileName} src={photoUrl} className="profile-card__avatar" />
           <div>
             <h2>{profileName}</h2>
             <p className="profile-card__username">@{user?.username ?? profile.username}</p>

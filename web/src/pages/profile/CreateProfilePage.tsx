@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 import { getProfileDisplayName } from '../../entities/profile/model/profile.types';
@@ -6,8 +6,10 @@ import { Accordion } from '../../shared/ui/Accordion';
 import { SelectField } from '../../shared/ui/SelectField';
 import { useProfileDraft } from '../../features/profile-edit/model/use-profile-draft';
 import { ProfileSkillsInput } from '../../features/profile-edit/ui/ProfileSkillsInput';
+import { normalizeSkillName } from '../../features/profile-edit/model/normalize-skill-name';
 import { ApiClientError } from '../../shared/lib/api-client';
 import { getProfile, getRoles, getSkills, updateProfile, updateProfileSkills, type CatalogItem } from '../../shared/lib/api/cards-api';
+import { deleteProfilePhoto, getOwnProfilePhoto, uploadProfilePhoto } from '../../shared/lib/api/profile-photo-api';
 
 export function CreateProfilePage() {
   const navigate = useNavigate();
@@ -25,12 +27,26 @@ export function CreateProfilePage() {
   const [interests, setInterests] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [retry, setRetry] = useState(0);
+  const [photoUrl, setPhotoUrl] = useState<string>();
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const photoUrlRef = useRef<string>();
+  const updatePhotoUrl = (url?: string) => {
+    if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+    photoUrlRef.current = url;
+    setPhotoUrl(url);
+  };
+
+  useEffect(() => () => { if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current); }, []);
 
   useEffect(() => {
     const controller = new AbortController();
     setFormState('loading'); setFormError('');
     Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([profile, roleItems, skillItems]) => {
       setRoles(roleItems); setSkillsCatalog(skillItems);
+      if (profile.has_photo) getOwnProfilePhoto().then((blob) => {
+        if (!controller.signal.aborted) updatePhotoUrl(URL.createObjectURL(blob));
+      }).catch(() => { if (!controller.signal.aborted) setPhotoError('Не удалось загрузить фото профиля.'); });
       setVisibility(profile.visibility); setWorkFormat(profile.work_format); setInterests(profile.interests);
       setBirthDate(profile.birth_date ?? '');
       updateDraft('firstName', profile.first_name); updateDraft('lastName', profile.last_name);
@@ -42,9 +58,41 @@ export function CreateProfilePage() {
     return () => controller.abort();
   }, [retry]);
 
+  const handlePhotoChange = async (file?: File) => {
+    if (!file) return;
+    setPhotoError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoError('Выберите изображение JPEG, PNG или WebP.'); return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('Размер файла должен быть не больше 5 МБ.'); return;
+    }
+    setPhotoBusy(true);
+    try {
+      await uploadProfilePhoto(file);
+      const blob = await getOwnProfilePhoto();
+      updatePhotoUrl(URL.createObjectURL(blob));
+    } catch (error) {
+      setPhotoError(error instanceof Error ? error.message : 'Не удалось загрузить фото.');
+    } finally { setPhotoBusy(false); }
+  };
+
+  const handlePhotoDelete = async () => {
+    setPhotoBusy(true); setPhotoError('');
+    try { await deleteProfilePhoto(); updatePhotoUrl(undefined); }
+    catch (error) { setPhotoError(error instanceof Error ? error.message : 'Не удалось удалить фото.'); }
+    finally { setPhotoBusy(false); }
+  };
+
   const saveProfile = async () => {
     const role = roles.find((item) => item.name === draft.role);
-    const selectedSkills = draft.skills.map((name) => skillsCatalog.find((item) => item.name === name)).filter((item): item is CatalogItem => !!item);
+    const skillsByName = new Map(skillsCatalog.map((skill) => [normalizeSkillName(skill.name), skill]));
+    const unknownSkill = draft.skills.find((name) => !skillsByName.has(normalizeSkillName(name)));
+    if (unknownSkill) {
+      setFormError(`Навык «${unknownSkill}» не найден в каталоге. Выберите навык из списка.`);
+      return;
+    }
+    const selectedSkills = [...new Map(draft.skills.map((name) => skillsByName.get(normalizeSkillName(name))!).map((skill) => [skill.id, skill])).values()];
     if (!draft.firstName.trim() || !draft.lastName.trim() || !draft.about.trim() || !role || !selectedSkills.length) {
       setFormError('Укажите имя, фамилию, описание, роль и хотя бы один навык из каталога.'); return;
     }
@@ -57,6 +105,16 @@ export function CreateProfilePage() {
       setFormState('ready');
       setFormError(error instanceof ApiClientError && error.status === 409 ? 'Профиль конфликтует с текущими данными. Обновите страницу.' : error instanceof Error ? error.message : 'Не удалось сохранить профиль.');
     }
+  };
+
+  const addSkillToDraft = () => {
+    const canonicalSkill = skillsCatalog.find((skill) => normalizeSkillName(skill.name) === normalizeSkillName(skillInput));
+    if (canonicalSkill) {
+      updateDraft('skills', [...draft.skills.filter((name) => normalizeSkillName(name) !== normalizeSkillName(canonicalSkill.name)), canonicalSkill.name]);
+      setSkillInput('');
+      return;
+    }
+    addSkill();
   };
 
   if (formState === 'loading') return <p role="status">Загружаем профиль…</p>;
@@ -97,12 +155,19 @@ export function CreateProfilePage() {
               open={openSections.about}
               onToggle={() => setOpenSections((current) => ({ ...current, about: !current.about }))}
             >
-              <div className="create-profile-photo create-profile-photo--static" role="img" aria-label="Инициалы профиля">
-                <ProfileAvatar name={displayName} className="create-profile-photo__avatar" />
+              <div className="create-profile-photo">
+                <ProfileAvatar name={displayName || 'Ваш профиль'} src={photoUrl} className="create-profile-photo__avatar" />
                 <span>
-                  <strong>Загрузка фото пока недоступна</strong>
+                  <strong>{photoUrl ? 'Фото профиля' : 'Добавьте фото профиля'}</strong>
+                  <small>JPEG, PNG или WebP · до 5 МБ</small>
+                  <label className="button button-secondary create-profile-photo__button">
+                    {photoBusy ? 'Обрабатываем…' : photoUrl ? 'Заменить фото' : 'Загрузить фото'}
+                    <input aria-label="Загрузить фото профиля" type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy} onChange={(event) => { void handlePhotoChange(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                  </label>
+                  {photoUrl ? <button className="create-profile-photo__remove" type="button" disabled={photoBusy} onClick={() => void handlePhotoDelete()}>Удалить фото</button> : null}
                 </span>
               </div>
+              {photoError ? <p role="alert">{photoError}</p> : null}
               <label className="create-profile-field create-profile-photo-about">
                 <span>О себе *</span>
                 <textarea placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
@@ -118,7 +183,7 @@ export function CreateProfilePage() {
           <div className="create-profile-form__body">
             <div className="create-profile-field">
               <span>Навыки *</span>
-              <ProfileSkillsInput skills={draft.skills} value={skillInput} onChange={setSkillInput} onAdd={addSkill} onRemove={removeSkill} />
+              <ProfileSkillsInput skills={draft.skills} value={skillInput} onChange={setSkillInput} onAdd={addSkillToDraft} onRemove={removeSkill} />
               <Accordion
                 className="create-profile-skills-accordion"
                 title="Выбрать навыки"

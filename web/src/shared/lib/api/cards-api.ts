@@ -7,10 +7,10 @@ export type ProjectStatus = 'open' | 'closed' | 'blocked';
 export type PublicProfile = {
   user_id: number; username: string; first_name: string; last_name: string; bio: string;
   github_url: string | null; experience: string; interests: string; role_id: number | null;
-  work_format: 'remote' | 'hybrid' | 'onsite'; skills: CardSkill[];
+  work_format: 'remote' | 'hybrid' | 'onsite'; skills: CardSkill[]; avatar_url?: string | null;
 };
 export type Profile = PublicProfile & {
-  id: number; birth_date: string | null; visibility: 'draft' | 'published' | 'hidden';
+  id: number; birth_date: string | null; visibility: 'draft' | 'published' | 'hidden'; has_photo: boolean;
 };
 export type Project = {
   id: number; owner_id: number; title: string; description: string; status: ProjectStatus;
@@ -23,8 +23,8 @@ export type ProjectScore = { project: Project; score: number; matched_skill_ids:
 export type CandidateScore = { profile: PublicProfile; score: number; matched_skill_ids: number[] };
 export type ProjectInput = Omit<Project, 'id' | 'owner_id' | 'status' | 'created_at' | 'updated_at'>;
 export type ProfileInput = Pick<Profile, 'first_name' | 'last_name' | 'bio' | 'birth_date' | 'github_url' | 'experience' | 'interests' | 'role_id' | 'visibility' | 'work_format'>;
-export type ProfileFilters = { q?: string; role_id?: number; skill_id?: number; work_format?: Profile['work_format']; offset?: number; limit?: number };
-export type ProjectFilters = { q?: string; role_id?: number; skill_id?: number; work_format?: Project['work_format']; kind?: Project['kind']; offset?: number; limit?: number };
+export type ProfileFilters = { role_id?: number; skill_id?: number; work_format?: Profile['work_format']; offset?: number; limit?: number };
+export type ProjectFilters = { role_id?: number; skill_id?: number; work_format?: Project['work_format']; kind?: Project['kind']; offset?: number; limit?: number };
 
 function queryString(values: object) {
   const params = new URLSearchParams();

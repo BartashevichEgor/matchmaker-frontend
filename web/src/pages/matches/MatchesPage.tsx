@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { getMatch, getMatches, joinMatch, type MatchRead } from '../../shared/lib/api/matching-api';
+import { publicProfilePhotoUrl } from '../../shared/lib/api/profile-photo-api';
+import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 
 const PAGE_SIZE = 20;
 
@@ -68,11 +70,14 @@ export function MatchesPage() {
     {joinError ? <p role="alert">{joinError}</p> : null}
     {state === 'ready' && matches.length === 0 && offset === 0 ? <p>Пока нет взаимных симпатий. Они появятся здесь.</p> : null}
     {matches.map((match) => <article className="match-card" key={match.id}>
-      <div>
+      <div className="match-card__identity">
+        <ProfileAvatar name={match.candidate.display_name} src={publicProfilePhotoUrl(match.candidate.avatar_url)} className="match-card__avatar" />
+        <div>
         <p className="section-badge">Взаимная симпатия</p>
         <h2>{match.project.title}</h2>
         <p>Специалист: {match.candidate.display_name}</p>
         {match.candidate.headline ? <p>{match.candidate.headline}</p> : null}
+        </div>
       </div>
       <Link className="button button-primary" to={`/chat/${match.id}`}>Открыть чат</Link>
       {match.candidate_joined ? <p role="status">{user && String(match.candidate_id) === user.id ? 'Вы присоединились к проекту.' : 'Кандидат присоединился к проекту.'}</p> : null}
