@@ -1,65 +1,44 @@
-# Matchmaker Frontend
+# Matchmaker — frontend
 
-React-клиент учебного проекта **Matchmaker** — сервиса поиска людей для команды, идеи, проекта или хакатона.
+[![Web checks](https://github.com/BartashevichEgor/matchmaker-frontend/actions/workflows/web.yml/badge.svg)](https://github.com/BartashevichEgor/matchmaker-frontend/actions/workflows/web.yml)
 
-Backend и общая документация проекта находятся в отдельном
+Клиент Matchmaker — SPA на React, TypeScript и Vite. Общая документация,
+backend API и полный Docker-стенд находятся в
 [репозитории backend](https://github.com/BartashevichEgor/matchmaker-backend).
-Начните с его [оглавления документации](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/docs/README.md)
-и [руководства запуска](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/docs/deployment.md).
+Весь стенд можно запустить одной командой по его
+[README](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/README.md).
 
-## Стек
+## Запуск для разработки
 
-React 18, TypeScript, Vite, React Router, Zod, Vitest и React Testing Library. Адаптивная верстка реализована средствами CSS/Flexbox.
-
-## Готовые пользовательские экраны
-
-- вход;
-- регистрация;
-- подтверждение e-mail;
-- ошибки e-mail, пароля, имени пользователя и сети;
-- защищённые заготовки ленты, проектов, профиля, совпадений и чата.
-
-Прототип: [Figma — Project Matchmaker](https://www.figma.com/design/PQ2HmEr99bpWbDCxgcnMbe/Project-Matchmaker?node-id=0-1).
-
-## Подключение API
-
-Контракт backend: [OpenAPI](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/api/openapi.yaml) и [справочник API](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/core-api/docs/api.md). Swagger доступен через локальный Docker стенд на `http://127.0.0.1:8080/docs` или при отдельном запуске API на `http://127.0.0.1:8000/docs`.
-
-## Единый запуск backend + web
-
-Клонируйте оба репозитория рядом, затем из корня backend-репозитория:
+Нужен Node.js 20 или новее. Для разработки на Vite запустите API и чат локально
+по [руководству развёртывания](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/docs/deployment.md),
+затем из корня frontend-репозитория:
 
 ```powershell
-Copy-Item deploy/.env.example .env
-# Задайте локальные значения паролей и JWT_SECRET в .env.
-docker compose --env-file .env up --build -d --wait
-```
-
-Web доступен на `http://127.0.0.1:8080`; REST и WebSocket проходят через тот же origin.
-Полная инструкция, требования и устранение проблем — в backend
-[docs/deployment.md](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/docs/deployment.md).
-
-## Локальный запуск Web
-
-```powershell
-# in the repository root
-.\start.ps1
-```
-
-The script creates `web/.env` from `.env.example` on the first launch and
-starts Vite on `http://127.0.0.1:5173`.  It uses Node.js 20+ from the normal
-system installation; in this Codex workspace it can also use the bundled
-runtime when dependencies are already installed.
-
-Manual launch remains available:
-
-```bash
-cd web
-copy .env.example .env
-npm install
+Set-Location web
+npm ci
 npm run dev
 ```
 
-При отдельном запуске Vite по умолчанию использует `VITE_API_BASE_URL=http://127.0.0.1:8000/api/v1`; Docker Compose проксирует `/api` и `/chat` через `localhost:8080`.
+Vite откроется на `http://127.0.0.1:5173` и проксирует API на `127.0.0.1:8000`,
+а чат на `127.0.0.1:3000`. Адреса можно изменить через `web/.env`; доступные
+переменные описаны в [`web/README.md`](web/README.md). Для запуска всей системы
+одним Compose, включая Web, используйте инструкцию backend.
 
-Подробности запуска и проверки находятся в [web/README.md](web/README.md).
+## Проверка и сборка
+
+Из каталога `web/`:
+
+```powershell
+npm test
+npm run build
+```
+
+Docker-образ и сквозной запуск клиента с backend описаны в backend
+[руководстве развёртывания](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/docs/deployment.md).
+
+## Документация проекта
+
+- [Оглавление](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/docs/README.md)
+- [Контракт API](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/api/openapi.yaml)
+- [Правила разработки](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/CONTRIBUTING.md)
