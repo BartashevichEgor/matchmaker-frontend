@@ -76,11 +76,12 @@ export function ProfilePage() {
           <BookmarkIcon />
           <span><strong>Избранное</strong><small>Сохранённые анкеты и проекты</small></span>
         </Link>
-        <Link className="button button-secondary profile-card__edit" to="/profile/create?step=1">
-          Редактировать профиль
-        </Link>
-        <Link className="button button-secondary" to="/projects">Мой проект</Link>
-        <Link className="button button-secondary" to="/sessions">Активные сессии</Link>
+        <nav className="profile-card__actions" aria-label="Действия с профилем">
+          <Link className="button button-secondary profile-card__edit" to="/profile/create?step=1">
+            Редактировать профиль
+          </Link>
+          <Link className="button button-primary profile-card__project" to="/projects">Мой проект</Link>
+        </nav>
 
         <div className="profile-details">
           <section>

@@ -48,6 +48,9 @@ describe('ProfilePage', () => {
       </MemoryRouter>,
     );
 
+    expect(await screen.findByRole('link', { name: 'Редактировать профиль' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Мой проект' })).toHaveClass('profile-card__project');
+    expect(screen.queryByRole('link', { name: 'Активные сессии' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Выйти из профиля' }));
 
     await waitFor(() => expect(screen.getByText('Register Page')).toBeInTheDocument());
