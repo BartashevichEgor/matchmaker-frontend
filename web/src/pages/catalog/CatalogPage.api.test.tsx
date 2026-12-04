@@ -36,11 +36,15 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     if (path.endsWith('/recommendations/projects')) {
       if (overrides.projects instanceof Response) return overrides.projects;
       const projects = Array.isArray(overrides.projects) ? overrides.projects : [];
-      return json(projects.map((project) => ({ project, score: 0.75, matched_skill_ids: [] })));
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 20);
+      return json(projects.slice(offset, offset + limit).map((project) => ({ project, score: 0.75, matched_skill_ids: [] })));
     }
     if (path.includes('/recommendations/candidates')) {
       const profiles = Array.isArray(overrides.profiles) ? overrides.profiles : [];
-      return json(profiles.map((profile) => ({ profile, score: 0.75, matched_skill_ids: [] })));
+      const offset = Number(url.searchParams.get('offset') ?? 0);
+      const limit = Number(url.searchParams.get('limit') ?? 20);
+      return json(profiles.slice(offset, offset + limit).map((profile) => ({ profile, score: 0.75, matched_skill_ids: [] })));
     }
     if (path.endsWith('/projects') && init?.method !== 'PUT') return overrides.projects instanceof Response ? overrides.projects : json(overrides.projects ?? []);
     if (path.endsWith('/profiles')) return json(overrides.profiles ?? []);
@@ -98,7 +102,8 @@ describe('CatalogPage API integration', () => {
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
       const url = new URL(String(input), 'http://localhost');
       return url.pathname.endsWith('/recommendations/projects') && url.searchParams.get('role_id') === '4'
-        && url.searchParams.get('skill_id') === '2' && url.searchParams.get('work_format') === 'hybrid';
+        && url.searchParams.get('skill_id') === '2' && url.searchParams.get('work_format') === 'hybrid'
+        && url.searchParams.get('offset') === '0';
     })).toBe(true));
     expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').pathname === '/api/v1/projects')).toBe(false);
     expect(fetchMock.mock.calls.filter(([input]) => !new URL(String(input), 'http://localhost').pathname.endsWith('/skills'))
@@ -151,7 +156,7 @@ describe('CatalogPage API integration', () => {
     stubApi({ onboarding: onboarding('project', false, true), profiles: [{ user_id: 42, username: 'tester', first_name: 'Анна', last_name: 'Иванова', bio: 'Ищу проект', github_url: null, experience: '', interests: '', role_id: 4, work_format: 'remote', skills: [{ skill_id: 2, level: 4 }] }] });
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Анна Иванова' })).toBeInTheDocument();
-    expect(screen.queryByRole('tablist', { name: 'Тип каталога' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Тип каталога' })).not.toBeInTheDocument();
     expect(within(screen.getByRole('article')).getByText('Backend-разработчик')).toBeInTheDocument();
   });
 
@@ -236,17 +241,23 @@ describe('CatalogPage API integration', () => {
     expect(await screen.findByText('В каталоге пока нет проектов.')).toBeInTheDocument();
   });
 
-  it('sends role filters and bounded pagination to the API', async () => {
+  it('shows one recommendation and advances to the next unseen card after an action', async () => {
     const user = userEvent.setup();
-    const page = Array.from({ length: 20 }, (_, index) => ({ id: index + 1, owner_id: 3, title: `Project ${index + 1}`, description: 'Project description', status: 'open', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z', skills: [], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' }));
+    const page = Array.from({ length: 22 }, (_, index) => ({ id: index === 20 ? 20 : index === 21 ? 21 : index + 1, owner_id: 3, title: index === 20 ? 'Duplicate Project 20' : `Project ${index === 21 ? 21 : index + 1}`, description: 'Project description', status: 'open', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z', skills: [], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' }));
     const fetchMock = stubApi({ projects: page });
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
-    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/recommendations/projects?'))).toBe(true));
-    await user.click(await screen.findByRole('button', { name: 'Роль' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
-    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => new URL(String(input)).searchParams.get('role_id') === '4')).toBe(true));
-    await user.click(await screen.findByRole('button', { name: 'Ещё' }));
-    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => new URL(String(input)).searchParams.get('offset') === '20')).toBe(true));
+    expect(await screen.findByRole('heading', { name: 'Project 1' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Пропустить проект Project 1' }));
+    expect(await screen.findByRole('heading', { name: 'Project 2' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    for (let index = 2; index <= 20; index += 1) {
+      await user.click(screen.getByRole('button', { name: `Пропустить проект Project ${index}` }));
+    }
+    expect(await screen.findByRole('heading', { name: 'Project 21' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Duplicate Project 20' })).not.toBeInTheDocument();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').searchParams.get('offset') === '20')).toBe(true));
+    expect(screen.getAllByRole('article')).toHaveLength(1);
   });
 
   it('shows a retry state when project catalog fails', async () => {

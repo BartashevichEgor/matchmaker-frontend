@@ -10,6 +10,7 @@ import { safeGitHubUrl } from '../../shared/lib/safe-url';
 import { publicProfilePhotoUrl } from '../../shared/lib/api/profile-photo-api';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 import { SkillPicker } from '../../features/skills/ui/SkillPicker';
+import { SegmentedTabs } from '../../shared/ui/SegmentedTabs';
 
 type CatalogMode = 'profiles' | 'projects';
 const PAGE_SIZE = 20;
@@ -180,7 +181,7 @@ export function CatalogPage() {
     const update = (items: number[]) => value ? [...new Set([...items, id])] : items.filter((item) => item !== id);
     if (kind === 'profile') setSavedProfiles(update); else setSavedProjects(update);
   };
-  const applyFilter = (update: () => void) => { update(); setOffset(0); };
+  const applyFilter = (update: () => void) => { setState('loading'); setOffset(0); update(); };
 
   const swipe = async (kind: 'profile' | 'project', id: number, decision: SwipeDecision) => {
     const key = `${kind}:${id}`;
@@ -197,8 +198,7 @@ export function CatalogPage() {
         setMatchNotice(result.match);
         window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
       }
-      setOffset(0);
-      setRequest((value) => value + 1);
+      // The acted ID is skipped in the current page; pagination advances only when that page is exhausted.
     } catch (reason) {
       const status = reason instanceof ApiClientError ? reason.status : 0;
       if (status === 401) {
@@ -218,14 +218,22 @@ export function CatalogPage() {
   const projectActionDisabled = projectContextState !== 'ready' || !myProject || myProject.status !== 'open' || myProject.visibility !== 'published';
   const visibleProjects = projects.filter((project) => !actedCards.has(`project:${project.id}`));
   const visibleProfiles = profiles.filter((profile) => !actedCards.has(`profile:${profile.user_id}`));
+  const currentProject = visibleProjects[0];
+  const currentProfile = visibleProfiles[0];
+
+  useEffect(() => {
+    if (state !== 'ready' || !hasMore) return;
+    const hasUnseen = mode === 'projects' ? currentProject !== undefined : currentProfile !== undefined;
+    if (!hasUnseen) {
+      setState('loading');
+      setOffset((current) => current + PAGE_SIZE);
+    }
+  }, [state, hasMore, mode, currentProject, currentProfile]);
 
   if (!onboarding && state === 'loading') return <p role="status">Загружаем каталог…</p>;
   return <section className="catalog-page" aria-labelledby="catalog-title">
     <div className="catalog-page__heading"><h1 id="catalog-title">{mode === 'projects' ? 'Найти проект' : 'Найти специалистов'}</h1><button className="catalog-page__filter-icon" type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>Фильтры</button></div>
-    {showSwitcher ? <div className="catalog-switcher" role="tablist" aria-label="Тип каталога">
-      <button type="button" role="tab" aria-selected={mode === 'projects'} onClick={() => { setMode('projects'); setProjectContextState('ready'); setOffset(0); }}>Проекты</button>
-      <button type="button" role="tab" aria-selected={mode === 'profiles'} onClick={() => { setMode('profiles'); setProjectContextState('loading'); setOffset(0); }}>Специалисты</button>
-    </div> : null}
+    {showSwitcher ? <SegmentedTabs items={[{ value: 'projects', label: 'Проекты' }, { value: 'profiles', label: 'Специалисты' }]} value={mode} ariaLabel="Тип каталога" onChange={(nextMode) => { if (nextMode === mode) return; setState('loading'); setMode(nextMode); setProjectContextState(nextMode === 'profiles' ? 'loading' : 'ready'); setOffset(0); }} /> : null}
     <div className="catalog-layout">
       <aside className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
         <h2>Фильтры</h2>
@@ -248,12 +256,10 @@ export function CatalogPage() {
         {favoritesState === 'error' ? <div role="alert"><p>Не удалось загрузить состояние избранного: {favoritesError}</p><button className="button button-primary" type="button" onClick={() => setFavoritesRequest((value) => value + 1)}>Повторить</button></div> : null}
         {state === 'loading' ? <p role="status">Загружаем каталог…</p> : null}
         {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRequest((value) => value + 1)}>Повторить</button></div> : null}
-        {state === 'ready' && mode === 'projects' && visibleProjects.length === 0 ? <p>{projects.length === 0 ? 'В каталоге пока нет проектов.' : 'Карточки на этой странице уже оценены.'}</p> : null}
-        {state === 'ready' && mode === 'profiles' && visibleProfiles.length === 0 ? <p>{profiles.length === 0 ? 'По выбранным фильтрам специалистов нет.' : 'Карточки на этой странице уже оценены.'}</p> : null}
-        {mode === 'projects' && visibleProjects.map((project) => <ProjectCard key={project.id} project={project} roles={roles} skills={skills} saved={savedProjects.includes(project.id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `project:${project.id}`} swipeDisabled={project.status !== 'open' || project.visibility !== 'published' || Boolean(pendingSwipeKey)} onSwipe={(decision) => void swipe('project', project.id, decision)} onFavorite={(value) => setSaved('project', project.id, value)} />)}
-        {mode === 'profiles' && visibleProfiles.map((profile) => <ProfileCard key={profile.user_id} profile={profile} roles={roles} skills={skills} saved={savedProfiles.includes(profile.user_id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `profile:${profile.user_id}`} swipeDisabled={projectActionDisabled || Boolean(pendingSwipeKey)} onSwipe={(decision) => void swipe('profile', profile.user_id, decision)} onFavorite={(value) => setSaved('profile', profile.user_id, value)} />)}
-        {state === 'ready' && offset > 0 ? <button className="button button-secondary" type="button" onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Назад</button> : null}
-        {state === 'ready' && hasMore ? <button className="button button-primary" type="button" onClick={() => setOffset(offset + PAGE_SIZE)}>Ещё</button> : null}
+        {state === 'ready' && mode === 'projects' && !currentProject ? <p>{offset === 0 ? 'В каталоге пока нет проектов.' : 'По выбранным фильтрам больше нет проектов.'}</p> : null}
+        {state === 'ready' && mode === 'profiles' && !currentProfile ? <p>{offset === 0 ? 'По выбранным фильтрам специалистов нет.' : 'По выбранным фильтрам больше нет специалистов.'}</p> : null}
+        {state === 'ready' && mode === 'projects' && currentProject ? <ProjectCard key={currentProject.id} project={currentProject} roles={roles} skills={skills} saved={savedProjects.includes(currentProject.id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `project:${currentProject.id}`} swipeDisabled={currentProject.status !== 'open' || currentProject.visibility !== 'published' || Boolean(pendingSwipeKey)} onSwipe={(decision) => void swipe('project', currentProject.id, decision)} onFavorite={(value) => setSaved('project', currentProject.id, value)} /> : null}
+        {state === 'ready' && mode === 'profiles' && currentProfile ? <ProfileCard key={currentProfile.user_id} profile={currentProfile} roles={roles} skills={skills} saved={savedProfiles.includes(currentProfile.user_id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `profile:${currentProfile.user_id}`} swipeDisabled={projectActionDisabled || Boolean(pendingSwipeKey)} onSwipe={(decision) => void swipe('profile', currentProfile.user_id, decision)} onFavorite={(value) => setSaved('profile', currentProfile.user_id, value)} /> : null}
       </div>
     </div>
   </section>;
