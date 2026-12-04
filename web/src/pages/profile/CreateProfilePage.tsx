@@ -9,6 +9,7 @@ import { ApiClientError } from '../../shared/lib/api-client';
 import { getProfile, getRoles, getSkills, updateProfile, type CatalogItem, type CardSkill } from '../../shared/lib/api/cards-api';
 import { SkillPicker } from '../../features/skills/ui/SkillPicker';
 import { deleteProfilePhoto, getOwnProfilePhoto, uploadProfilePhoto } from '../../shared/lib/api/profile-photo-api';
+import { ProfilePhotoCropper } from '../../features/profile-photo/ui/ProfilePhotoCropper';
 
 export function CreateProfilePage() {
   const navigate = useNavigate();
@@ -23,7 +24,7 @@ export function CreateProfilePage() {
   const [preservedSkillLevels, setPreservedSkillLevels] = useState<CardSkill[]>([]);
   const [formState, setFormState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [formError, setFormError] = useState('');
-  const [visibility, setVisibility] = useState<'draft' | 'published' | 'hidden'>('draft');
+  const [pendingPhoto, setPendingPhoto] = useState<File>();
   const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
   const [interests, setInterests] = useState('');
   const [birthDate, setBirthDate] = useState('');
@@ -65,7 +66,7 @@ export function CreateProfilePage() {
       if (profile.has_photo) getOwnProfilePhoto().then((blob) => {
         if (!controller.signal.aborted) updatePhotoUrl(URL.createObjectURL(blob));
       }).catch(() => { if (!controller.signal.aborted) setPhotoError('Не удалось загрузить фото профиля.'); });
-      setVisibility(profile.visibility); setWorkFormat(profile.work_format); setInterests(profile.interests);
+      setWorkFormat(profile.work_format); setInterests(profile.interests);
       setBirthDate(profile.birth_date ?? '');
       updateDraft('firstName', profile.first_name); updateDraft('lastName', profile.last_name);
       updateDraft('about', profile.bio); updateDraft('experience', profile.experience);
@@ -75,7 +76,7 @@ export function CreateProfilePage() {
     return () => controller.abort();
   }, [retry]);
 
-  const handlePhotoChange = async (file?: File) => {
+  const handlePhotoChange = (file?: File) => {
     if (!file) return;
     setPhotoError('');
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
@@ -84,13 +85,21 @@ export function CreateProfilePage() {
     if (file.size > 5 * 1024 * 1024) {
       setPhotoError('Размер файла должен быть не больше 5 МБ.'); return;
     }
-    setPhotoBusy(true);
+    setPendingPhoto(file);
+  };
+
+  const handlePhotoConfirm = async (file: File) => {
+    setPhotoBusy(true); setPhotoError('');
     try {
       await uploadProfilePhoto(file);
       const blob = await getOwnProfilePhoto();
       updatePhotoUrl(URL.createObjectURL(blob));
+      setPendingPhoto(undefined);
+      return true;
     } catch (error) {
-      setPhotoError(error instanceof Error ? error.message : 'Не удалось загрузить фото.');
+      const message = error instanceof Error ? error.message : 'Не удалось загрузить фото.';
+      setPhotoError(message);
+      throw new Error(message);
     } finally { setPhotoBusy(false); }
   };
 
@@ -116,7 +125,7 @@ export function CreateProfilePage() {
     }
     setFormState('saving'); setFormError('');
     try {
-      await updateProfile({ first_name: draft.firstName.trim(), last_name: draft.lastName.trim(), bio: draft.about.trim(), birth_date: birthDate || null, github_url: draft.github.trim() || null, experience: draft.experience.trim(), interests, role_id: role.id, visibility, work_format: workFormat, skills: [...preservedSkillLevels, ...selectedSkills.map((skill) => ({ skill_id: skill.id, level: 3 }))] });
+      await updateProfile({ first_name: draft.firstName.trim(), last_name: draft.lastName.trim(), bio: draft.about.trim(), birth_date: birthDate || null, github_url: draft.github.trim() || null, experience: draft.experience.trim(), interests, role_id: role.id, visibility: 'published', work_format: workFormat, skills: [...preservedSkillLevels, ...selectedSkills.map((skill) => ({ skill_id: skill.id, level: 3 }))] });
       navigate('/profile');
     } catch (error) {
       setFormState('ready');
@@ -168,8 +177,6 @@ export function CreateProfilePage() {
                 {roles.map((role) => <option key={role.id} value={role.name}>{role.name}</option>)}
               </SelectField>
             </label>
-            <p className="create-profile-role-help">Что означают роли?</p>
-
             <label className="create-profile-field create-profile-photo-about">
               <span>О себе *</span>
               <textarea ref={aboutRef} aria-required="true" placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
@@ -195,6 +202,8 @@ export function CreateProfilePage() {
               </div>
               {photoError ? <p role="alert">{photoError}</p> : null}
             </Accordion>
+
+            {pendingPhoto ? <ProfilePhotoCropper file={pendingPhoto} name={displayName || 'Ваш профиль'} onCancel={() => setPendingPhoto(undefined)} onConfirm={handlePhotoConfirm} /> : null}
 
             {formError ? <p role="alert">{formError}</p> : null}
             <small className="create-profile-required">* Обязательные поля</small>
@@ -235,13 +244,6 @@ export function CreateProfilePage() {
                 <label><input type="radio" name="profile-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> В офисе</label>
               </fieldset>
             </Accordion>
-            <label className="create-profile-field">
-              <span>Видимость профиля</span>
-              <SelectField value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}>
-                <option value="draft">Черновик</option><option value="published">Опубликован</option><option value="hidden">Скрыт</option>
-              </SelectField>
-            </label>
-
             <small className="create-profile-required">Опыт, дата рождения и интересы необязательны.</small>
             <div className="create-profile-actions">
               <button className="create-profile-back" type="button" onClick={() => setStep(1)}>Назад</button>

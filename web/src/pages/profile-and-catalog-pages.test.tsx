@@ -34,6 +34,7 @@ describe('profile and catalog interactions', () => {
 
     render(<MemoryRouter initialEntries={['/profile/create?step=1']}><CreateProfilePage /></MemoryRouter>);
     await user.type(await screen.findByLabelText('Имя *'), 'Анна');
+    expect(screen.queryByText('Что означают роли?')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
@@ -53,6 +54,19 @@ describe('profile and catalog interactions', () => {
     expect(screen.getByLabelText('Загрузить фото профиля')).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp');
     expect(screen.getByText('JPEG, PNG или WebP · до 5 МБ')).toBeInTheDocument();
     expect(screen.getByRole('img')).toBeInTheDocument();
+  });
+
+  it('waits for crop confirmation before uploading a profile photo', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 600, height: 400, close: vi.fn() }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => null as never);
+    render(<MemoryRouter><CreateProfilePage /></MemoryRouter>);
+    await screen.findByLabelText('Имя *');
+    await user.click(screen.getByRole('button', { name: 'Фото профиля (необязательно)' }));
+    await user.upload(screen.getByLabelText('Загрузить фото профиля'), new File(['photo'], 'photo.png', { type: 'image/png' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Настройте фото профиля' })).toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/avatar') && init?.method === 'PUT')).toBe(false);
   });
 
   it('rejects photo files over the client size limit', async () => {
@@ -168,6 +182,7 @@ describe('profile and catalog interactions', () => {
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
+    expect(screen.queryByLabelText('Видимость профиля')).not.toBeInTheDocument();
     await user.type(screen.getByRole('combobox', { name: 'Поиск и добавление навыков' }), 'sqlserver');
     await user.click(await screen.findByRole('option', { name: '＋ Добавить «sqlserver»' }));
     await user.click(screen.getByRole('button', { name: 'Сохранить профиль' }));
@@ -282,6 +297,7 @@ describe('profile and catalog interactions', () => {
       expect(saveRequest).toBeDefined();
       expect(JSON.parse(String(createRequest?.[1]?.body))).toEqual({ name: 'Rust' });
       expect(JSON.parse(String(saveRequest?.[1]?.body))).toMatchObject({
+        visibility: 'published',
         skills: [{ skill_id: 99, level: 3 }],
         work_format: 'hybrid',
       });
