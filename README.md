@@ -1,4 +1,4 @@
-# Matchmaker — frontend
+# Matchmaker — клиентские приложения
 
 [![Web checks](https://github.com/BartashevichEgor/matchmaker-frontend/actions/workflows/web.yml/badge.svg)](https://github.com/BartashevichEgor/matchmaker-frontend/actions/workflows/web.yml)
 
