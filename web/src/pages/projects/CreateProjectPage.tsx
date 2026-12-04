@@ -18,7 +18,6 @@ export function CreateProjectPage() {
   const [roleIds, setRoleIds] = useState<number[]>([]);
   const [rolesOpen, setRolesOpen] = useState(false);
   const [workFormatOpen, setWorkFormatOpen] = useState(false);
-  const [visibility, setVisibility] = useState<'draft' | 'published' | 'hidden'>('draft');
   const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -37,7 +36,7 @@ export function CreateProjectPage() {
           return catalogSkill ? [catalogSkill] : [];
         }));
         setPreservedSkills(project.skills.filter((skill) => !skillById.has(skill.skill_id)));
-        setVisibility(project.visibility); setWorkFormat(project.work_format);
+        setWorkFormat(project.work_format);
       }
       setState('ready');
     }).catch((reason: unknown) => {
@@ -55,7 +54,7 @@ export function CreateProjectPage() {
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setState('saving'); setError('');
     if (!roleIds.length && !selectedSkills.length && !preservedSkills.length) { setState('ready'); setError('Выберите хотя бы одну роль или навык для карточки.'); return; }
-    const input = { title: title.trim(), description: description.trim(), skills: [...preservedSkills, ...selectedSkills.map(({ id: skill_id }) => ({ skill_id, weight: 3 }))], role_ids: roleIds, kind: mine?.kind ?? 'project' as const, work_format: workFormat, commitment: mine?.commitment ?? 'flexible' as const, website_url: mine?.website_url ?? null, logo_url: mine?.logo_url ?? null, visibility };
+    const input = { title: title.trim(), description: description.trim(), skills: [...preservedSkills, ...selectedSkills.map(({ id: skill_id }) => ({ skill_id, weight: 3 }))], role_ids: roleIds, kind: mine?.kind ?? 'project' as const, work_format: workFormat, commitment: mine?.commitment ?? 'flexible' as const, website_url: mine?.website_url ?? null, logo_url: mine?.logo_url ?? null, visibility: 'published' as const };
     try {
       if (mine) await updateProject(mine.id, input); else await createProject(input);
       navigate('/projects', { replace: true });
@@ -80,7 +79,6 @@ export function CreateProjectPage() {
         <label><input type="radio" name="project-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> В офисе</label>
       </fieldset>
     </Accordion>
-    <label className="create-profile-field"><span>Публикация</span><select value={visibility} onChange={(event) => setVisibility(event.target.value as typeof visibility)}><option value="draft">Черновик</option><option value="published">Опубликован</option><option value="hidden">Скрыт</option></select></label>
     <Accordion className="create-profile-accordion" title="Ищем роли" open={rolesOpen} onToggle={() => setRolesOpen((open) => !open)}>
       <fieldset className="create-profile-choice-list" aria-label="Ищем роли">
         <legend>Какие специалисты нужны?</legend>

@@ -2121,6 +2121,10 @@ a {
   width: 100%;
 }
 
+.create-profile-form > button[type='submit'] {
+  margin-top: 18px;
+}
+
 .create-profile-form__body {
   display: grid;
   gap: 18px;

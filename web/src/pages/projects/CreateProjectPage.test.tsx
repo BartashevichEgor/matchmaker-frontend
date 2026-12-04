@@ -80,11 +80,12 @@ describe('CreateProjectPage', () => {
 
   it('keeps saved project skills while searching for and adding another skill', async () => {
     const user = userEvent.setup();
-    const project = { ...existingProject, skills: [{ skill_id: 2, weight: 3 }] };
+    const project = { ...existingProject, status: 'closed', visibility: 'hidden', skills: [{ skill_id: 2, weight: 3 }] };
     const fetchMock = stubProjectApi(project);
     render(<MemoryRouter initialEntries={['/projects/create?edit=1']}><CreateProjectPage /></MemoryRouter>);
 
     const picker = await screen.findByRole('combobox', { name: 'Поиск и добавление требуемых навыков' });
+    expect(screen.queryByLabelText('Публикация')).not.toBeInTheDocument();
     expect(screen.getByText('Figma')).toBeInTheDocument();
     await user.type(picker, 'react');
     await user.click(await screen.findByRole('option', { name: 'React' }));
@@ -93,7 +94,8 @@ describe('CreateProjectPage', () => {
     await waitFor(() => {
       const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects/8') && init?.method === 'PUT');
       expect(request).toBeDefined();
-      expect(JSON.parse(String(request?.[1]?.body)).skills).toEqual([{ skill_id: 2, weight: 3 }, { skill_id: 3, weight: 3 }]);
+      expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ skills: [{ skill_id: 2, weight: 3 }, { skill_id: 3, weight: 3 }], visibility: 'published' });
+      expect(JSON.parse(String(request?.[1]?.body)).status).toBeUndefined();
     });
   });
 
@@ -148,6 +150,7 @@ describe('CreateProjectPage', () => {
         skills: [{ skill_id: 99, weight: 3 }],
         role_ids: [1, 2],
         work_format: 'hybrid',
+        visibility: 'published',
       });
     });
   });

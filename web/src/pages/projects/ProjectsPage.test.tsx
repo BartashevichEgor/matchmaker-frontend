@@ -25,21 +25,21 @@ describe('ProjectsPage lifecycle actions', () => {
     auth.user = { id: '3' };
   });
 
-  it('lets the owner close the project and reflects the returned status', async () => {
+  it('lets the owner deactivate the project card and reflects the returned state', async () => {
     const user = userEvent.setup();
     api.setProjectStatus.mockResolvedValue({ ...project, status: 'closed' });
     render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
-    await user.click(await screen.findByRole('button', { name: 'Закрыть проект' }));
+    await user.click(await screen.findByRole('button', { name: 'Деактивировать карточку проекта' }));
     expect(api.setProjectStatus).toHaveBeenCalledWith(9, 'closed');
-    expect(await screen.findByText(/Статус: closed/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Открыть проект' })).toBeEnabled();
+    expect(await screen.findByText('Карточка неактивна и скрыта из каталога.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Активировать карточку проекта' })).toBeEnabled();
   });
 
   it('shows a safe message if the status update is denied', async () => {
     const user = userEvent.setup();
     api.setProjectStatus.mockRejectedValue(new Error('Изменение статуса запрещено.'));
     render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
-    await user.click(await screen.findByRole('button', { name: 'Закрыть проект' }));
+    await user.click(await screen.findByRole('button', { name: 'Деактивировать карточку проекта' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Изменение статуса запрещено.');
   });
 
@@ -47,13 +47,35 @@ describe('ProjectsPage lifecycle actions', () => {
     auth.user = { id: '11' };
     const { unmount } = render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
     await screen.findByRole('heading', { name: 'API Platform' });
-    expect(screen.queryByRole('button', { name: 'Закрыть проект' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Деактивировать карточку проекта' })).not.toBeInTheDocument();
     unmount();
     auth.user = { id: '3' };
     api.getMyProject.mockResolvedValue({ ...project, status: 'blocked' });
     render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
-    await screen.findByText(/Статус: blocked/);
-    expect(screen.queryByRole('button', { name: 'Открыть проект' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Закрыть проект' })).not.toBeInTheDocument();
+    await screen.findByText(/Карточка приостановлена модерацией/);
+    expect(screen.queryByRole('button', { name: 'Активировать карточку проекта' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Деактивировать карточку проекта' })).not.toBeInTheDocument();
+  });
+
+  it('shows project requirements and a route back to the profile', async () => {
+    api.getMyProject.mockResolvedValue({ ...project, role_ids: [4], skills: [{ skill_id: 5, weight: 3 }], website_url: 'https://example.com', logo_url: 'https://cdn.example.com/logo.png', commitment: 'part_time' });
+    api.getRoles.mockResolvedValue([{ id: 4, name: 'Designer' }]);
+    api.getSkills.mockResolvedValue([{ id: 5, name: 'Figma' }]);
+    render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
+    await screen.findByRole('heading', { name: 'API Platform' });
+    expect(screen.getByText('Designer')).toBeInTheDocument();
+    expect(screen.getByText('Figma')).toBeInTheDocument();
+    expect(screen.getByText('Частичная занятость')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Вернуться к профилю' })).toHaveAttribute('href', '/profile');
+    expect(screen.getByRole('link', { name: 'Сайт проекта' })).toHaveAttribute('href', 'https://example.com/');
+    expect(screen.getByRole('img', { name: 'Логотип API Platform' })).toHaveAttribute('src', 'https://cdn.example.com/logo.png');
+  });
+
+  it('guides a hidden legacy card to edit-and-publish without an activate action', async () => {
+    api.getMyProject.mockResolvedValue({ ...project, visibility: 'hidden' });
+    render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
+    await screen.findByText(/Карточка не опубликована/);
+    expect(screen.getByRole('link', { name: 'Редактировать и опубликовать' })).toHaveAttribute('href', '/projects/create?edit=1');
+    expect(screen.queryByRole('button', { name: 'Активировать карточку проекта' })).not.toBeInTheDocument();
   });
 });

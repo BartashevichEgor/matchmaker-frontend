@@ -2,21 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
 import { getProject, getRoles, getSkills, type CatalogItem, type Project } from '../../shared/lib/api/cards-api';
-import { API_BASE_URL } from '../../shared/lib/auth/api-auth-service';
-
-function safeWebsite(value: string | null) {
-  if (!value) return null;
-  try { const url = new URL(value); return url.protocol === 'https:' ? url.href : null; } catch { return null; }
-}
-
-function safeLogo(value: string | null) {
-  if (!value) return null;
-  try {
-    const base = new URL(API_BASE_URL);
-    const url = new URL(value, base);
-    return url.origin === base.origin && (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : null;
-  } catch { return null; }
-}
+import { safeHttpsUrl, safeProjectLogoUrl } from '../../shared/lib/safe-url';
 
 export function ProjectCardDetailPage() {
   const { projectId } = useParams();
@@ -41,8 +27,8 @@ export function ProjectCardDetailPage() {
   if (state === 'error' || !project) return <section className="profile-page"><h1>Не удалось загрузить карточку</h1><p role="alert">Попробуйте вернуться и открыть карточку ещё раз.</p><button className="button button-secondary" onClick={() => navigate(back)}>Назад</button></section>;
   const format = { remote: 'Удалённо', hybrid: 'Гибрид', onsite: 'В офисе' }[project.work_format];
   const commitment = { full_time: 'Полная занятость', part_time: 'Частичная занятость', flexible: 'Гибкий график' }[project.commitment];
-  const website = safeWebsite(project.website_url);
-  const logo = safeLogo(project.logo_url);
+  const website = safeHttpsUrl(project.website_url);
+  const logo = safeProjectLogoUrl(project.logo_url);
   return <section className="profile-page" aria-labelledby="project-detail-title"><Link to={back}>← Назад</Link><article className="profile-card profile-card--detail">
     {logo ? <img className="project-detail__logo" src={logo} alt={`Логотип ${project.title}`} referrerPolicy="no-referrer" /> : null}
     <p>{project.kind === 'company' ? 'Компания' : 'Проект'} · {project.status === 'open' ? 'Ищет участников' : project.status === 'blocked' ? 'На проверке' : 'Набор приостановлен'}</p>
