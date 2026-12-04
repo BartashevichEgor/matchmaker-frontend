@@ -51,6 +51,8 @@ export async function cropProfilePhoto(file: File, selection: CropSelection, sou
     for (let outputSize = 512; ; outputSize = Math.max(128, Math.floor(outputSize * 0.9))) {
       canvas.width = outputSize;
       canvas.height = outputSize;
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, outputSize, outputSize);
       context.drawImage(bitmap, x, y, cropSize, cropSize, 0, 0, outputSize, outputSize);
       for (const quality of [0.85, 0.8, 0.75, 0.7]) {
         const blob = await canvasBlob(canvas, quality);

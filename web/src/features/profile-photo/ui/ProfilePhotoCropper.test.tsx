@@ -4,11 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { cropProfilePhoto, ProfilePhotoCropper } from './ProfilePhotoCropper';
 
 const drawImage = vi.fn();
+const fillRect = vi.fn();
 const close = vi.fn();
+let fillStyle = '';
 
 function mockImage(width: number, height: number) {
+  drawImage.mockClear();
+  fillRect.mockClear();
+  close.mockClear();
+  fillStyle = '';
   vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width, height, close }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ clearRect: vi.fn(), drawImage } as unknown as CanvasRenderingContext2D));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ clearRect: vi.fn(), drawImage, fillRect, get fillStyle() { return fillStyle; }, set fillStyle(value: string) { fillStyle = value; } } as unknown as CanvasRenderingContext2D));
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => callback(new Blob([new Uint8Array(100)], { type: 'image/jpeg' })));
 }
 
@@ -24,6 +30,16 @@ describe('profile photo crop', () => {
     expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, Math.min(width, height), Math.min(width, height), 0, 0, 512, 512);
     expect(result.size).toBeLessThanOrEqual(512 * 1024);
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('fills transparent image areas with white before JPEG export', async () => {
+    mockImage(400, 400);
+    const result = await cropProfilePhoto(new File(['image'], 'photo.png', { type: 'image/png' }), { x: 0, y: 0, size: 400 });
+
+    expect(fillStyle).toBe('#fff');
+    expect(fillRect).toHaveBeenCalledWith(0, 0, 512, 512);
+    expect(fillRect.mock.invocationCallOrder[0]).toBeLessThan(drawImage.mock.invocationCallOrder[0]);
+    expect(result.type).toBe('image/jpeg');
   });
 
   it('keeps pan within the image and allows zoom before confirmation', async () => {

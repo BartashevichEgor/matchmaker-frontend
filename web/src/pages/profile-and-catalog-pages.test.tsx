@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -6,6 +6,8 @@ import { CatalogPage } from './catalog/CatalogPage';
 import { CreateProfilePage } from './profile/CreateProfilePage';
 import { ProfileAvatar } from '../entities/profile/ui/ProfileAvatar';
 import { publicProfilePhotoUrl } from '../shared/lib/api/profile-photo-api';
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('profile and catalog interactions', () => {
   it('builds public photo URLs from API paths without credentials', () => {
@@ -67,6 +69,44 @@ describe('profile and catalog interactions', () => {
 
     expect(await screen.findByRole('dialog', { name: 'Настройте фото профиля' })).toBeInTheDocument();
     expect(vi.mocked(fetch).mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/avatar') && init?.method === 'PUT')).toBe(false);
+  });
+
+  it('keeps the existing avatar visible when replacement upload fails', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 600, height: 400, close: vi.fn() }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ clearRect: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn(), fillStyle: '#fff' } as unknown as CanvasRenderingContext2D));
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => callback(new Blob(['cropped'], { type: 'image/jpeg' })));
+    const createObjectUrl = vi.fn().mockReturnValue('blob:existing-profile-photo');
+    const TestURL = class extends URL {};
+    Object.defineProperties(TestURL, {
+      createObjectURL: { configurable: true, value: createObjectUrl },
+      revokeObjectURL: { configurable: true, value: vi.fn() },
+    });
+    vi.stubGlobal('URL', TestURL);
+    const profile = { id: 7, user_id: 7, username: 'tester', first_name: 'Анна', last_name: 'Иванова', bio: 'Профиль', birth_date: null, github_url: null, experience: '', interests: '', role_id: 3, visibility: 'published', work_format: 'remote', skills: [], has_photo: true };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
+      if (url.pathname.endsWith('/profiles/me/avatar') && init?.method === 'PUT') return new Response(JSON.stringify({ detail: 'upload failed' }), { status: 500 });
+      if (url.pathname.endsWith('/profiles/me/avatar')) return new Response(new Blob(['existing'], { type: 'image/jpeg' }), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+      if (url.pathname.endsWith('/profiles/me')) return new Response(JSON.stringify(profile), { status: 200 });
+      if (url.pathname.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Backend' }]), { status: 200 });
+      if (url.pathname.endsWith('/skills')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter><CreateProfilePage /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Фото профиля (необязательно)' }));
+    const avatar = await screen.findByRole('img', { name: 'Анна Иванова' });
+    await waitFor(() => expect(avatar.querySelector('img')).toHaveAttribute('src', 'blob:existing-profile-photo'));
+    await user.upload(screen.getByLabelText('Загрузить фото профиля'), new File(['replacement'], 'replacement.png', { type: 'image/png' }));
+    await user.click(await screen.findByRole('button', { name: 'Применить фото' }));
+
+    await waitFor(() => expect(screen.getAllByRole('alert').some((alert) => alert.textContent?.includes('Сервер временно недоступен'))).toBe(true));
+    expect(screen.getByRole('img', { name: 'Анна Иванова' }).querySelector('img')).toHaveAttribute('src', 'blob:existing-profile-photo');
+    expect(fetchMock.mock.calls.filter(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/avatar') && init?.method === 'PUT')).toHaveLength(1);
+    expect(createObjectUrl).toHaveBeenCalledOnce();
   });
 
   it('rejects photo files over the client size limit', async () => {
