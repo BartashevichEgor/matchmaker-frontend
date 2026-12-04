@@ -1,35 +1,32 @@
-This is a Kotlin Multiplatform project targeting Android, iOS, Desktop (JVM).
+# Matchmaker iOS/KMP
 
-* [/iosApp](./iosApp/iosApp) contains an iOS application. Even if you’re sharing your UI with Compose Multiplatform,
-  you need this entry point for your iOS app. This is also where you should add SwiftUI code for your project.
+Модуль iOS/KMP находится в разработке. В репозитории подготовлена структура
+Kotlin Multiplatform с Compose Multiplatform; готовность полного пользовательского
+сценария и интеграции с API этим документом не заявляется.
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-    folder is the appropriate location.
+## Структура
 
-### Running the apps
+- `iosApp/` — точка входа приложения для iOS и код SwiftUI, если он понадобится.
+- `shared/` — общий Kotlin-код. `commonMain` содержит код для всех платформ;
+  `iosMain` и `jvmMain` — код для соответствующих платформ.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and options:
+## Запуск и тесты
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-  - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-  - Standard run: `./gradlew :desktopApp:run`
-- iOS app: open the [/iosApp](./iosApp) directory in Xcode and run it from there.
+Для запуска используйте конфигурации IDE. Доступные команды Gradle:
 
-### Running tests
+- Android: `./gradlew :androidApp:assembleDebug`
+- Desktop с hot reload: `./gradlew :desktopApp:hotRun --auto`
+- Desktop: `./gradlew :desktopApp:run`
+- iOS: откройте каталог `iosApp/` в Xcode и запустите приложение оттуда.
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+Запуск тестов:
 
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
-- iOS tests: `./gradlew :shared:iosSimulatorArm64Test`
+- Android: `./gradlew :shared:testAndroidHostTest`
+- Desktop: `./gradlew :shared:jvmTest`
+- iOS Simulator: `./gradlew :shared:iosSimulatorArm64Test`
 
----
+## Контракт API
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+Общая документация проекта, OpenAPI и инструкции по запуску находятся в
+[backend-репозитории](https://github.com/BartashevichEgor/matchmaker-backend/tree/main/docs).
+Описание формата API доступно в [спецификации OpenAPI](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/api/openapi.yaml).

@@ -41,6 +41,18 @@ if (!window.sessionStorage) Object.defineProperty(window, 'sessionStorage', { co
 Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: window.localStorage });
 Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: window.sessionStorage });
 
+const values = new Map<string, string>();
+const storage: Storage = {
+  get length() { return values.size; },
+  clear: () => values.clear(),
+  getItem: (key) => values.get(key) ?? null,
+  key: (index) => [...values.keys()][index] ?? null,
+  removeItem: (key) => values.delete(key),
+  setItem: (key, value) => values.set(key, String(value)),
+};
+Object.defineProperty(window, 'localStorage', { configurable: true, value: storage });
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+
 afterEach(() => {
 	window.localStorage.clear();
 	window.sessionStorage.clear();
