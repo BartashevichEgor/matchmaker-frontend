@@ -235,6 +235,19 @@ describe('apiAuthService web session', () => {
     ]);
   });
 
+  it('explains an invalid verification code instead of reporting a server outage', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: 'Invalid or expired verification credential' }), { status: 400 }),
+    ));
+    const { apiAuthService } = await import('./api-auth-service');
+
+    await expect(apiAuthService.verifyEmail('user@example.com', '123456')).rejects.toMatchObject({
+      code: 'verification_code_invalid',
+      message: 'Код неверен, уже использован или срок его действия истёк. Проверьте письмо или запросите новый код.',
+      status: 400,
+    });
+  });
+
   it('logs out through the web cookie endpoint and clears client session state', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'active', csrf_token: 'csrf-value' }), { status: 200 }))

@@ -71,6 +71,9 @@ function errorFromResponse(path: string, status: number, detail?: string, retryA
   if (status === 400 && path === '/auth/verify-email-link') {
     return error('verification_link_invalid', 'Ссылка недействительна или срок её действия истёк. Запросите новое письмо.');
   }
+  if (status === 400 && path === '/auth/verify-email') {
+    return error('verification_code_invalid', 'Код неверен, уже использован или срок его действия истёк. Проверьте письмо или запросите новый код.');
+  }
   if (status === 403 && path === '/auth/web/login') return error('email_unverified', 'Сначала подтвердите e-mail');
   if (status === 403) return error('forbidden', 'Не удалось подтвердить запрос. Проверьте сессию и повторите.');
   if (status === 404) return error('not_found', 'Запрошенные данные не найдены.');

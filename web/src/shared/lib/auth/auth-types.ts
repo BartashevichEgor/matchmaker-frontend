@@ -57,6 +57,7 @@ export type AuthErrorCode =
   | 'duplicate_username'
   | 'invalid_credentials'
   | 'email_unverified'
+  | 'verification_code_invalid'
   | 'verification_link_invalid'
   | 'session_expired'
   | 'session_changed'
