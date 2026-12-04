@@ -7,7 +7,14 @@ export type ChatMessage = {
 };
 
 const TOKEN_STORAGE_KEY = 'matchmaker:v1:tokens';
-const CHAT_URL = import.meta.env.VITE_CHAT_WS_URL ?? 'ws://127.0.0.1:8010/ws';
+export function resolveChatUrl(configuredUrl = import.meta.env.VITE_CHAT_WS_URL, pageUrl = window.location.href) {
+  if (configuredUrl) return configuredUrl;
+  const url = new URL('/chat/ws', pageUrl);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  return url.toString();
+}
+
+const CHAT_URL = resolveChatUrl();
 
 function getAccessToken() {
   const raw = window.localStorage.getItem(TOKEN_STORAGE_KEY);
