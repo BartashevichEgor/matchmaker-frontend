@@ -6,7 +6,7 @@ import { ProjectCardDetailPage } from './ProjectCardDetailPage';
 afterEach(() => vi.unstubAllGlobals());
 
 it('shows project requirements and omits unsafe external links', async () => {
-  const project = { id: 9, owner_id: 2, title: 'Team project', description: 'Build a great product', status: 'open', created_at: '', updated_at: '', skills: [{ skill_id: 2, weight: 3 }], role_ids: [1], kind: 'company', work_format: 'hybrid', commitment: 'part_time', website_url: 'javascript:alert(1)', logo_url: 'data:image/svg+xml,<svg/>' , visibility: 'published' };
+  const project = { id: 9, owner_id: 2, title: 'Team project', description: 'Build a great product', status: 'open', created_at: '', updated_at: '', skills: [{ skill_id: 2, weight: 3 }], role_ids: [1], kind: 'company', work_format: 'hybrid', commitment: 'part_time', website_url: 'javascript:alert(1)', logo_url: 'https://tracker.example/logo.png', visibility: 'published' };
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
     const body = url.pathname.endsWith('/auth/web/refresh') ? { access_token: 'token', csrf_token: 'csrf' }

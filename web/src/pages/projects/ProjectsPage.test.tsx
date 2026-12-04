@@ -58,7 +58,7 @@ describe('ProjectsPage lifecycle actions', () => {
   });
 
   it('shows project requirements and a route back to the profile', async () => {
-    api.getMyProject.mockResolvedValue({ ...project, role_ids: [4], skills: [{ skill_id: 5, weight: 3 }], website_url: 'https://example.com', logo_url: 'https://cdn.example.com/logo.png', commitment: 'part_time' });
+    api.getMyProject.mockResolvedValue({ ...project, role_ids: [4], skills: [{ skill_id: 5, weight: 3 }], website_url: 'https://example.com', logo_url: '/media/projects/8/logo.png', commitment: 'part_time' });
     api.getRoles.mockResolvedValue([{ id: 4, name: 'Designer' }]);
     api.getSkills.mockResolvedValue([{ id: 5, name: 'Figma' }]);
     render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
@@ -68,7 +68,7 @@ describe('ProjectsPage lifecycle actions', () => {
     expect(screen.getByText('Частичная занятость')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Вернуться к профилю' })).toHaveAttribute('href', '/profile');
     expect(screen.getByRole('link', { name: 'Сайт проекта' })).toHaveAttribute('href', 'https://example.com/');
-    expect(screen.getByRole('img', { name: 'Логотип API Platform' })).toHaveAttribute('src', 'https://cdn.example.com/logo.png');
+    expect(screen.getByRole('img', { name: 'Логотип API Platform' })).toHaveAttribute('src', 'http://localhost:8000/media/projects/8/logo.png');
   });
 
   it('guides a hidden legacy card to edit-and-publish without an activate action', async () => {

@@ -20,6 +20,7 @@ export function safeProjectLogoUrl(value: string | null) {
   try {
     const base = new URL(API_BASE_URL);
     const url = new URL(value, base);
-    return url.protocol === 'https:' || (url.protocol === 'http:' && url.origin === base.origin) ? url.href : null;
+    // Project data is user-controlled; only load logo media from the API origin.
+    return url.origin === base.origin && !url.username && !url.password ? url.href : null;
   } catch { return null; }
 }
