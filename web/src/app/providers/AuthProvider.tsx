@@ -5,18 +5,28 @@ import {
   type AuthService,
   type CredentialsInput,
   type RegisterInput,
+  type ResetPasswordInput,
   type User,
+  type WebSession,
 } from '../../shared/lib/auth/auth-types';
-import { mockAuthService } from '../../shared/lib/auth/mock-auth-service';
+import { apiAuthService, AUTH_SESSION_CHANGED_EVENT, AUTH_SESSION_EXPIRED_EVENT } from '../../shared/lib/auth/api-auth-service';
 
 type AuthContextValue = {
   user: User | null;
   isInitialized: boolean;
   authError: string | null;
   authErrorCode: AuthErrorCode | null;
+  retrySession: () => Promise<void>;
   login: (input: CredentialsInput) => Promise<User>;
   register: (input: RegisterInput) => Promise<User>;
   verifyEmail: (email: string, code: string) => Promise<void>;
+  verifyEmailLink: (email: string, token: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  resetPassword: (input: ResetPasswordInput) => Promise<void>;
+  getSessions: () => Promise<WebSession[]>;
+  revokeSession: (sessionId: string) => Promise<void>;
+  logoutAll: () => Promise<void>;
   logout: () => Promise<void>;
   clearAuthError: () => void;
 };
@@ -38,7 +48,7 @@ function getErrorDetails(error: unknown): { code: AuthErrorCode | null; message:
 
 export function AuthProvider({
   children,
-  authService = mockAuthService,
+  authService = apiAuthService,
 }: {
   children: ReactNode;
   authService?: AuthService;
@@ -85,12 +95,48 @@ export function AuthProvider({
     };
   }, [authService]);
 
+  useEffect(() => {
+    const handleSessionChanged = () => {
+      setUser(null);
+      setAuthError('Сессия изменилась в другой вкладке. Войдите снова.');
+      setAuthErrorCode('session_changed');
+    };
+
+    window.addEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
+    return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
+  }, []);
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      setUser(null);
+      setAuthError('Сессия завершилась. Войдите снова.');
+      setAuthErrorCode('session_expired');
+    };
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+    return () => window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);
+  }, []);
+
   const contextValue = useMemo<AuthContextValue>(
     () => ({
       user,
       isInitialized,
       authError,
       authErrorCode,
+      retrySession: async () => {
+        setIsInitialized(false);
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          setUser(await authService.getCurrentUser());
+        } catch (error) {
+          setUser(null);
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+        } finally {
+          setIsInitialized(true);
+        }
+      },
       clearAuthError: () => {
         setAuthError(null);
         setAuthErrorCode(null);
@@ -133,6 +179,72 @@ export function AuthProvider({
         setAuthErrorCode(null);
         try {
           await authService.verifyEmail(email, code);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      verifyEmailLink: async (email: string, token: string) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.verifyEmailLink(email, token);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      resendVerification: async (email: string) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.resendVerification(email);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      requestPasswordReset: async (email: string) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.requestPasswordReset(email);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      resetPassword: async (input: ResetPasswordInput) => {
+        setAuthError(null);
+        setAuthErrorCode(null);
+        try {
+          await authService.resetPassword(input);
+        } catch (error) {
+          const details = getErrorDetails(error);
+          setAuthError(details.message);
+          setAuthErrorCode(details.code);
+          throw error;
+        }
+      },
+      getSessions: () => authService.getSessions(),
+      revokeSession: async (sessionId: string) => {
+        await authService.revokeSession(sessionId);
+        if (!await authService.getCurrentUser()) setUser(null);
+      },
+      logoutAll: async () => {
+        try {
+          await authService.logoutAll();
+          setUser(null);
+          setAuthError(null);
+          setAuthErrorCode(null);
         } catch (error) {
           const details = getErrorDetails(error);
           setAuthError(details.message);

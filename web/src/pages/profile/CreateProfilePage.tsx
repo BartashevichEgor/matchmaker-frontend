@@ -1,40 +1,154 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
-import { EDUCATION_LEVELS, getProfileDisplayName } from '../../entities/profile/model/profile.types';
+import { getProfileDisplayName } from '../../entities/profile/model/profile.types';
 import { Accordion } from '../../shared/ui/Accordion';
 import { SelectField } from '../../shared/ui/SelectField';
 import { useProfileDraft } from '../../features/profile-edit/model/use-profile-draft';
-import { ProfileSkillsInput } from '../../features/profile-edit/ui/ProfileSkillsInput';
-
-const ROLE_OPTIONS = [
-  'UI/UX-дизайнер',
-  'Frontend-разработчик',
-  'Backend-разработчик',
-  'Мобильный разработчик',
-  'Менеджер проекта',
-  'Аналитик',
-];
-
-const SKILL_OPTIONS = [
-  'Figma',
-  'UX',
-  'UI',
-  'TypeScript',
-  'Python',
-  'Django',
-  'SQL',
-  'Git',
-  'Mermaid',
-] as const;
+import { ApiClientError } from '../../shared/lib/api-client';
+import { getProfile, getRoles, getSkills, updateProfile, type CatalogItem, type CardSkill } from '../../shared/lib/api/cards-api';
+import { SkillPicker } from '../../features/skills/ui/SkillPicker';
+import { deleteProfilePhoto, getOwnProfilePhoto, uploadProfilePhoto } from '../../shared/lib/api/profile-photo-api';
+import { ProfilePhotoCropper } from '../../features/profile-photo/ui/ProfilePhotoCropper';
 
 export function CreateProfilePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(searchParams.get('step') === '2' ? 2 : 1);
-  const [openSections, setOpenSections] = useState({ about: false, skills: false, education: false, courses: false });
-  const { draft, skillInput, setSkillInput, updateDraft, addSkill, removeSkill } = useProfileDraft();
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [workFormatOpen, setWorkFormatOpen] = useState(false);
+  const { draft, updateDraft } = useProfileDraft();
   const displayName = getProfileDisplayName(draft);
+  const [roles, setRoles] = useState<CatalogItem[]>([]);
+  const [selectedSkills, setSelectedSkills] = useState<CatalogItem[]>([]);
+  const [preservedSkillLevels, setPreservedSkillLevels] = useState<CardSkill[]>([]);
+  const [formState, setFormState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
+  const [formError, setFormError] = useState('');
+  const [pendingPhoto, setPendingPhoto] = useState<File>();
+  const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
+  const [interests, setInterests] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [photoUrl, setPhotoUrl] = useState<string>();
+  const aboutRef = useRef<HTMLTextAreaElement>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const photoUrlRef = useRef<string>();
+  const updatePhotoUrl = (url?: string) => {
+    if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current);
+    photoUrlRef.current = url;
+    setPhotoUrl(url);
+  };
+
+  const updateSelectedSkills = (skills: CatalogItem[]) => {
+    const selectedIds = new Set(skills.map((skill) => skill.id));
+    setSelectedSkills(skills);
+    setPreservedSkillLevels((current) => current.filter((skill) => !selectedIds.has(skill.skill_id)));
+  };
+
+  useEffect(() => () => { if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current); }, []);
+
+  useEffect(() => {
+    if (step === 1 && formError.startsWith('Заполните обязательное поле «О себе»')) aboutRef.current?.focus();
+  }, [formError, step]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setFormState('loading'); setFormError('');
+    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([profile, roleItems, skillItems]) => {
+      setRoles(roleItems);
+      const knownSkillIds = new Set(skillItems.map((skill) => skill.id));
+      setSelectedSkills(profile.skills.flatMap((item) => {
+        const skill = skillItems.find((candidate) => candidate.id === item.skill_id);
+        return skill ? [skill] : [];
+      }));
+      setPreservedSkillLevels(profile.skills.filter((item) => !knownSkillIds.has(item.skill_id)));
+      if (profile.has_photo) getOwnProfilePhoto().then((blob) => {
+        if (!controller.signal.aborted) updatePhotoUrl(URL.createObjectURL(blob));
+      }).catch(() => { if (!controller.signal.aborted) setPhotoError('Не удалось загрузить фото профиля.'); });
+      setWorkFormat(profile.work_format); setInterests(profile.interests);
+      setBirthDate(profile.birth_date ?? '');
+      updateDraft('firstName', profile.first_name); updateDraft('lastName', profile.last_name);
+      updateDraft('about', profile.bio); updateDraft('experience', profile.experience);
+      updateDraft('github', profile.github_url ?? ''); updateDraft('role', roleItems.find((item) => item.id === profile.role_id)?.name ?? '');
+      setFormState('ready');
+    }).catch((error: unknown) => { if (!controller.signal.aborted) { setFormError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); setFormState('error'); } });
+    return () => controller.abort();
+  }, [retry]);
+
+  const handlePhotoChange = (file?: File) => {
+    if (!file) return;
+    setPhotoError('');
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setPhotoError('Выберите изображение JPEG, PNG или WebP.'); return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPhotoError('Размер файла должен быть не больше 5 МБ.'); return;
+    }
+    setPendingPhoto(file);
+  };
+
+  const handlePhotoConfirm = async (file: File) => {
+    setPhotoBusy(true); setPhotoError('');
+    try {
+      await uploadProfilePhoto(file);
+      const blob = await getOwnProfilePhoto();
+      updatePhotoUrl(URL.createObjectURL(blob));
+      setPendingPhoto(undefined);
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Не удалось загрузить фото.';
+      setPhotoError(message);
+      throw new Error(message);
+    } finally { setPhotoBusy(false); }
+  };
+
+  const handlePhotoDelete = async () => {
+    setPhotoBusy(true); setPhotoError('');
+    try { await deleteProfilePhoto(); updatePhotoUrl(undefined); }
+    catch (error) { setPhotoError(error instanceof Error ? error.message : 'Не удалось удалить фото.'); }
+    finally { setPhotoBusy(false); }
+  };
+
+  const saveProfile = async () => {
+    const role = roles.find((item) => item.name === draft.role);
+    if (!draft.firstName.trim() || !draft.lastName.trim() || !draft.about.trim() || !role) {
+      setStep(1);
+      setFormError(!draft.about.trim()
+        ? 'Заполните обязательное поле «О себе», чтобы продолжить.'
+        : 'Заполните имя, фамилию и роль, чтобы продолжить.');
+      if (!draft.about.trim()) aboutRef.current?.focus();
+      return;
+    }
+    if (!(selectedSkills.length + preservedSkillLevels.length)) {
+      setFormError('Выберите хотя бы один навык из каталога.'); return;
+    }
+    setFormState('saving'); setFormError('');
+    try {
+      await updateProfile({ first_name: draft.firstName.trim(), last_name: draft.lastName.trim(), bio: draft.about.trim(), birth_date: birthDate || null, github_url: draft.github.trim() || null, experience: draft.experience.trim(), interests, role_id: role.id, visibility: 'published', work_format: workFormat, skills: [...preservedSkillLevels, ...selectedSkills.map((skill) => ({ skill_id: skill.id, level: 3 }))] });
+      navigate('/profile');
+    } catch (error) {
+      setFormState('ready');
+      setFormError(error instanceof ApiClientError && error.status === 409 ? 'Профиль конфликтует с текущими данными. Обновите страницу.' : error instanceof Error ? error.message : 'Не удалось сохранить профиль.');
+    }
+  };
+
+  const continueToSkills = () => {
+    const role = roles.find((item) => item.name === draft.role);
+    if (!draft.firstName.trim() || !draft.lastName.trim() || !role) {
+      setFormError('Заполните имя, фамилию и роль, чтобы продолжить.'); return;
+    }
+    if (!draft.about.trim()) {
+      setFormError('Заполните обязательное поле «О себе», чтобы продолжить.');
+      aboutRef.current?.focus();
+      return;
+    }
+    setFormError('');
+    setStep(2);
+  };
+
+  if (formState === 'loading') return <p role="status">Загружаем профиль…</p>;
+  if (formState === 'error') return <section role="alert"><p>{formError}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>Повторить</button></section>;
 
   return (
     <section className="create-profile-page" aria-labelledby="create-profile-title">
@@ -60,31 +174,40 @@ export function CreateProfilePage() {
               <span>Роль в команде *</span>
               <SelectField value={draft.role} onChange={(event) => updateDraft('role', event.target.value)}>
                 <option value="">Выберите роль</option>
-                {ROLE_OPTIONS.map((role) => <option key={role} value={role}>{role}</option>)}
+                {roles.map((role) => <option key={role.id} value={role.name}>{role.name}</option>)}
               </SelectField>
             </label>
-            <p className="create-profile-role-help">Что означают роли?</p>
+            <label className="create-profile-field create-profile-photo-about">
+              <span>О себе *</span>
+              <textarea ref={aboutRef} aria-required="true" placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
+            </label>
 
             <Accordion
               className="create-profile-accordion"
-              title="Фото и о себе · необязательно"
-              open={openSections.about}
-              onToggle={() => setOpenSections((current) => ({ ...current, about: !current.about }))}
+              title="Фото профиля (необязательно)"
+              open={photoOpen}
+              onToggle={() => setPhotoOpen((open) => !open)}
             >
-              <button className="create-profile-photo" type="button" aria-label="Добавить фото">
-                <ProfileAvatar name={displayName} className="create-profile-photo__avatar" />
+              <div className="create-profile-photo">
+                <ProfileAvatar name={displayName || 'Ваш профиль'} src={photoUrl} className="create-profile-photo__avatar" />
                 <span>
-                  <strong>Добавить фото</strong>
+                  <strong>{photoUrl ? 'Фото профиля' : 'Добавьте фото профиля'}</strong>
+                  <small>JPEG, PNG или WebP · до 5 МБ</small>
+                  <label className="button button-secondary create-profile-photo__button">
+                    {photoBusy ? 'Обрабатываем…' : photoUrl ? 'Заменить фото' : 'Загрузить фото'}
+                    <input aria-label="Загрузить фото профиля" type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy} onChange={(event) => { void handlePhotoChange(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                  </label>
+                  {photoUrl ? <button className="create-profile-photo__remove" type="button" disabled={photoBusy} onClick={() => void handlePhotoDelete()}>Удалить фото</button> : null}
                 </span>
-              </button>
-              <label className="create-profile-field create-profile-photo-about">
-                <span>О себе</span>
-                <textarea placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
-              </label>
+              </div>
+              {photoError ? <p role="alert">{photoError}</p> : null}
             </Accordion>
 
+            {pendingPhoto ? <ProfilePhotoCropper file={pendingPhoto} name={displayName || 'Ваш профиль'} onCancel={() => setPendingPhoto(undefined)} onConfirm={handlePhotoConfirm} /> : null}
+
+            {formError ? <p role="alert">{formError}</p> : null}
             <small className="create-profile-required">* Обязательные поля</small>
-            <button className="button button-primary create-profile-submit" type="button" onClick={() => setStep(2)}>
+            <button className="button button-primary create-profile-submit" type="button" onClick={continueToSkills}>
               Далее: навыки и образование
             </button>
           </div>
@@ -92,103 +215,43 @@ export function CreateProfilePage() {
           <div className="create-profile-form__body">
             <div className="create-profile-field">
               <span>Навыки *</span>
-              <ProfileSkillsInput skills={draft.skills} value={skillInput} onChange={setSkillInput} onAdd={addSkill} onRemove={removeSkill} />
-              <Accordion
-                className="create-profile-skills-accordion"
-                title="Выбрать навыки"
-                open={openSections.skills}
-                onToggle={() => setOpenSections((current) => ({ ...current, skills: !current.skills }))}
-              >
-                <div className="create-profile-skill-options" aria-label="Готовые навыки">
-                  {SKILL_OPTIONS.map((skill) => (
-                    <label className="create-profile-skill-option" key={skill}>
-                      <input
-                        type="checkbox"
-                        checked={draft.skills.includes(skill)}
-                        onChange={() => updateDraft('skills', draft.skills.includes(skill)
-                          ? draft.skills.filter((currentSkill) => currentSkill !== skill)
-                          : [...draft.skills, skill])}
-                      />
-                      <span>{skill}</span>
-                    </label>
-                  ))}
-                </div>
-              </Accordion>
+              <SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и добавление навыков" allowCreate />
+              {preservedSkillLevels.length ? <small>Ранее сохранённые навыки также будут сохранены.</small> : null}
             </div>
 
             <label className="create-profile-field">
               <span>Опыт работы</span>
               <input placeholder="Учебные и личные проекты" value={draft.experience} onChange={(event) => updateDraft('experience', event.target.value)} />
             </label>
-
+            <label className="create-profile-field">
+              <span>Дата рождения</span>
+              <input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
+            </label>
+            <label className="create-profile-field">
+              <span>Интересы</span>
+              <textarea value={interests} maxLength={2000} onChange={(event) => setInterests(event.target.value)} />
+            </label>
             <Accordion
               className="create-profile-accordion"
-              title="Образование"
-              open={openSections.education}
-              onToggle={() => setOpenSections((current) => ({ ...current, education: !current.education }))}
+              title="Формат работы"
+              open={workFormatOpen}
+              onToggle={() => setWorkFormatOpen((open) => !open)}
             >
-              <p className="create-profile-section-help">Необязательно. Укажи уровень и место обучения.</p>
-              <div className="create-profile-education-fields">
-                <label className="create-profile-field">
-                  <span>Уровень образования</span>
-                  <SelectField value={draft.education} onChange={(event) => updateDraft('education', event.target.value)}>
-                    <option value="">Выберите уровень</option>
-                    {EDUCATION_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
-                  </SelectField>
-                </label>
-                <label className="create-profile-field">
-                  <span>Учебное заведение</span>
-                  <input placeholder="Например, БГУ" value={draft.educationInstitution} onChange={(event) => updateDraft('educationInstitution', event.target.value)} />
-                </label>
-                <label className="create-profile-field">
-                  <span>Специальность / направление</span>
-                  <input placeholder="Информатика" value={draft.educationSpecialty} onChange={(event) => updateDraft('educationSpecialty', event.target.value)} />
-                </label>
-                <label className="create-profile-field">
-                  <span>Статус обучения</span>
-                  <input placeholder="Учусь сейчас" value={draft.educationStatus} onChange={(event) => updateDraft('educationStatus', event.target.value)} />
-                </label>
-                <label className="create-profile-field">
-                  <span>Год окончания или планируемый год</span>
-                  <input placeholder="Например, 2028" value={draft.educationCompletionYear} onChange={(event) => updateDraft('educationCompletionYear', event.target.value)} />
-                </label>
-              </div>
+              <fieldset className="create-profile-choice-list" aria-label="Формат работы">
+                <legend>Как вам удобно работать?</legend>
+                <label><input type="radio" name="profile-work-format" value="remote" checked={workFormat === 'remote'} onChange={() => setWorkFormat('remote')} /> Удалённо</label>
+                <label><input type="radio" name="profile-work-format" value="hybrid" checked={workFormat === 'hybrid'} onChange={() => setWorkFormat('hybrid')} /> Гибрид</label>
+                <label><input type="radio" name="profile-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> В офисе</label>
+              </fieldset>
             </Accordion>
-
-            <Accordion
-              className="create-profile-accordion"
-              title="Курсы и сертификаты"
-              open={openSections.courses}
-              onToggle={() => setOpenSections((current) => ({ ...current, courses: !current.courses }))}
-            >
-              <p className="create-profile-section-help">Заполни, если проходил(а) дополнительное обучение.</p>
-              <div className="create-profile-course-fields">
-                <label className="create-profile-field">
-                  <span>Название курса</span>
-                  <input placeholder="Например, UX-исследования" value={draft.courseName} onChange={(event) => updateDraft('courseName', event.target.value)} />
-                </label>
-                <label className="create-profile-field">
-                  <span>Школа / организатор</span>
-                  <input placeholder="Например, онлайн-школа" value={draft.courseProvider} onChange={(event) => updateDraft('courseProvider', event.target.value)} />
-                </label>
-                <label className="create-profile-field">
-                  <span>Год завершения курса</span>
-                  <input placeholder="Например, 2026" value={draft.courseYear} onChange={(event) => updateDraft('courseYear', event.target.value)} />
-                </label>
-                <label className="create-profile-field">
-                  <span>Ссылка на сертификат</span>
-                  <input placeholder="Необязательно" value={draft.certificateUrl} onChange={(event) => updateDraft('certificateUrl', event.target.value)} />
-                </label>
-              </div>
-            </Accordion>
-
-            <small className="create-profile-required">Дополнительные разделы необязательны</small>
+            <small className="create-profile-required">Опыт, дата рождения и интересы необязательны.</small>
             <div className="create-profile-actions">
               <button className="create-profile-back" type="button" onClick={() => setStep(1)}>Назад</button>
-              <button className="button button-primary create-profile-submit" type="button" onClick={() => navigate('/profile')}>
-                Сохранить профиль
+              <button className="button button-primary create-profile-submit" type="button" disabled={formState === 'saving'} onClick={() => void saveProfile()}>
+                {formState === 'saving' ? 'Сохраняем…' : 'Сохранить профиль'}
               </button>
             </div>
+            {formError ? <p role="alert">{formError}</p> : null}
           </div>
         )}
       </form>

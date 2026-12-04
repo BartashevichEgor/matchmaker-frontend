@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { getProfileDisplayName, readProfileDraft } from '../../entities/profile/model/profile.types';
+import { getProfile, getRoles, getSkills, type CatalogItem, type Profile } from '../../shared/lib/api/cards-api';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
-import { Accordion } from '../../shared/ui/Accordion';
+import { safeGitHubUrl } from '../../shared/lib/safe-url';
+import { getOwnProfilePhoto } from '../../shared/lib/api/profile-photo-api';
 
 function BookmarkIcon() {
   return (
@@ -16,24 +17,23 @@ function BookmarkIcon() {
 export function ProfilePage() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const draft = readProfileDraft();
-  const profileName = getProfileDisplayName(draft) || 'Вероника Соболь';
-  const username = user?.username ?? 'veronika';
-  const role = draft.role || 'UI/UX-дизайнер';
-  const about = draft.about || 'Создаю понятные интерфейсы. Ищу команду для полезного проекта.';
-  const skills = draft.skills.length ? draft.skills : ['Figma', 'UX', 'Mermaid'];
-  const education = draft.education || 'Высшее · бакалавриат';
-  const educationDetails = [
-    education,
-    draft.educationInstitution,
-    draft.educationSpecialty,
-    draft.educationStatus,
-    draft.educationCompletionYear ? `до ${draft.educationCompletionYear}` : '',
-  ].filter(Boolean).join(' · ');
-  const courses = [draft.courseName, draft.courseProvider, draft.courseYear]
-    .filter(Boolean)
-    .join(' · ') || draft.courses || 'Курс по UX-исследованиям';
-  const [openSections, setOpenSections] = useState({ education: false, courses: false });
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [roles, setRoles] = useState<CatalogItem[]>([]);
+  const [skillsCatalog, setSkillsCatalog] = useState<CatalogItem[]>([]);
+  const [loadError, setLoadError] = useState('');
+  const [retry, setRetry] = useState(0);
+  const [photoUrl, setPhotoUrl] = useState<string>();
+  useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
+  useEffect(() => {
+    const controller = new AbortController();
+    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([card, roleList, skillList]) => {
+      setProfile(card); setRoles(roleList); setSkillsCatalog(skillList);
+      if (card.has_photo) getOwnProfilePhoto().then((blob) => {
+        if (!controller.signal.aborted) setPhotoUrl(URL.createObjectURL(blob));
+      }).catch(() => undefined);
+    }).catch((error: unknown) => { if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); });
+    return () => controller.abort();
+  }, [retry]);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
@@ -53,47 +53,47 @@ export function ProfilePage() {
     }
   };
 
+  if (loadError) return <section role="alert"><p>{loadError}</p><button className="button button-primary" onClick={() => { setLoadError(''); setRetry((value) => value + 1); }}>Повторить</button></section>;
+  if (!profile) return <p role="status">Загружаем профиль…</p>;
+  const profileName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || `@${profile.username}`;
+  const role = roles.find((item) => item.id === profile.role_id)?.name ?? 'Роль не указана';
+  const githubUrl = safeGitHubUrl(profile.github_url);
+
   return (
     <section className="profile-page" aria-labelledby="profile-title">
       <h1 id="profile-title">Мой профиль</h1>
       <article className="profile-card">
         <div className="profile-card__identity">
-          <ProfileAvatar name={profileName} className="profile-card__avatar" />
+          <ProfileAvatar name={profileName} src={photoUrl} className="profile-card__avatar" />
           <div>
             <h2>{profileName}</h2>
-            <p className="profile-card__username">@{username}</p>
+            <p className="profile-card__username">@{user?.username ?? profile.username}</p>
             <p className="profile-card__role">{role}</p>
           </div>
         </div>
 
-        <Link className="profile-favorite" to="/projects">
+        <Link className="profile-favorite" to="/favorites">
           <BookmarkIcon />
           <span><strong>Избранное</strong><small>Сохранённые анкеты и проекты</small></span>
         </Link>
-        <Link className="button button-secondary profile-card__edit" to="/profile/create?step=1">
-          Редактировать профиль
-        </Link>
+        <nav className="profile-card__actions" aria-label="Действия с профилем">
+          <Link className="button button-secondary profile-card__edit" to="/profile/create?step=1">
+            Редактировать профиль
+          </Link>
+          <Link className="button button-primary profile-card__project" to="/projects">Мой проект</Link>
+        </nav>
 
         <div className="profile-details">
           <section>
             <h2>О себе</h2>
-            <p>{about}</p>
+            <p>{profile.bio || 'Описание пока не добавлено.'}</p>
           </section>
           <section>
             <h2>Навыки</h2>
-            <div className="profile-chips">{skills.map((skill) => <span key={skill}>{skill}</span>)}</div>
+            <div className="profile-chips">{profile.skills.map((skill) => <span key={skill.skill_id}>{skillsCatalog.find((item) => item.id === skill.skill_id)?.name ?? 'Навык'}</span>)}</div>
           </section>
-          <Accordion
-            className="profile-accordion"
-            title="Образование и курсы"
-            open={openSections.education || openSections.courses}
-            onToggle={() => setOpenSections((current) => ({ ...current, education: !(current.education || current.courses), courses: false }))}
-          >
-            <div className="profile-accordion__details">
-              <div><h3>Образование</h3><p>{educationDetails}</p></div>
-              <div><h3>Курсы и сертификаты</h3><p>{courses}</p></div>
-            </div>
-          </Accordion>
+          <p><strong>Опыт:</strong> {profile.experience || 'Не указан'}</p>
+          {githubUrl ? <a href={githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a> : null}
         </div>
 
         <button

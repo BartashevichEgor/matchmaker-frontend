@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './providers/ProtectedRoute';
+import { OnboardingRedirect } from './providers/OnboardingRedirect';
 import { AppLayout } from '../layouts/AppLayout/AppLayout';
 import { HomePage } from '../pages/home/HomePage';
 import { LoginPage } from '../pages/login/LoginPage';
@@ -10,7 +11,16 @@ import { CatalogPage } from '../pages/catalog/CatalogPage';
 import { ProfilePage } from '../pages/profile/ProfilePage';
 import { CreateProfilePage } from '../pages/profile/CreateProfilePage';
 import { ChatPage } from '../pages/chat/ChatPage';
-import { SectionPlaceholder } from '../shared/ui/SectionPlaceholder';
+import { ProjectsPage } from '../pages/projects/ProjectsPage';
+import { CreateProjectPage } from '../pages/projects/CreateProjectPage';
+import { FavoritesPage } from '../pages/favorites/FavoritesPage';
+import { MatchesPage } from '../pages/matches/MatchesPage';
+import { NotificationsPage } from '../pages/notifications/NotificationsPage';
+import { ForgotPasswordPage } from '../pages/forgot-password/ForgotPasswordPage';
+import { ResetPasswordPage } from '../pages/reset-password/ResetPasswordPage';
+import { SessionsPage } from '../pages/sessions/SessionsPage';
+import { ProfileCardDetailPage } from '../pages/card-detail/ProfileCardDetailPage';
+import { ProjectCardDetailPage } from '../pages/card-detail/ProjectCardDetailPage';
 
 export function AppRouter() {
   return (
@@ -20,12 +30,14 @@ export function AppRouter() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
       
       {/* All authenticated pages share one layout and one header. */}
       <Route
         element={
           <ProtectedRoute>
-            <AppLayout />
+            <OnboardingRedirect><AppLayout /></OnboardingRedirect>
           </ProtectedRoute>
         }
       >
@@ -33,24 +45,20 @@ export function AppRouter() {
           <Route index element={<CatalogPage />} />
         </Route>
 
-        <Route path="/projects">
-          <Route
-            index
-            element={<SectionPlaceholder title="Проекты" description="Раздел с проектами находится в разработке." />}
-          />
-        </Route>
+        <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/projects/create" element={<CreateProjectPage />} />
+        <Route path="/favorites" element={<FavoritesPage />} />
+        <Route path="/profiles/:userId" element={<ProfileCardDetailPage />} />
+        <Route path="/projects/:projectId" element={<ProjectCardDetailPage />} />
 
         <Route path="/profile">
           <Route index element={<ProfilePage />} />
           <Route path="create" element={<CreateProfilePage />} />
         </Route>
 
-        <Route path="/matches">
-          <Route
-            index
-            element={<SectionPlaceholder title="Мэтчи" description="Список мэтчей будет доступен позже." />}
-          />
-        </Route>
+        <Route path="/matches" element={<MatchesPage />} />
+        <Route path="/notifications" element={<NotificationsPage />} />
+        <Route path="/sessions" element={<SessionsPage />} />
 
         <Route path="/chat/:matchId">
           <Route index element={<ChatPage />} />

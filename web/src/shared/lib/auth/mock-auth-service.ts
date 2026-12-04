@@ -1,4 +1,4 @@
-import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type User } from './auth-types';
+import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type ResetPasswordInput, type User, type WebSession } from './auth-types';
 import { credentialsSchema, normalizeEmail, normalizeUsername, registerInputSchema } from './auth-schemas';
 
 type StoredUser = User & { password: string };
@@ -8,6 +8,7 @@ type StoredUserRecord = {
   email: string;
   password: string;
   createdAt: string;
+  onboardingMode?: 'developer' | 'project';
 };
 type StoredSession = { userId: string };
 
@@ -74,6 +75,7 @@ function isStoredUserRecord(value: unknown): value is StoredUserRecord {
     typeof record.email === 'string' &&
     typeof record.password === 'string' &&
     typeof record.createdAt === 'string' &&
+    (record.onboardingMode === undefined || record.onboardingMode === 'developer' || record.onboardingMode === 'project') &&
     (record.username === undefined || typeof record.username === 'string')
   );
 }
@@ -99,6 +101,7 @@ function readUsers(): StoredUser[] {
       email: record.email,
       password: record.password,
       createdAt: record.createdAt,
+      onboardingMode: record.onboardingMode,
     };
   });
 }
@@ -149,6 +152,7 @@ function normalizeRegisterInput(input: RegisterInput): RegisterInput {
   return {
     ...normalizeCredentials(input),
     username: normalizeUsername(input.username),
+    mode: input.mode,
   };
 }
 
@@ -184,6 +188,7 @@ function createUserRecord(input: RegisterInput): StoredUser {
     id: safeRandomId(),
     username: validatedInput.username,
     email: validatedInput.email,
+    onboardingMode: validatedInput.mode,
     password: validatedInput.password,
     createdAt: new Date().toISOString(),
   };
@@ -221,6 +226,20 @@ async function verifyEmail(_email: string, _code: string): Promise<void> {
   // component tests use the same interface as the production API service.
 }
 
+async function verifyEmailLink(_email: string, _token: string): Promise<void> {}
+
+async function resendVerification(_email: string): Promise<void> {}
+
+async function requestPasswordReset(_email: string): Promise<void> {}
+
+async function resetPassword(_input: ResetPasswordInput): Promise<void> {}
+
+async function getSessions(): Promise<WebSession[]> { return []; }
+
+async function revokeSession(_sessionId: string): Promise<void> {}
+
+async function logoutAll(): Promise<void> { writeSession(null); }
+
 async function logout(): Promise<void> {
   writeSession(null);
 }
@@ -247,6 +266,13 @@ export const mockAuthService: AuthService = {
   register,
   login,
   verifyEmail,
+  verifyEmailLink,
+  resendVerification,
+  requestPasswordReset,
+  resetPassword,
+  getSessions,
+  revokeSession,
+  logoutAll,
   logout,
   getCurrentUser,
 };

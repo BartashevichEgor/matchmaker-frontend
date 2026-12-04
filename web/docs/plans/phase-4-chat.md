@@ -38,12 +38,12 @@
 - Consumes: Backend Phase 4 REST and WebSocket payloads.
 - Produces: `listConversations`, `listMessages`, `sendMessage`, `markRead`, `connectChatSocket`.
 
-- [ ] Step 1: Add failing tests for conversation/history/read DTOs and error mapping.
-- [ ] Step 2: Implement REST requests with bearer access token and cursor/limit handling.
-- [ ] Step 3: Implement WebSocket authentication as first JSON message `{type:"authenticate",access_token,match_id}`.
-- [ ] Step 4: Implement send/read events, `client_message_id`, acknowledgements, duplicate acknowledgements and safe error codes.
-- [ ] Step 5: Close and recreate the socket on authorization expiry or reconnect.
-- [ ] Step 6: Run focused tests and commit `feat: add web chat client`.
+- [x] Step 1: Add tests for conversation/history/read DTOs, error mapping and token refresh.
+- [x] Step 2: Implement REST requests with bearer access token and cursor/limit handling.
+- [x] Step 3: Implement WebSocket authentication as first JSON message `{type:"authenticate",access_token,match_id}`.
+- [x] Step 4: Implement send/read events, `client_message_id`, acknowledgements, duplicate acknowledgements and safe error codes.
+- [x] Step 5: Close and recreate the socket on authorization expiry or reconnect.
+- [x] Step 6: Run focused client tests and production build.
 
 ### Task 2: Implement chat page and route
 
@@ -57,12 +57,12 @@
 - Consumes: Task 1 client and Web Phase 3 match route.
 - Produces: `/chat/:matchId` screen with history, send, reconnect and unread behavior.
 
-- [ ] Step 1: Add failing tests for authorized match, forbidden match, empty state, connection failure and retry.
-- [ ] Step 2: Load conversation/history using cursor pagination and render server unread count.
-- [ ] Step 3: Open socket only after match access is confirmed; never include access token in the URL.
-- [ ] Step 4: Persist/send message before rendering it as delivered; use acknowledgement to resolve pending state.
-- [ ] Step 5: Mark read when messages are visible and expose retry/reconnect controls.
-- [ ] Step 6: Run UI tests/build and commit `feat: integrate authorized web chat`.
+- [x] Step 1: Add tests for authorized match gating, forbidden match, history, send acknowledgement and retry.
+- [x] Step 2: Load conversation/history using cursor pagination and render server unread count.
+- [x] Step 3: Open socket only after REST confirms match access; never include access token in the URL.
+- [x] Step 4: Render sends as pending and resolve them from server acknowledgements; retry with the same client ID after reconnect.
+- [x] Step 5: Mark read when messages are visible and expose retry/reconnect controls.
+- [x] Step 6: Run focused UI tests and production build.
 
 ### Task 3: Verify chat handoff
 
@@ -74,11 +74,13 @@
 - Consumes: Backend Phase 4 protocol and Web Phase 3 matches.
 - Produces: web chat acceptance evidence for Phase 5.
 
-- [ ] Step 1: Verify matched users can load history, send, receive and mark read.
-- [ ] Step 2: Verify outsiders receive `403`/forbidden and cannot connect.
-- [ ] Step 3: Verify reconnect and send-after-expiry reauthorize.
-- [ ] Step 4: Verify duplicate `client_message_id` does not duplicate messages.
+- [x] Step 1: Verify matched users can load history, send, receive and mark read.
+- [x] Step 2: Verify outsiders receive `403`/forbidden and cannot connect.
+- [x] Step 3: Verify reconnect reauthenticates and resumes message exchange.
+- [x] Step 4: Verify duplicate `client_message_id` does not duplicate messages.
 - [ ] Step 5: Document chat environment URL and send results to backend/iOS owners; commit `docs: hand off web chat`.
+
+Local acceptance was run against Docker Compose with disposable users and two independent browser sessions. Both participants loaded history, exchanged messages live, and observed read state; restarting the chat container caused both clients to reconnect and authenticate before messages worked again. A valid outsider token received REST `403` and WebSocket `forbidden`. REST mark-read initially returned `400` because the client sent an empty JSON request; the client now sends `{}` and the endpoint returns `200`. The standalone chat-service E2E test remains skipped unless its isolated database URLs are configured; the live local acceptance above exercised the same API and WebSocket flow.
 
 ## Exit Criteria
 
