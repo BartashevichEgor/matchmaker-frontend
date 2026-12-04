@@ -48,6 +48,7 @@ export function createSkill(name: string, signal?: AbortSignal) {
   return apiRequest<CatalogItem>('/skills', { method: 'POST', body: JSON.stringify({ name: name.trim() }), signal });
 }
 export function getProfile(signal?: AbortSignal) { return apiRequest<Profile>('/profiles/me', { signal }); }
+export function getPublicProfile(userId: number, signal?: AbortSignal) { return apiRequest<PublicProfile>(`/profiles/${userId}`, { signal }); }
 export function updateProfile(input: ProfileInput, signal?: AbortSignal) {
   return apiRequest<Profile>('/profiles/me', { method: 'PATCH', body: JSON.stringify(input), signal });
 }
@@ -67,6 +68,7 @@ export function getRecommendedCandidates(projectId: number, filters: Pick<Profil
   return apiRequest<CandidateScore[]>(`/projects/${projectId}/recommendations/candidates?${queryString({ ...filters, ...pageParams(filters.offset, filters.limit) })}`, { signal });
 }
 export function getMyProject(signal?: AbortSignal) { return apiRequest<Project | null>('/projects/mine', { signal }); }
+export function getProject(projectId: number, signal?: AbortSignal) { return apiRequest<Project>(`/projects/${projectId}`, { signal }); }
 export function createProject(input: ProjectInput, signal?: AbortSignal) {
   return apiRequest<Project>('/projects', { method: 'POST', body: JSON.stringify(input), signal });
 }

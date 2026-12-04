@@ -19,6 +19,8 @@ import { NotificationsPage } from '../pages/notifications/NotificationsPage';
 import { ForgotPasswordPage } from '../pages/forgot-password/ForgotPasswordPage';
 import { ResetPasswordPage } from '../pages/reset-password/ResetPasswordPage';
 import { SessionsPage } from '../pages/sessions/SessionsPage';
+import { ProfileCardDetailPage } from '../pages/card-detail/ProfileCardDetailPage';
+import { ProjectCardDetailPage } from '../pages/card-detail/ProjectCardDetailPage';
 
 export function AppRouter() {
   return (
@@ -46,6 +48,8 @@ export function AppRouter() {
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/create" element={<CreateProjectPage />} />
         <Route path="/favorites" element={<FavoritesPage />} />
+        <Route path="/profiles/:userId" element={<ProfileCardDetailPage />} />
+        <Route path="/projects/:projectId" element={<ProjectCardDetailPage />} />
 
         <Route path="/profile">
           <Route index element={<ProfilePage />} />

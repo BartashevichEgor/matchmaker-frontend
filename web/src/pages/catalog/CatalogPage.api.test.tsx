@@ -67,6 +67,7 @@ describe('CatalogPage API integration', () => {
     const fetchMock = stubApi({ projects: [{ id: 7, owner_id: 3, title: 'Matchmaker', description: 'Платформа для поиска команды.', status: 'open', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z', skills: [{ skill_id: 2, weight: 3 }], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' }] });
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Matchmaker' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Подробнее' })).toHaveAttribute('href', '/projects/7');
     const card = screen.getByRole('article');
     expect(within(card).getByText('TypeScript')).toBeInTheDocument();
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Сохранить в избранное' })).toBeEnabled());

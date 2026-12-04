@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createSkill, getProjects, getRecommendedCandidates, getRecommendedProjects, searchSkills, setProjectStatus } from './cards-api';
+import { createSkill, getProject, getProjects, getPublicProfile, getRecommendedCandidates, getRecommendedProjects, searchSkills, setProjectStatus } from './cards-api';
 
 describe('cards API paging', () => {
   afterEach(() => vi.unstubAllGlobals());
@@ -67,5 +67,22 @@ describe('cards API paging', () => {
     vi.stubGlobal('fetch', fetchMock);
     await setProjectStatus(9, 'closed');
     expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/projects/9/status') && init?.method === 'PATCH' && init.body === JSON.stringify({ status: 'closed' }))).toBe(true);
+  });
+
+  it('loads public profile and project details from their ID-specific routes', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      const body = url.pathname.endsWith('/auth/web/refresh') ? { access_token: 'token', csrf_token: 'csrf' }
+        : url.pathname.endsWith('/profiles/42') ? { user_id: 42, username: 'dev', first_name: 'Ada', last_name: 'Lovelace', bio: 'Profile', github_url: null, experience: '', interests: '', role_id: 1, work_format: 'remote', skills: [] }
+          : { id: 9, owner_id: 2, title: 'Project', description: 'Description', status: 'open', created_at: '', updated_at: '', skills: [], role_ids: [], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };
+      return new Response(JSON.stringify(body), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect(await getPublicProfile(42)).toMatchObject({ user_id: 42, username: 'dev' });
+    expect(await getProject(9)).toMatchObject({ id: 9, title: 'Project' });
+    const paths = fetchMock.mock.calls.map(([input]) => new URL(String(input)).pathname);
+    expect(paths).toContain('/api/v1/profiles/42');
+    expect(paths).toContain('/api/v1/projects/9');
   });
 });

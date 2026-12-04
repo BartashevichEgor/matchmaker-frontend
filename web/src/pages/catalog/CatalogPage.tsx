@@ -4,49 +4,14 @@ import { Accordion } from '../../shared/ui/Accordion';
 import { ApiClientError } from '../../shared/lib/api-client';
 import { getMyProject, getProfiles, getProjects, getRecommendedCandidates, getRecommendedProjects, getRoles, getSkills, type CatalogItem, type Project, type PublicProfile } from '../../shared/lib/api/cards-api';
 import { getOnboarding, type Onboarding } from '../../shared/lib/api/onboarding-api';
-import { getFavorites, removeFavorite, saveFavorite } from '../../shared/lib/api/favorites-api';
+import { getFavorites } from '../../shared/lib/api/favorites-api';
 import { NOTIFICATIONS_UPDATED_EVENT, swipeDeveloperToProject, swipeProjectToDeveloper, type MatchRead, type SwipeDecision } from '../../shared/lib/api/matching-api';
-import { safeGitHubUrl } from '../../shared/lib/safe-url';
-import { publicProfilePhotoUrl } from '../../shared/lib/api/profile-photo-api';
-import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 import { SkillPicker } from '../../features/skills/ui/SkillPicker';
 import { SegmentedTabs } from '../../shared/ui/SegmentedTabs';
+import { DiscoveryCard } from '../../features/discovery-cards/ui/DiscoveryCard';
 
 type CatalogMode = 'profiles' | 'projects';
 const PAGE_SIZE = 20;
-
-function BookmarkIcon({ filled = false }: { filled?: boolean }) {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-bookmark-icon"><path className={filled ? 'is-filled' : ''} d="M7 4.75A1.75 1.75 0 0 1 8.75 3h6.5A1.75 1.75 0 0 1 17 4.75V21l-5-3-5 3V4.75Z" /></svg>;
-}
-
-function CardBookmark({ kind, id, saved, disabled = false, onChange }: { kind: 'profile' | 'project'; id: number; saved: boolean; disabled?: boolean; onChange: (id: number, value: boolean) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const toggle = async () => {
-    setBusy(true); setError('');
-    try {
-      if (saved) await removeFavorite(kind, id); else await saveFavorite(kind, id);
-      onChange(id, !saved);
-    } catch (reason) {
-      setError(reason instanceof ApiClientError ? reason.message : 'Не удалось обновить избранное.');
-    } finally { setBusy(false); }
-  };
-  return <>
-    <button className={`catalog-card__bookmark${saved ? ' is-saved' : ''}`} type="button" aria-label={disabled ? 'Загружаем избранное' : saved ? 'Убрать из избранного' : 'Сохранить в избранное'} aria-pressed={disabled ? undefined : saved} disabled={busy || disabled} onClick={() => void toggle()}><BookmarkIcon filled={saved} /></button>
-    {error ? <span role="alert" className="catalog-card__error">{error}</span> : null}
-  </>;
-}
-
-function SwipeActions({ kind, name, disabled, busy, onSwipe }: { kind: 'profile' | 'project'; name: string; disabled: boolean; busy: boolean; onSwipe: (decision: SwipeDecision) => void }) {
-  return <div className="catalog-card__actions">
-    <button className="catalog-card__action" type="button" aria-label={`Пропустить ${kind === 'project' ? 'проект' : 'профиль'} ${name}`} disabled={disabled || busy} onClick={() => onSwipe('pass')}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-action-icon"><path d="m6 6 12 12M18 6 6 18" /></svg>
-    </button>
-    <button className="catalog-card__action catalog-card__action--like" type="button" aria-label={`Нравится ${kind === 'project' ? 'проект' : 'профиль'} ${name}`} aria-busy={busy} disabled={disabled || busy} onClick={() => onSwipe('like')}>
-      <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-action-icon"><path d="M20.25 8.5c0 5.25-8.25 10-8.25 10S3.75 13.75 3.75 8.5A4.25 4.25 0 0 1 12 6.8a4.25 4.25 0 0 1 8.25 1.7Z" /></svg>
-    </button>
-  </div>;
-}
 
 export function CatalogPage() {
   const navigate = useNavigate();
@@ -258,33 +223,9 @@ export function CatalogPage() {
         {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRequest((value) => value + 1)}>Повторить</button></div> : null}
         {state === 'ready' && mode === 'projects' && !currentProject ? <p>{offset === 0 ? 'В каталоге пока нет проектов.' : 'По выбранным фильтрам больше нет проектов.'}</p> : null}
         {state === 'ready' && mode === 'profiles' && !currentProfile ? <p>{offset === 0 ? 'По выбранным фильтрам специалистов нет.' : 'По выбранным фильтрам больше нет специалистов.'}</p> : null}
-        {state === 'ready' && mode === 'projects' && currentProject ? <ProjectCard key={currentProject.id} project={currentProject} roles={roles} skills={skills} saved={savedProjects.includes(currentProject.id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `project:${currentProject.id}`} swipeDisabled={currentProject.status !== 'open' || currentProject.visibility !== 'published' || Boolean(pendingSwipeKey)} onSwipe={(decision) => void swipe('project', currentProject.id, decision)} onFavorite={(value) => setSaved('project', currentProject.id, value)} /> : null}
-        {state === 'ready' && mode === 'profiles' && currentProfile ? <ProfileCard key={currentProfile.user_id} profile={currentProfile} roles={roles} skills={skills} saved={savedProfiles.includes(currentProfile.user_id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `profile:${currentProfile.user_id}`} swipeDisabled={projectActionDisabled || Boolean(pendingSwipeKey)} onSwipe={(decision) => void swipe('profile', currentProfile.user_id, decision)} onFavorite={(value) => setSaved('profile', currentProfile.user_id, value)} /> : null}
+        {state === 'ready' && mode === 'projects' && currentProject ? <DiscoveryCard key={currentProject.id} kind="project" card={currentProject} roles={roles} skills={skills} saved={savedProjects.includes(currentProject.id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `project:${currentProject.id}`} swipeDisabled={currentProject.status !== 'open' || currentProject.visibility !== 'published' || Boolean(pendingSwipeKey)} returnTo="/feed" onSwipe={(decision) => void swipe('project', currentProject.id, decision)} onFavorite={(value) => setSaved('project', currentProject.id, value)} /> : null}
+        {state === 'ready' && mode === 'profiles' && currentProfile ? <DiscoveryCard key={currentProfile.user_id} kind="profile" card={currentProfile} roles={roles} skills={skills} saved={savedProfiles.includes(currentProfile.user_id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `profile:${currentProfile.user_id}`} swipeDisabled={projectActionDisabled || Boolean(pendingSwipeKey)} returnTo="/feed" onSwipe={(decision) => void swipe('profile', currentProfile.user_id, decision)} onFavorite={(value) => setSaved('profile', currentProfile.user_id, value)} /> : null}
       </div>
     </div>
   </section>;
-}
-
-function ProjectCard({ project, roles, skills, saved, favoritesLoading, swipeBusy, swipeDisabled, onSwipe, onFavorite }: { project: Project; roles: CatalogItem[]; skills: CatalogItem[]; saved: boolean; favoritesLoading: boolean; swipeBusy: boolean; swipeDisabled: boolean; onSwipe: (decision: SwipeDecision) => void; onFavorite: (value: boolean) => void }) {
-  return <article className="catalog-card catalog-card--project"><div className="catalog-card__cover catalog-card__cover--project"><strong>{project.title}</strong><span>{project.status === 'open' ? 'Открыт для участников' : project.status}</span></div>
-    <div className="catalog-card__title-row"><h3>{project.title}</h3><CardBookmark kind="project" id={project.id} saved={saved} disabled={favoritesLoading} onChange={(_, value) => onFavorite(value)} /></div>
-    <p className="catalog-card__role">{project.role_ids.length ? `Роли: ${project.role_ids.map((id) => roles.find((role) => role.id === id)?.name ?? '').filter(Boolean).join(', ')}` : 'Ищем участников в команду'}</p>
-    <div className="catalog-card__chips">{project.skills.map((skill) => <span key={skill.skill_id}>{skills.find((item) => item.id === skill.skill_id)?.name ?? 'Навык'}</span>)}</div>
-    <p className="catalog-card__description">{project.description}</p>
-    <SwipeActions kind="project" name={project.title} disabled={swipeDisabled} busy={swipeBusy} onSwipe={onSwipe} />
-  </article>;
-}
-
-function ProfileCard({ profile, roles, skills, saved, favoritesLoading, swipeBusy, swipeDisabled, onSwipe, onFavorite }: { profile: PublicProfile; roles: CatalogItem[]; skills: CatalogItem[]; saved: boolean; favoritesLoading: boolean; swipeBusy: boolean; swipeDisabled: boolean; onSwipe: (decision: SwipeDecision) => void; onFavorite: (value: boolean) => void }) {
-  const name = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || `@${profile.username}`;
-  const githubUrl = safeGitHubUrl(profile.github_url);
-  return <article className="catalog-card catalog-card--specialist"><div className="catalog-card__cover catalog-card__cover--portrait"><ProfileAvatar name={name} src={publicProfilePhotoUrl(profile.avatar_url)} className="catalog-card__initials" /></div>
-    <div className="catalog-card__title-row"><h3>{name}</h3><CardBookmark kind="profile" id={profile.user_id} saved={saved} disabled={favoritesLoading} onChange={(_, value) => onFavorite(value)} /></div>
-    <p className="catalog-card__role">{roles.find((role) => role.id === profile.role_id)?.name ?? 'Специалист'}</p>
-    <div className="catalog-card__chips">{profile.skills.map((skill) => <span key={skill.skill_id}>{skills.find((item) => item.id === skill.skill_id)?.name ?? 'Навык'}</span>)}</div>
-    <p className="catalog-card__description">{profile.bio}</p>
-    {profile.experience ? <p><strong>Опыт:</strong> {profile.experience}</p> : null}
-    {githubUrl ? <a href={githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a> : null}
-    <SwipeActions kind="profile" name={name} disabled={swipeDisabled} busy={swipeBusy} onSwipe={onSwipe} />
-  </article>;
 }
