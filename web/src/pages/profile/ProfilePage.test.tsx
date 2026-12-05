@@ -49,7 +49,9 @@ describe('ProfilePage', () => {
     );
 
     expect(await screen.findByRole('link', { name: 'Редактировать профиль' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Мой проект' })).toHaveClass('profile-card__project');
+    expect(screen.getByRole('link', { name: 'Мой проект' })).toHaveAttribute('href', '/projects');
+    expect(screen.getByRole('link', { name: /Избранное/ })).toHaveAttribute('href', '/favorites');
+    expect(document.querySelector('.profile-card__username')).toHaveTextContent('@veronika');
     expect(screen.queryByRole('link', { name: 'Активные сессии' })).not.toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Выйти из профиля' }));
 

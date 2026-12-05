@@ -4,10 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ProjectsPage } from './ProjectsPage';
 
-const api = vi.hoisted(() => ({ getMyProject: vi.fn(), getRoles: vi.fn(), getSkills: vi.fn(), setProjectStatus: vi.fn() }));
+const api = vi.hoisted(() => ({ getMyProject: vi.fn(), getProfile: vi.fn(), getRoles: vi.fn(), getSkills: vi.fn(), setProjectStatus: vi.fn() }));
 const auth = vi.hoisted(() => ({ user: { id: '3' } }));
 vi.mock('../../shared/lib/api/cards-api', () => api);
 vi.mock('../../app/providers/AuthProvider', () => ({ useAuth: () => auth }));
+vi.mock('../../shared/lib/api/profile-photo-api', () => ({ getOwnProfilePhoto: vi.fn() }));
+
+const profile = {
+  id: 3, user_id: 3, username: 'owner', first_name: 'Alex', last_name: 'Manual QA', bio: 'QA engineer',
+  birth_date: null, github_url: null, experience: '', interests: '', role_id: 4, visibility: 'published' as const,
+  work_format: 'remote' as const, skills: [], has_photo: false,
+};
 
 const project = {
   id: 9, owner_id: 3, title: 'API Platform', description: 'Build a platform', status: 'open' as const,
@@ -19,6 +26,7 @@ const project = {
 describe('ProjectsPage lifecycle actions', () => {
   beforeEach(() => {
     api.getMyProject.mockReset().mockResolvedValue(project);
+    api.getProfile.mockReset().mockResolvedValue(profile);
     api.getRoles.mockReset().mockResolvedValue([]);
     api.getSkills.mockReset().mockResolvedValue([]);
     api.setProjectStatus.mockReset();
@@ -48,6 +56,8 @@ describe('ProjectsPage lifecycle actions', () => {
     const { unmount } = render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
     await screen.findByRole('heading', { name: 'API Platform' });
     expect(screen.queryByRole('button', { name: 'Деактивировать карточку проекта' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Редактировать проект' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Мой профиль' })).not.toBeInTheDocument();
     unmount();
     auth.user = { id: '3' };
     api.getMyProject.mockResolvedValue({ ...project, status: 'blocked' });
@@ -55,6 +65,7 @@ describe('ProjectsPage lifecycle actions', () => {
     await screen.findByText(/Карточка приостановлена модерацией/);
     expect(screen.queryByRole('button', { name: 'Активировать карточку проекта' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Деактивировать карточку проекта' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Редактировать проект' })).not.toBeInTheDocument();
   });
 
   it('shows project requirements and a route back to the profile', async () => {
@@ -63,12 +74,26 @@ describe('ProjectsPage lifecycle actions', () => {
     api.getSkills.mockResolvedValue([{ id: 5, name: 'Figma' }]);
     render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
     await screen.findByRole('heading', { name: 'API Platform' });
-    expect(screen.getByText('Designer')).toBeInTheDocument();
+    expect(screen.getAllByText('Designer')).toHaveLength(2);
+    expect(screen.getByText('Build a platform')).toBeInTheDocument();
+    expect(screen.getByText('Проект · Удалённо')).toBeInTheDocument();
     expect(screen.getByText('Figma')).toBeInTheDocument();
     expect(screen.getByText('Частичная занятость')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '← Вернуться к профилю' })).toHaveAttribute('href', '/profile');
+    expect(screen.getByText('Карточка активна и видна в каталоге.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Мой профиль' })).toHaveAttribute('href', '/profile');
     expect(screen.getByRole('link', { name: 'Сайт проекта' })).toHaveAttribute('href', 'https://example.com/');
     expect(screen.getByRole('img', { name: 'Логотип API Platform' })).toHaveAttribute('src', 'http://localhost:8000/media/projects/8/logo.png');
+  });
+
+  it('shares owner identity and profile/project links', async () => {
+    api.getRoles.mockResolvedValue([{ id: 4, name: 'Manual QA' }]);
+    render(<MemoryRouter><ProjectsPage /></MemoryRouter>);
+
+    await screen.findByRole('heading', { name: 'Alex Manual QA' });
+    expect(screen.getByText('@owner')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Избранное/ })).toHaveAttribute('href', '/favorites');
+    expect(screen.getByRole('link', { name: 'Редактировать проект' })).toHaveAttribute('href', '/projects/create?edit=1');
+    expect(screen.getByRole('link', { name: 'Мой профиль' })).toHaveAttribute('href', '/profile');
   });
 
   it('guides a hidden legacy card to edit-and-publish without an activate action', async () => {
