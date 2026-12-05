@@ -25,7 +25,7 @@ describe('AppRouter', () => {
     });
   });
 
-  it('renders the home page on /', async () => {
+  it('routes anonymous root to login after auth initialization', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <MockAuthProvider>
@@ -34,7 +34,14 @@ describe('AppRouter', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByText(/Подбор проектов и людей для совместной работы/i)).toBeInTheDocument());
+    expect(screen.getByRole('main', { name: 'Загрузка приложения' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Вход' })).toBeInTheDocument());
+  });
+
+  it('routes authenticated root to the catalog after auth initialization', async () => {
+    setAuthenticatedUser();
+    render(<MemoryRouter initialEntries={['/']}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
   });
 
   it('renders the login page on /login', async () => {

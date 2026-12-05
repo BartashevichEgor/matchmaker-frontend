@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { HomePage } from './HomePage';
+import { AppRouter } from '../../app/router';
+import { MockAuthProvider } from '../../test/MockAuthProvider';
 
 describe('HomePage', () => {
-  it('describes the current matching flow instead of a future placeholder', () => {
-    render(<MemoryRouter><HomePage /></MemoryRouter>);
-
-    expect(screen.getByText(/просматривайте карточки и находите команду/i)).toBeInTheDocument();
-    expect(screen.queryByText(/здесь будут вход/i)).not.toBeInTheDocument();
+  it('sends anonymous visitors from root to login', async () => {
+    render(<MemoryRouter initialEntries={['/']}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();
   });
 });
