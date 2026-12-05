@@ -40,6 +40,54 @@ describe('CreateProjectPage', () => {
     expect(screen.getByRole('link', { name: 'Редактировать' })).toHaveAttribute('href', '/projects/create?edit=1');
   });
 
+  it('selects multiple sought roles in an accordion and keeps spacing on the save action', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubProjectApi(null);
+    render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
+
+    await user.type(await screen.findByLabelText('Название *'), 'New project');
+    await user.type(screen.getByLabelText('Описание *'), 'A project that has enough details.');
+    const rolesAccordion = screen.getByRole('button', { name: 'Ищем роли' });
+    expect(rolesAccordion).toHaveAttribute('aria-expanded', 'false');
+    await user.click(rolesAccordion);
+    await user.click(screen.getByLabelText('Designer'));
+    await user.click(screen.getByLabelText('Developer'));
+    expect(screen.getByLabelText('Designer')).toBeChecked();
+    expect(screen.getByLabelText('Developer')).toBeChecked();
+
+    const saveButton = screen.getByRole('button', { name: 'Сохранить проект' });
+    expect(saveButton).toHaveClass('create-project-submit');
+    await user.click(saveButton);
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects') && init?.method === 'POST');
+      expect(JSON.parse(String(request?.[1]?.body)).role_ids).toEqual([1, 2]);
+    });
+  });
+
+  it('selects multiple sought roles in an accordion and keeps spacing on the save action', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubProjectApi(null);
+    render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
+
+    await user.type(await screen.findByLabelText('Название *'), 'New project');
+    await user.type(screen.getByLabelText('Описание *'), 'A project that has enough details.');
+    const rolesAccordion = screen.getByRole('button', { name: 'Ищем роли' });
+    expect(rolesAccordion).toHaveAttribute('aria-expanded', 'false');
+    await user.click(rolesAccordion);
+    await user.click(screen.getByLabelText('Designer'));
+    await user.click(screen.getByLabelText('Developer'));
+    expect(screen.getByLabelText('Designer')).toBeChecked();
+    expect(screen.getByLabelText('Developer')).toBeChecked();
+
+    const saveButton = screen.getByRole('button', { name: 'Сохранить проект' });
+    expect(saveButton).toHaveClass('create-project-submit');
+    await user.click(saveButton);
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects') && init?.method === 'POST');
+      expect(JSON.parse(String(request?.[1]?.body)).role_ids).toEqual([1, 2]);
+    });
+  });
+
   it('retries project form loading after a temporary API failure', async () => {
     let failMineOnce = true;
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

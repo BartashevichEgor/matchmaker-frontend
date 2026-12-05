@@ -70,17 +70,17 @@
 - Modify: `web/src/styles/global.css`
 - Test: `web/src/pages/profile/ProfilePage.test.tsx`, `web/src/pages/projects/ProjectsPage.test.tsx`, `web/src/pages/projects/CreateProjectPage.test.tsx`
 
-**Interface:** `OwnerProfileHeaderProps = { profile: Profile; roles: CatalogItem[]; activeMode: 'profile' | 'project'; photoUrl: string | null }`. The component renders owner identity, Favorites link, and `/profile` ↔ `/projects` navigation; it performs no fetch or mutation.
+**Interface:** `OwnerProfileHeaderProps = { profile: Profile; roles: CatalogItem[]; activeMode: 'profile' | 'project'; photoUrl: string | null; projectEditAllowed?: boolean }`. The component renders owner identity, Favorites link, and `/profile` ↔ `/projects` navigation; it performs no fetch or mutation. The optional edit flag keeps blocked project cards non-editable in the UI, matching the current lifecycle behavior.
 
-- [ ] Add `ProfilePage.test.tsx` and `ProjectsPage.test.tsx` tests `shares owner identity and profile/project links` and `hides owner actions outside owner view`; assert edit/status controls are owner-only.
-- [ ] Assert profile actions include edit, Favorites, and project navigation but omit the obsolete active-sessions action; keep the existing `/sessions` route and session behavior unchanged. The missing “Что означают роли?” control is already asserted in `profile-and-catalog-pages.test.tsx`; retain that test and skip duplicate code changes if it passes.
-- [ ] Add `ProjectsPage.test.tsx` test `renders project fields under clear labels`; assert title, description, sought roles, required skills, work format, commitment, visibility, and recruitment state, plus profile return/edit links.
-- [ ] Add `CreateProjectPage.test.tsx` test `selects multiple sought roles in an accordion` and assert the save action has spacing after the final field at compact widths.
-- [ ] Add lifecycle tests `publishes a completed new project` and `preserves closed state while editing`; assert distinct activate/deactivate card-visibility controls.
-- [ ] Run `npm test -- src/pages/profile/ProfilePage.test.tsx src/pages/projects/ProjectsPage.test.tsx src/pages/projects/CreateProjectPage.test.tsx` from `frontend/web/`; new assertions must fail before implementation.
-- [ ] Implement the presentational header with the declared props and restyle project content/actions to match the captured owner-profile structure.
-- [ ] Rerun the same tests and `npm run build` from `frontend/web/`; verify both owner pages at 1440×1024, 768×1024, and 390×844.
-- [ ] From `frontend/`, stage only this task's files and commit as `feat(web): unify owner profile views`.
+- [x] Add `ProfilePage.test.tsx` and `ProjectsPage.test.tsx` tests `shares owner identity and profile/project links` and `hides owner actions outside owner view`; assert edit/status controls are owner-only.
+- [x] Assert profile actions include edit, Favorites, and project navigation but omit the obsolete active-sessions action; keep the existing `/sessions` route and session behavior unchanged. The missing “Что означают роли?” control is already asserted in `profile-and-catalog-pages.test.tsx`; retain that test and skip duplicate code changes if it passes.
+- [x] Add `ProjectsPage.test.tsx` test `renders project fields under clear labels`; assert title, description, sought roles, required skills, work format, commitment, visibility, and recruitment state, plus profile return/edit links.
+- [x] Add `CreateProjectPage.test.tsx` test `selects multiple sought roles in an accordion` and assert the save action has spacing after the final field at compact widths.
+- [x] Add lifecycle tests `publishes a completed new project` and `preserves closed state while editing`; assert distinct activate/deactivate card-visibility controls.
+- [x] Run `npm test -- src/pages/profile/ProfilePage.test.tsx src/pages/projects/ProjectsPage.test.tsx src/pages/projects/CreateProjectPage.test.tsx` from `frontend/web/`; new assertions must fail before implementation.
+- [x] Implement the presentational header with the declared props and restyle project content/actions to match the captured owner-profile structure.
+- [x] Rerun the same tests and `npm run build` from `frontend/web/`; verify both owner pages at 1440×1024, 768×1024, and 390×844.
+- [x] From `frontend/`, stage only this task's files and commit as `feat(web): unify owner profile views`.
 
 **Acceptance:** The owner can move between personal and project views, understand project requirements and lifecycle, edit the project, and see consistent identity/actions. No backend lifecycle rule or owner authorization changes.
 

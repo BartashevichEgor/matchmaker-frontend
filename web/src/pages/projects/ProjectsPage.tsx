@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { getMyProject, getRoles, getSkills, setProjectStatus, type CatalogItem, type Project } from '../../shared/lib/api/cards-api';
+import { getMyProject, getProfile, getRoles, getSkills, setProjectStatus, type CatalogItem, type Profile, type Project } from '../../shared/lib/api/cards-api';
 import { safeHttpsUrl, safeProjectLogoUrl } from '../../shared/lib/safe-url';
+import { getOwnProfilePhoto } from '../../shared/lib/api/profile-photo-api';
+import { OwnerProfileHeader } from '../../entities/profile/ui/OwnerProfileHeader';
 
 export function ProjectsPage() {
   const { user } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [roles, setRoles] = useState<CatalogItem[]>([]);
   const [skills, setSkills] = useState<CatalogItem[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -14,10 +17,17 @@ export function ProjectsPage() {
   const [retry, setRetry] = useState(0);
   const [statusPending, setStatusPending] = useState(false);
   const [statusError, setStatusError] = useState('');
+  const [photoUrl, setPhotoUrl] = useState<string>();
+  useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([getMyProject(controller.signal), getRoles(controller.signal), getSkills(controller.signal)])
-      .then(([mine, roleList, skillList]) => { setProject(mine); setRoles(roleList); setSkills(skillList); setState('ready'); })
+    Promise.all([getMyProject(controller.signal), getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)])
+      .then(([mine, ownProfile, roleList, skillList]) => {
+        setProject(mine); setProfile(ownProfile); setRoles(roleList); setSkills(skillList); setState('ready');
+        if (ownProfile.has_photo) getOwnProfilePhoto().then((blob) => {
+          if (!controller.signal.aborted) setPhotoUrl(URL.createObjectURL(blob));
+        }).catch(() => undefined);
+      })
       .catch((reason: unknown) => { if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить карточку проекта.'); setState('error'); } });
     return () => controller.abort();
   }, [retry]);
@@ -35,12 +45,13 @@ export function ProjectsPage() {
   }
   const website = project ? safeHttpsUrl(project.website_url) : null;
   const logo = project ? safeProjectLogoUrl(project.logo_url) : null;
+  const isOwner = Boolean(project && user && String(project.owner_id) === user.id);
   return <section className="profile-page" aria-labelledby="projects-title"><h1 id="projects-title">Мой проект</h1>
     {state === 'loading' ? <p role="status">Загружаем карточку…</p> : null}
     {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" onClick={() => setRetry((value) => value + 1)}>Повторить</button></div> : null}
     {state === 'ready' && !project ? <><p>Добавьте одну карточку проекта, чтобы искать специалистов.</p><Link className="button button-primary" to="/projects/create">Создать карточку проекта</Link></> : null}
     {project ? <article className="profile-card profile-card--detail">
-      <Link to="/profile">← Вернуться к профилю</Link>
+      {isOwner && profile ? <OwnerProfileHeader profile={profile} roles={roles} activeMode="project" photoUrl={photoUrl ?? null} projectEditAllowed={project.status !== 'blocked'} /> : null}
       {logo ? <img className="project-detail__logo" src={logo} alt={`Логотип ${project.title}`} referrerPolicy="no-referrer" /> : null}
       <p>{project.kind === 'company' ? 'Компания' : 'Проект'} · {project.work_format === 'remote' ? 'Удалённо' : project.work_format === 'hybrid' ? 'Гибрид' : 'В офисе'}</p>
       <h2>{project.title}</h2>
@@ -55,7 +66,6 @@ export function ProjectsPage() {
             <button className={`button ${project.status === 'open' ? 'button-secondary' : 'button-primary'}`} type="button" disabled={statusPending} onClick={() => void changeStatus(project.status === 'open' ? 'closed' : 'open')}>{statusPending ? 'Обновляем…' : project.status === 'open' ? 'Деактивировать карточку проекта' : 'Активировать карточку проекта'}</button>
           </div> : null}
       {statusError ? <p role="alert">{statusError}</p> : null}
-      {user && String(project.owner_id) === user.id && project.status !== 'blocked' && project.visibility === 'published' ? <Link className="button button-secondary" to="/projects/create?edit=1">Редактировать проект</Link> : null}
     </article> : null}
   </section>;
 }

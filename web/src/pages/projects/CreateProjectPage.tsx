@@ -87,6 +87,6 @@ export function CreateProjectPage() {
     </Accordion>
     <div className="create-profile-field"><span>Требуемые навыки проекта</span><small>Укажите технологии и навыки, которые понадобятся участнику команды.</small><SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и добавление требуемых навыков" allowCreate />{preservedSkills.length ? <small>Ранее сохранённые навыки тоже будут сохранены.</small> : null}</div>
     {error ? <p role="alert">{error}</p> : null}
-    <button className="button button-primary" type="submit" disabled={state === 'saving'}>{state === 'saving' ? 'Сохраняем…' : 'Сохранить проект'}</button>
+    <button className="button button-primary create-project-submit" type="submit" disabled={state === 'saving'}>{state === 'saving' ? 'Сохраняем…' : 'Сохранить проект'}</button>
   </form></section>;
 }
