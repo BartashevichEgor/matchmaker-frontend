@@ -20,7 +20,9 @@
 ## Review Focus
 
 - Missing required profile fields show actionable errors and keep the user on the relevant step.
-- Optional profile fields and long education/course sections remain reachable on compact viewports.
+- Optional API-backed profile fields, including photo, experience and interests, remain reachable on compact viewports.
+- The Figma marks About optional, but backend onboarding currently requires non-empty `bio` for a profile to be complete. Keep the field required until the backend contract changes; otherwise users loop back to profile creation after save.
+- Education and courses are deferred: the current backend `ProfileUpdate` contract has no fields or persistence for them, so the web client must not imply that those values are saved.
 - Replacing/removing a photo updates the preview and server state without stretching the image.
 - Project visibility and recruitment availability remain distinct owner-controlled states.
 - Only the authenticated owner sees edit and lifecycle actions.
@@ -41,16 +43,17 @@
 
 **Interfaces:** Keep current `ProfileInput`, role IDs, skill IDs, and photo API. Do not add new form fields or relax server validation.
 
-- [ ] Add/update profile-form tests `shows actionable errors for missing required names` and `saves selected role and skills`; assert optional bio/photo, experience, education, and courses remain available and errors keep the user on the failing step.
-- [ ] Assert the profile form has no nonfunctional “Что означают роли” control; keep role labels visible and understandable in the picker.
-- [ ] Add/update photo tests `rejects unsupported or oversized source images`, `previews a square crop`, `replaces and deletes the selected photo`, and `keeps the crop dialog open after upload failure`; use the existing API limits.
-- [ ] Run `npm test -- src/pages/profile-and-catalog-pages.test.tsx src/features/skills/ui/SkillPicker.test.tsx src/features/profile-photo/ui/ProfilePhotoCropper.test.tsx` from `frontend/web/`; the new regression assertions must fail before implementation.
-- [ ] Use the existing role catalog to make role choices scannable and return the selected role to the form; do not invent role categories absent from API/Figma evidence.
-- [ ] Fix only confirmed crop/preview, step-error, and mobile/tablet sticky-footer/scroll defects; preserve the API file contract.
-- [ ] Rerun the same tests and `npm run build` from `frontend/web/`; verify the form and photo preview at 1440×1024, 768×1024, and 390×844.
-- [ ] From `frontend/`, stage only this task's files and commit as `feat(web): clarify profile setup and photo flow`.
+- [x] Add/update profile-form tests `shows actionable errors for missing required names` and `saves selected role and skills`; assert required About and optional photo, experience, and interests remain available and errors keep the user on the failing step.
+- [x] Keep About required until backend onboarding no longer requires non-empty `bio`; the update schema accepts empty text, but onboarding would otherwise send users back to profile creation. Do not add client-only education/course fields; track them as backend contract dependencies before exposing them as saved profile data.
+- [x] Assert the profile form has no nonfunctional “Что означают роли” control; keep role labels visible and understandable in the picker.
+- [x] Add/update photo tests `rejects unsupported or oversized source images`, `previews a square crop`, `replaces and deletes the selected photo`, and `keeps the crop dialog open after upload failure`; use the existing API limits.
+- [x] Run `npm test -- src/pages/profile-and-catalog-pages.test.tsx src/features/skills/ui/SkillPicker.test.tsx src/features/profile-photo/ui/ProfilePhotoCropper.test.tsx` from `frontend/web/`; the new regression assertions must fail before implementation.
+- [x] Use the existing role catalog to make role choices scannable and return the selected role to the form; do not invent role categories absent from API/Figma evidence.
+- [x] Fix only confirmed crop/preview, step-error, and mobile/tablet sticky-footer/scroll defects; preserve the API file contract.
+- [x] Rerun the same tests and `npm run build` from `frontend/web/`; verify the form and photo preview at 1440×1024, 768×1024, and 390×844.
+- [x] From `frontend/`, stage only this task's files and commit as `feat(web): clarify profile setup and photo flow`.
 
-**Acceptance:** A user can complete and publish a profile, understand role choices, use existing photo operations, and reach all fields without clipping at supported viewports.
+**Acceptance:** A user can complete and publish a profile, understand role choices, use existing photo operations, and reach all supported fields without clipping at supported viewports. About remains required to match the current onboarding contract. Education and courses remain deferred until backend persistence is available.
 
 **Rollback:** Revert only Phase B if form validation, photo API behavior, or upload recovery regresses.
 

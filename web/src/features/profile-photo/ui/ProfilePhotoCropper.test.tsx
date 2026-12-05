@@ -48,6 +48,8 @@ describe('profile photo crop', () => {
     const onConfirm = vi.fn().mockResolvedValue(true);
     render(<ProfilePhotoCropper file={new File(['image'], 'photo.jpg', { type: 'image/jpeg' })} name="Алина" onCancel={vi.fn()} onConfirm={onConfirm} />);
     const canvas = await screen.findByLabelText('Предпросмотр фото профиля: Алина');
+    expect(canvas).toHaveAttribute('width', '320');
+    expect(canvas).toHaveAttribute('height', '320');
     Object.defineProperty(canvas, 'setPointerCapture', { value: vi.fn() });
     const pointerEvent = (type: string, x: number, y: number) => {
       const event = new MouseEvent(type, { bubbles: true, clientX: x, clientY: y });

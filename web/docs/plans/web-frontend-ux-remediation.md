@@ -135,6 +135,7 @@
 - [ ] Manually verify desktop/tablet/mobile at 1440×1024, 768×1024, and 390×844 against the captured inventory and local Phase 0 baselines; do not open Figma. Save post-change screenshots for each in-scope route/state exercised below.
 - [ ] Exercise registration/verification; profile setup/photo/edit and role-picker guidance; profile ↔ project; project activate/deactivate; custom-skill filtering; Favorites open/remove; mutual like → match → authorized chat; inbox → conversation with both message directions; password reset → code entry; anonymous/authenticated `/`; and Notifications access/new-match chat navigation/mark-read with no redundant read-status text.
 - [ ] Check accessible icon names, keyboard focus/navigation, sticky-field reachability, and horizontal overflow at each applicable viewport.
+- [ ] Specifically check the mobile bottom navigation at 390×844: Phase B baseline showed Favorites wrapping to a second row; fix if still present and verify all navigation items stay on one intentional, usable layout.
 - [ ] Record pass/fail/not-run, blockers, frame references, screenshot paths, and any unverified Figma states. Keep credentials and tokens out of screenshots and logs.
 - [ ] Review the final diff; leave the existing untracked `web/.playwright-cli/` data unstaged.
 - [ ] Commit only the acceptance report/screenshots after all acceptance checks pass.

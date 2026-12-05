@@ -22,7 +22,7 @@ describe('profile and catalog interactions', () => {
     expect(screen.getByRole('img', { name: 'Алина Петрова' })).toHaveTextContent('АП');
   });
 
-  it('blocks profile progress and focuses the required bio when it is empty', async () => {
+  it('shows an actionable error and keeps the user on step one when required names are missing', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const path = new URL(String(input), 'http://localhost').pathname;
@@ -35,12 +35,17 @@ describe('profile and catalog interactions', () => {
     vi.stubGlobal('fetch', fetchMock);
 
     render(<MemoryRouter initialEntries={['/profile/create?step=1']}><CreateProfilePage /></MemoryRouter>);
-    await user.type(await screen.findByLabelText('Имя *'), 'Анна');
+    await screen.findByLabelText('Имя *');
     expect(screen.queryByText('Что означают роли?')).not.toBeInTheDocument();
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
 
+    expect(screen.getByText('Шаг 1 из 2 · Основное')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Заполните имя, фамилию и роль, чтобы продолжить.');
+
+    await user.type(screen.getByLabelText('Имя *'), 'Анна');
+    await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
     expect(screen.getByText('Шаг 1 из 2 · Основное')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Заполните обязательное поле «О себе», чтобы продолжить.');
     expect(document.activeElement).toBe(screen.getByLabelText('О себе *'));
@@ -109,6 +114,51 @@ describe('profile and catalog interactions', () => {
     expect(createObjectUrl).toHaveBeenCalledOnce();
   });
 
+  it('replaces and deletes the selected profile photo', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue({ width: 600, height: 400, close: vi.fn() }));
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => ({ clearRect: vi.fn(), drawImage: vi.fn(), fillRect: vi.fn(), fillStyle: '#fff' } as unknown as CanvasRenderingContext2D));
+    vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((callback) => callback(new Blob(['cropped'], { type: 'image/jpeg' })));
+    const createObjectUrl = vi.fn().mockReturnValueOnce('blob:old-profile-photo').mockReturnValueOnce('blob:new-profile-photo');
+    const revokeObjectUrl = vi.fn();
+    const TestURL = class extends URL {};
+    Object.defineProperties(TestURL, {
+      createObjectURL: { configurable: true, value: createObjectUrl },
+      revokeObjectURL: { configurable: true, value: revokeObjectUrl },
+    });
+    vi.stubGlobal('URL', TestURL);
+    const profile = { id: 7, user_id: 7, username: 'tester', first_name: 'Анна', last_name: 'Иванова', bio: '', birth_date: null, github_url: null, experience: '', interests: '', role_id: 3, visibility: 'published', work_format: 'remote', skills: [], has_photo: true };
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/auth/web/refresh')) return new Response(JSON.stringify({ access_token: 'token', csrf_token: 'csrf' }), { status: 200 });
+      if (url.pathname.endsWith('/profiles/me/avatar') && init?.method === 'PUT') return new Response(null, { status: 204 });
+      if (url.pathname.endsWith('/profiles/me/avatar') && init?.method === 'DELETE') return new Response(null, { status: 204 });
+      if (url.pathname.endsWith('/profiles/me/avatar')) return new Response(new Blob(['photo'], { type: 'image/jpeg' }), { status: 200, headers: { 'Content-Type': 'image/jpeg' } });
+      if (url.pathname.endsWith('/profiles/me')) return new Response(JSON.stringify(profile), { status: 200 });
+      if (url.pathname.endsWith('/roles')) return new Response(JSON.stringify([{ id: 3, name: 'Backend' }]), { status: 200 });
+      if (url.pathname.endsWith('/skills')) return new Response(JSON.stringify([]), { status: 200 });
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    render(<MemoryRouter><CreateProfilePage /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Фото профиля (необязательно)' }));
+    const avatar = await screen.findByRole('img', { name: 'Анна Иванова' });
+    await waitFor(() => expect(avatar.querySelector('img')).toHaveAttribute('src', 'blob:old-profile-photo'));
+
+    await user.upload(screen.getByLabelText('Загрузить фото профиля'), new File(['replacement'], 'replacement.png', { type: 'image/png' }));
+    await user.click(await screen.findByRole('button', { name: 'Применить фото' }));
+    await waitFor(() => expect(avatar.querySelector('img')).toHaveAttribute('src', 'blob:new-profile-photo'));
+    expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/avatar') && init?.method === 'PUT')).toBe(true);
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:old-profile-photo');
+
+    await user.click(screen.getByRole('button', { name: 'Удалить фото' }));
+    await waitFor(() => expect(avatar.querySelector('img')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Удалить фото' })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/profiles/me/avatar') && init?.method === 'DELETE')).toBe(true);
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:new-profile-photo');
+  });
+
   it('rejects photo files over the client size limit', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><CreateProfilePage /></MemoryRouter>);
@@ -148,7 +198,7 @@ describe('profile and catalog interactions', () => {
     await user.type(await screen.findByLabelText('Имя *'), 'Анна');
     await user.type(screen.getByLabelText('Фамилия *'), 'Иванова');
     await user.selectOptions(screen.getByLabelText('Роль в команде *'), 'Developer');
-    await user.type(screen.getByLabelText('О себе *'), 'Backend-разработчик');
+    await user.type(screen.getByLabelText('О себе *'), 'Тестовый профиль для проверки интерфейса.');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
     await user.type(screen.getByRole('combobox', { name: 'Поиск и добавление навыков' }), typedSkill);
     await user.click(await screen.findByRole('option', { name: canonicalName }));
@@ -317,6 +367,9 @@ describe('profile and catalog interactions', () => {
     await user.type(screen.getByLabelText('О себе *'), 'Описание профиля');
     await user.click(screen.getByRole('button', { name: /Далее: навыки и образование/i }));
 
+    expect(screen.getByLabelText('Опыт работы')).toBeInTheDocument();
+    expect(screen.getByLabelText('Дата рождения')).toBeInTheDocument();
+    expect(screen.getByLabelText('Интересы')).toBeInTheDocument();
     const workFormatAccordion = screen.getByRole('button', { name: 'Формат работы' });
     workFormatAccordion.focus();
     await user.keyboard('{Enter}');
@@ -338,6 +391,10 @@ describe('profile and catalog interactions', () => {
       expect(JSON.parse(String(createRequest?.[1]?.body))).toEqual({ name: 'Rust' });
       expect(JSON.parse(String(saveRequest?.[1]?.body))).toMatchObject({
         visibility: 'published',
+        first_name: 'Анна',
+        last_name: 'Иванова',
+        bio: 'Описание профиля',
+        role_id: 3,
         skills: [{ skill_id: 99, level: 3 }],
         work_format: 'hybrid',
       });
