@@ -127,6 +127,21 @@ describe('CatalogPage API integration', () => {
     expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/skills') && init?.method === 'POST')).toBe(false);
   });
 
+  it('keeps selected catalog filters when the filter panel closes and reopens', async () => {
+    const user = userEvent.setup();
+    stubApi({ onboarding: onboarding('developer', true, false), projects: [] });
+    render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+    await screen.findByText('В каталоге пока нет проектов.');
+
+    await user.click(screen.getByRole('button', { name: 'Фильтры' }));
+    await user.click(screen.getByRole('button', { name: 'Роль' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
+    await user.click(screen.getByRole('button', { name: 'Фильтры' }));
+    await user.click(screen.getByRole('button', { name: 'Фильтры' }));
+
+    expect(screen.getByRole('combobox', { name: 'Роль' })).toHaveValue('4');
+  });
+
   it('filters recommendations by the canonical ID of a custom skill without creating it', async () => {
     const user = userEvent.setup();
     const project = { id: 45, owner_id: 3, title: 'Rust project', description: 'A Rust team.', status: 'open', created_at: '', updated_at: '', skills: [{ skill_id: 99, weight: 3 }], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };

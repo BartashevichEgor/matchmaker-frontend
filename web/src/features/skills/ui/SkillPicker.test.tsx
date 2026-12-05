@@ -29,6 +29,20 @@ describe('SkillPicker', () => {
     expect(onChange).toHaveBeenCalledWith([sql]);
   });
 
+  it('matches case and repeated whitespace variants to one canonical skill', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const sqlServer = { id: 14, name: 'SQL Server' };
+    searchSkillsMock.mockResolvedValue([sqlServer]);
+    render(<SkillPicker value={[]} onChange={onChange} multiple={false} label="Навык" />);
+
+    await user.type(screen.getByRole('combobox', { name: 'Навык' }), '  sql   server  ');
+    await user.click(await screen.findByRole('option', { name: 'SQL Server' }));
+
+    expect(searchSkillsMock).toHaveBeenCalledWith('sql server', expect.any(AbortSignal));
+    expect(onChange).toHaveBeenCalledWith([sqlServer]);
+  });
+
   it('clears a selected single skill', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
@@ -146,6 +160,21 @@ describe('SkillPicker', () => {
 
     expect(createSkillMock).toHaveBeenCalledWith('Custom Skill');
     expect(onChange).toHaveBeenCalledWith([{ id: 31, name: 'Custom Skill' }]);
+  });
+
+  it('collapses repeated whitespace before creating a custom skill', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    searchSkillsMock.mockResolvedValue([]);
+    createSkillMock.mockResolvedValue({ id: 32, name: 'Custom Skill' });
+    render(<SkillPicker value={[]} onChange={onChange} multiple label="Навыки" allowCreate />);
+
+    await user.type(screen.getByRole('combobox', { name: 'Навыки' }), '  Custom   Skill  ');
+    await user.click(await screen.findByRole('option', { name: '＋ Добавить «Custom Skill»' }));
+
+    expect(searchSkillsMock).toHaveBeenCalledWith('Custom Skill', expect.any(AbortSignal));
+    expect(createSkillMock).toHaveBeenCalledWith('Custom Skill');
+    expect(onChange).toHaveBeenCalledWith([{ id: 32, name: 'Custom Skill' }]);
   });
 
   it('does not offer creation in a picker where it is disabled', async () => {
