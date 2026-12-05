@@ -23,10 +23,13 @@ describe('FavoritesPage', () => {
     render(<MemoryRouter><FavoritesPage /></MemoryRouter>);
     expect(await screen.findByRole('heading', { name: 'Анна Иванова' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Подробнее' })).toHaveAttribute('href', '/profiles/4');
+    expect(screen.getByRole('button', { name: 'Специалисты' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('TypeScript')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Нравится профиль Анна Иванова' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Проекты' }));
     expect(await screen.findByRole('heading', { name: 'Project Nine' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Проекты' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Специалисты' })).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByRole('link', { name: 'Подробнее' })).toHaveAttribute('href', '/projects/9');
     expect(screen.getByText('TypeScript')).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('kind=project'), expect.anything());

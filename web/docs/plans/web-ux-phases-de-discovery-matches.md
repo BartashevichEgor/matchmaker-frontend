@@ -43,13 +43,13 @@
 
 **Interfaces:** Keep existing catalog filter types, canonical skill IDs, `DiscoveryCard` actions, and favorite APIs. No username query parameter is introduced.
 
-- [ ] Add catalog tests `filters by multiple roles and work format`, `keeps filters when the panel closes`, and `does not render or send username search`; assert role IDs and no username/general query parameter.
-- [ ] Add skill tests `matches case and whitespace variants to one skill` using `SQL`, `sql`, and surrounding/repeated spaces, and `does not create duplicate custom skills`; assert one canonical skill ID.
-- [ ] Add catalog/Favorites tests `shows one recommendation and advances once after swipe`, `opens a saved card detail`, `removes a saved card`, `saving a card does not create a match`, and `switches saved specialists/projects with an accessible selected state`; assert expected routes, API calls, labels, and responsive segmented-control presentation.
-- [ ] Run `npm test -- src/pages/catalog/CatalogPage.api.test.tsx src/pages/favorites/FavoritesPage.test.tsx src/features/skills/ui/SkillPicker.test.tsx` from `frontend/web/`; new regression assertions must fail before implementation.
-- [ ] Implement only gaps confirmed in Phase 0: role accordion checkboxes, work-format control, custom skill filtering, one-card progression, or saved-card presentation.
-- [ ] Rerun the same tests and `npm run build` from `frontend/web/`; manually verify filters and Favorites at 1440×1024, 768×1024, and 390×844.
-- [ ] From `frontend/`, stage only this task's files and commit as `feat(web): improve catalog filters and favorites`.
+- [x] Keep role filtering single-select: the existing profile, project, and recommendation endpoints accept one scalar `role_id`; do not add checkboxes that imply unsupported multi-role filtering. Catalog tests cover role plus work-format values, filters surviving panel close/reopen, and absence of username/general search parameters.
+- [x] Add skill tests for case and surrounding/repeated-whitespace variants and normalized custom-skill creation; assert normalized API input and selection of one canonical skill ID.
+- [x] Verify catalog/Favorites tests cover one-card progression, opening/removing a saved card, favorite actions separate from match actions, and accessible specialist/project selection; assert routes, API calls and labels.
+- [x] Run `npm test -- --run src/pages/catalog/CatalogPage.api.test.tsx src/pages/favorites/FavoritesPage.test.tsx src/features/skills/ui/SkillPicker.test.tsx` from `frontend/web/`; the new whitespace regressions failed before the implementation.
+- [x] Implement the confirmed gap: trim and collapse whitespace in skill queries and custom-skill creation before API calls. Keep the existing single-role accordion, work-format control, canonical skill filtering, one-card progression, and saved-card presentation.
+- [x] Rerun the targeted tests, full `npm test -- --run`, and `npm run build` from `frontend/web/`; manually inspect Catalog and Favorites at 1440×1024, 768×1024, and 390×844.
+- [x] From `frontend/`, stage only this task's files and commit as `feat(web): improve catalog filters and favorites`.
 
 **Acceptance:** Filters work without canonical capitalization, no username search exists, discovery remains one-card-at-a-time, and saved cards can be opened and removed without changing match state.
 

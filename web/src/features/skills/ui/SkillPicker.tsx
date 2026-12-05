@@ -10,7 +10,7 @@ type SkillPickerProps = {
 };
 
 function normalizedLabel(value: string) {
-  return value.trim().normalize('NFKC').toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ');
+  return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase().replace(/ß/g, 'ss').replace(/ς/g, 'σ');
 }
 
 export function SkillPicker({ value, onChange, multiple, label, allowCreate = false }: SkillPickerProps) {
@@ -22,7 +22,8 @@ export function SkillPicker({ value, onChange, multiple, label, allowCreate = fa
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState(false);
   const [searchState, setSearchState] = useState<'idle' | 'loading' | 'results' | 'empty' | 'error'>('idle');
-  const normalizedQuery = normalizedLabel(query);
+  const normalizedQuery = query.normalize('NFKC').trim().replace(/\s+/g, ' ');
+  const normalizedQueryKey = normalizedLabel(query);
 
   useEffect(() => {
     if (!open) return;
@@ -31,7 +32,7 @@ export function SkillPicker({ value, onChange, multiple, label, allowCreate = fa
     setResults([]);
     setSearchState('loading');
     const timeout = window.setTimeout(() => {
-      searchSkills(query.trim(), controller.signal).then((items) => {
+      searchSkills(normalizedQuery, controller.signal).then((items) => {
         if (controller.signal.aborted) return;
         setResults(items);
         setActiveIndex(-1);
@@ -42,16 +43,16 @@ export function SkillPicker({ value, onChange, multiple, label, allowCreate = fa
           setSearchState('error');
         }
       });
-    }, query.trim() ? 250 : 0);
+    }, normalizedQuery ? 250 : 0);
 
     return () => {
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [query, open]);
+  }, [normalizedQuery, open]);
 
-  const exactMatch = results.some((skill) => normalizedLabel(skill.name) === normalizedQuery);
-  const canCreate = allowCreate && Boolean(normalizedQuery) && !exactMatch
+  const exactMatch = results.some((skill) => normalizedLabel(skill.name) === normalizedQueryKey);
+  const canCreate = allowCreate && Boolean(normalizedQueryKey) && !exactMatch
     && (searchState === 'empty' || searchState === 'results');
   const optionCount = results.length + Number(canCreate);
 
@@ -74,7 +75,7 @@ export function SkillPicker({ value, onChange, multiple, label, allowCreate = fa
     setCreating(true);
     setCreateError(false);
     try {
-      const skill = await createSkill(query.trim());
+      const skill = await createSkill(normalizedQuery);
       select(skill);
     } catch {
       setOpen(true);
@@ -189,7 +190,7 @@ export function SkillPicker({ value, onChange, multiple, label, allowCreate = fa
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => void addSkill()}
             >
-              {creating ? 'Добавляем…' : `＋ Добавить «${query.trim()}»`}
+              {creating ? 'Добавляем…' : `＋ Добавить «${normalizedQuery}»`}
             </li>
           ) : null}
         </ul>
