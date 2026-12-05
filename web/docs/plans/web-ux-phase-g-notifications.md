@@ -35,12 +35,12 @@
 
 **Interfaces:** Keep `getNotifications`, `getUnreadCount`, `markNotificationRead`, `markAllNotificationsRead`, and existing route destinations unchanged.
 
-- [ ] Update test `marks one notification read without a redundant status label`; assert action label “Отметить прочитанным”, successful mark-read API call, updated count/state, and absence of read-status “Прочитано”.
-- [ ] Extend test `opens chat from a new-match notification`; assert the existing `/chat/:matchId` destination is preserved.
-- [ ] Run `npm test -- src/pages/notifications/NotificationsPage.test.tsx` from `frontend/web/`; any confirmed display gap must fail before implementation.
-- [ ] Remove only the read-status span and rename the unread action to “Отметить прочитанным”; retain unread styling/count, mark-one/mark-all actions, all links, loading/errors, and API behavior. If already satisfied, record no code change.
-- [ ] Rerun the same test and `npm run build` from `frontend/web/`.
-- [ ] From `frontend/`, stage only the listed files and commit as `fix(web): clarify notification read actions`.
+- [x] Update test `marks one notification read without a redundant status label`; assert action label “Отметить прочитанным”, successful mark-read API call, updated count/state, and absence of read-status “Прочитано”.
+- [x] Extend test `opens chat from a new-match notification`; assert the existing `/chat/:matchId` destination is preserved.
+- [x] Run `npm test -- src/pages/notifications/NotificationsPage.test.tsx` from `frontend/web/`; any confirmed display gap must fail before implementation.
+- [x] Remove only the read-status span and rename the unread action to “Отметить прочитанным”; retain unread styling/count, mark-one/mark-all actions, all links, loading/errors, and API behavior. If already satisfied, record no code change.
+- [x] Rerun the same test and `npm run build` from `frontend/web/`.
+- [x] From `frontend/`, stage only the listed files and commit as `fix(web): clarify notification read actions`.
 
 **Acceptance:** Notifications remains available and works as before; read state has no redundant text label, and the unread action has a clear verb label.
 
