@@ -62,6 +62,7 @@ describe('AppLayout', () => {
     expect(within(sidebarNavigation).getByRole('link', { name: 'Feed' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Matches' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Chats' })).toHaveAttribute('href', '/chats');
     const notificationsLink = within(sidebarNavigation).getByRole('link', { name: 'Notifications' });
     expect(notificationsLink).toBeInTheDocument();
     expect(notificationsLink.querySelectorAll('.sidebar-icon path')).toHaveLength(2);

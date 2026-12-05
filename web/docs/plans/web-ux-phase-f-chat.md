@@ -36,16 +36,18 @@
 - Modify: `web/src/app/router.tsx`
 - Modify: `web/src/layouts/AppLayout/AppLayout.tsx` (Chats nav item and inline icon)
 - Modify: `web/src/styles/global.css`
+- Modify: `web/vite.config.ts` and `frontend/nginx.conf` (reserve only chat-service API/WebSocket paths; keep `/chats` and `/chat/:matchId` on the SPA)
 - Test: `web/src/app/router.test.tsx`, `web/src/layouts/AppLayout/AppLayout.test.tsx`, `web/src/shared/lib/api/chat-client.test.ts`
 
 **Interfaces:** Use `listConversations(signal?: AbortSignal)` from `web/src/shared/lib/api/chat-client.ts`. Inbox route is authenticated `/chats`; link to existing `/chat/:matchId` threads. Do not change chat client wire types.
 
-- [ ] Add router/nav tests `protects the chats inbox` and `adds Chats without removing existing navigation`; assert anonymous redirect, authenticated route, accessible name/active state, Notifications, and Favorites.
-- [ ] Add `ChatsPage.test.tsx` tests `shows loading, empty, and retry states`, `shows conversation context and unread count`, and `searches only inbox conversations`; assert no catalog API call.
-- [ ] Run `npm test -- src/pages/chats/ChatsPage.test.tsx src/shared/lib/api/chat-client.test.ts src/app/router.test.tsx src/layouts/AppLayout/AppLayout.test.tsx` from `frontend/web/`; new inbox assertions must fail before implementation.
-- [ ] Implement the protected inbox using `listConversations()`, register `/chats`, and add the Chats navigation icon/link.
-- [ ] Rerun the same tests and `npm run build` from `frontend/web/`; manually verify inbox loading, search, navigation, and responsive layout at 1440×1024, 768×1024, and 390×844.
-- [ ] From `frontend/`, stage only Task F1 files and commit as `feat(web): add chat inbox`.
+- [x] Add router/nav tests `protects the chats inbox` and `adds Chats without removing existing navigation`; assert anonymous redirect, authenticated route, accessible name/active state, Notifications, and Favorites.
+- [x] Add `ChatsPage.test.tsx` tests `shows loading, empty, and retry states`, `shows conversation context and unread count`, and `searches only inbox conversations`; assert no catalog API call.
+- [x] Run `npm test -- src/pages/chats/ChatsPage.test.tsx src/shared/lib/api/chat-client.test.ts src/app/router.test.tsx src/layouts/AppLayout/AppLayout.test.tsx` from `frontend/web/`; the new inbox and navigation assertions failed before implementation.
+- [x] Implement the protected inbox using `listConversations()`, register `/chats`, and add the Chats navigation icon/link.
+- [x] Restrict Vite and Nginx chat-service proxy matching to `/chat/ws` and `/chat/conversations…`, so direct loads and refreshes of `/chats` and `/chat/:matchId` reach the SPA.
+- [x] Rerun the same tests and `npm run build` from `frontend/web/`; manually verify inbox loading, search, navigation, and responsive layout at 1440×1024, 768×1024, and 390×844.
+- [x] From `frontend/`, stage only Task F1 files and commit as `feat(web): add chat inbox`.
 
 **Acceptance:** An authenticated user can navigate to `/chats`, search only inbox conversations, and open a conversation while Notifications and Favorites remain available.
 

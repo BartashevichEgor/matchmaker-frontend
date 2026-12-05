@@ -6,7 +6,8 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-      '/chat': { target: 'http://127.0.0.1:3000', changeOrigin: true, ws: true },
+      '/chat/ws': { target: 'http://127.0.0.1:3000', changeOrigin: true, ws: true },
+      '/chat/conversations': { target: 'http://127.0.0.1:3000', changeOrigin: true },
     },
   },
   test: {
