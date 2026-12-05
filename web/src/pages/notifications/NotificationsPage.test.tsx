@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
 import { NotificationsPage } from './NotificationsPage';
 
@@ -34,16 +34,29 @@ describe('NotificationsPage', () => {
     api.markAllNotificationsRead.mockResolvedValue({ message: 'Notifications marked as read.' });
   });
 
-  it('marks a notification read and links its match to chat', async () => {
+  it('marks one notification read without a redundant status label', async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><NotificationsPage /></MemoryRouter>);
 
     expect(await screen.findByText('API Platform')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Открыть чат' })).toHaveAttribute('href', '/chat/42');
-    await user.click(screen.getByRole('button', { name: 'Прочитано' }));
+    expect(screen.getByRole('button', { name: 'Прочитать все' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Отметить прочитанным' }));
 
     expect(api.markNotificationRead).toHaveBeenCalledWith(5);
-    expect(await screen.findByText('Прочитано')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Прочитать все' })).not.toBeInTheDocument());
+    expect(screen.queryByText('Прочитано')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Отметить прочитанным' })).not.toBeInTheDocument();
+  });
+
+  it('opens chat from a new-match notification', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><NotificationsPage /><LocationProbe /></MemoryRouter>);
+
+    const chatLink = await screen.findByRole('link', { name: 'Открыть чат' });
+    expect(chatLink).toHaveAttribute('href', '/chat/42');
+    await user.click(chatLink);
+    await waitFor(() => expect(screen.getByTestId('current-location')).toHaveTextContent('/chat/42'));
   });
 
   it('marks all visible notifications read', async () => {
@@ -52,7 +65,8 @@ describe('NotificationsPage', () => {
     await user.click(await screen.findByRole('button', { name: 'Прочитать все' }));
 
     expect(api.markAllNotificationsRead).toHaveBeenCalledOnce();
-    expect(await screen.findByText('Прочитано')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Прочитать все' })).not.toBeInTheDocument());
+    expect(screen.queryByText('Прочитано')).not.toBeInTheDocument();
   });
 
   it('shows an empty state when the user has no notifications', async () => {
@@ -85,3 +99,8 @@ describe('NotificationsPage', () => {
     expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();
   });
 });
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="current-location">{location.pathname}</output>;
+}
