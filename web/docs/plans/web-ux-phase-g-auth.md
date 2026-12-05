@@ -48,16 +48,16 @@
 
 **Interfaces:** Use existing `AuthContext.requestPasswordReset(email)` and `ResetPasswordInput`. Keep all route paths and backend request/response formats unchanged.
 
-- [ ] Add `auth-pages.test.tsx` test `validates reset email before calling the API`; assert malformed email does not call `requestPasswordReset`.
-- [ ] Add reset test `shows generic confirmation and code-entry action for a valid request`; assert email/code are absent from the URL and known/unknown valid addresses share the same success UI.
-- [ ] Add verification tests that registration navigates with email/mode in router state (not query/hash), code verification is the only confirmation UI, URL tokens are not consumed, and direct/refresh entry asks for email instead of silently blocking.
-- [ ] Add registration tests asserting neither intent is preselected, both choices are available, and submit remains disabled until one is selected.
-- [ ] Add `ResetPasswordPage.test.tsx` test `accepts email from route state and direct entry`; assert the code form works with safe in-memory/router state and with manually entered email.
-- [ ] Add Home/router tests `routes anonymous root to login after auth initialization` and `routes authenticated root to feed`; assert onboarding guard and 404 remain unchanged.
-- [ ] Run `npm test -- src/pages/auth-pages.test.tsx src/pages/verify-email/VerifyEmailPage.test.tsx src/pages/reset-password/ResetPasswordPage.test.tsx src/pages/home/HomePage.test.tsx src/app/router.test.tsx` from `frontend/web/`; new regression assertions must fail before implementation.
-- [ ] Implement verification state handoff/fallback, reset continuation, and root routing; do not reveal account existence or place personal data/tokens in URLs. Keep API payloads and backend routes unchanged.
-- [ ] Rerun the same tests and `npm run build` from `frontend/web/`; manually verify reset and root-route behavior locally.
-- [ ] From `frontend/`, stage only this task's files and commit as `feat(web): clarify auth entry and notices`.
+- [x] Add `auth-pages.test.tsx` test `validates reset email before calling the API`; assert malformed email does not call `requestPasswordReset`.
+- [x] Add reset test `shows generic confirmation and code-entry action for a valid request`; assert email/code are absent from the URL and known/unknown valid addresses share the same success UI.
+- [x] Add verification tests that registration navigates with email/mode in router state (not query/hash), code verification is the only confirmation UI, URL tokens are not consumed, and direct/refresh entry asks for email instead of silently blocking.
+- [x] Add registration tests asserting neither intent is preselected, both choices are available, and submit remains disabled until one is selected.
+- [x] Add `ResetPasswordPage.test.tsx` test `accepts email from route state and direct entry`; assert the code form works with safe in-memory/router state and with manually entered email.
+- [x] Add Home/router tests `routes anonymous root to login after auth initialization` and `routes authenticated root to feed`; assert onboarding guard and 404 remain unchanged.
+- [x] Run `npm test -- src/pages/auth-pages.test.tsx src/pages/verify-email/VerifyEmailPage.test.tsx src/pages/reset-password/ResetPasswordPage.test.tsx src/pages/home/HomePage.test.tsx src/app/router.test.tsx` from `frontend/web/`; new regression assertions must fail before implementation.
+- [x] Implement verification state handoff/fallback, reset continuation, and root routing; do not reveal account existence or place personal data/tokens in URLs. Keep API payloads and backend routes unchanged.
+- [x] Rerun the same tests and `npm run build` from `frontend/web/`; manually verify reset and root-route behavior locally.
+- [x] From `frontend/`, stage only this task's files and commit as `feat(web): clarify auth entry and notices`.
 
 **Acceptance:** Registration requires an explicit choice between the two existing intents, reaches code verification without putting email or tokens in the URL, and direct/refresh entry can proceed by entering email; reset requests continue to code entry without URL secrets and remain non-enumerating; root routing waits for auth initialization; 404 and onboarding remain unchanged.
 
