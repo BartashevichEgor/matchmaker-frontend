@@ -56,7 +56,7 @@ function parseResponse<T>(schema: z.ZodType<T>, value: unknown): T {
 }
 
 function chatBaseUrl() {
-  const url = new URL(CHAT_BASE_URL, window.location.href);
+  const url = new URL(CHAT_BASE_URL || '/', window.location.href);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash
     || (window.location.protocol === 'https:' && url.protocol !== 'https:')) {
     throw new ChatClientError(0, 'Небезопасная настройка адреса сервиса чата.');
