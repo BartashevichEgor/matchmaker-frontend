@@ -16,12 +16,12 @@ const NAV_ITEMS: NavItem[] = [
   { path: '/matches', label: 'Matches', displayLabel: 'Мэтчи', icon: 'matches', exact: true },
   { path: '/notifications', label: 'Notifications', displayLabel: 'Уведомления', icon: 'notifications', exact: true },
   { path: '/profile', label: 'Profile', displayLabel: 'Профиль', icon: 'profile' },
-  { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'projects', exact: true },
+  { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'favorites', exact: true },
 ];
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS;
 
-type SidebarIconName = 'feed' | 'projects' | 'profile' | 'matches' | 'notifications' | 'logout' | 'menu';
+type SidebarIconName = 'feed' | 'projects' | 'favorites' | 'profile' | 'matches' | 'notifications' | 'logout' | 'menu';
 
 function SidebarIcon({ name }: { name: SidebarIconName }) {
   const commonProps = {
@@ -33,6 +33,7 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
     'aria-hidden': true,
+    focusable: false,
   };
 
   switch (name) {
@@ -48,6 +49,12 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
         <svg {...commonProps}>
           <path d="M4.5 6.75A1.75 1.75 0 0 1 6.25 5h4l1.5 1.75h6A1.75 1.75 0 0 1 19.5 8.5v8.75A1.75 1.75 0 0 1 17.75 19h-11A1.75 1.75 0 0 1 5 17.25l-.5-10.5Z" />
           <path d="M5 9h14" />
+        </svg>
+      );
+    case 'favorites':
+      return (
+        <svg {...commonProps}>
+          <path d="M7 3.75h10A1.75 1.75 0 0 1 18.75 5.5v15L12 16.25l-6.75 4.25v-15A1.75 1.75 0 0 1 7 3.75Z" />
         </svg>
       );
     case 'profile':
