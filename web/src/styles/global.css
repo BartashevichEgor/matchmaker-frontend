@@ -201,31 +201,6 @@
   font-weight: 800;
 }
 
-.create-profile-education-options {
-  display: grid;
-  gap: 8px;
-  padding-top: 14px;
-}
-
-.create-profile-education-options button {
-  min-height: 42px;
-  padding: 0 12px;
-  color: var(--mm-red);
-  background: rgba(255, 248, 226, 0.72);
-  border: 1px solid var(--mm-outline);
-  border-radius: 10px;
-  font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.create-profile-education-options button.is-selected,
-.create-profile-education-options button:hover {
-  color: var(--mm-cream);
-  background: var(--mm-red);
-}
-
 .create-profile-actions {
   display: grid;
   grid-template-columns: 84px minmax(0, 1fr);
@@ -3197,9 +3172,6 @@ body {
 .create-profile-photo { display: flex; align-items: center; width: 100%; gap: 14px; padding: 0; color: var(--mm-ink); background: transparent; border: 0; text-align: left; cursor: pointer; }
 .create-profile-photo > span:last-child { display: grid; gap: 3px; }
 .create-profile-photo__avatar { display: grid; flex: 0 0 auto; width: 64px; height: 64px; place-items: center; border-radius: 50%; color: var(--mm-cream); background: var(--mm-muted); font-size: 1.2rem; font-weight: 800; }
-.create-profile-education-options { display: grid; gap: 8px; padding-top: 14px; }
-.create-profile-education-options button { min-height: 42px; padding: 0 12px; color: var(--mm-red); background: rgba(255, 248, 226, 0.72); border: 1px solid var(--mm-outline); border-radius: 10px; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
-.create-profile-education-options button.is-selected, .create-profile-education-options button:hover { color: var(--mm-cream); background: var(--mm-red); }
 .create-profile-actions { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; }
 .profile-card__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
 .profile-card__actions .profile-card__edit,
@@ -3315,23 +3287,6 @@ body {
 
 .create-profile-photo-about {
   margin-top: 14px;
-}
-
-.create-profile-education-fields {
-  display: grid;
-  gap: 14px;
-}
-
-.create-profile-course-fields {
-  display: grid;
-  gap: 14px;
-}
-
-.create-profile-section-help {
-  margin: 0 0 14px;
-  color: var(--mm-muted);
-  font-size: 0.72rem;
-  line-height: 1.35;
 }
 
 .catalog-filter__options {
