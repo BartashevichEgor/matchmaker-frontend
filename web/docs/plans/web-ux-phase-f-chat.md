@@ -63,14 +63,14 @@
 
 **Interfaces:** Preserve `/chat/:matchId`, `ChatMessage.sender_user_id`, and current REST/WebSocket request and response types. Compare sender IDs to the authenticated user ID; do not derive direction from display names or body content.
 
-- [ ] Add `ChatPage.test.tsx` test `aligns messages by authenticated sender ID`; assert current-user messages right and counterpart messages left regardless of display name/body.
-- [ ] Add test `keeps direct conversation access authorized` for an unauthorized response.
-- [ ] Add test `hides passive connected labels but keeps recovery actions`; assert the normal connected state omits “Чат по мэтчу”, “Подключено”, and “Непрочитанных 0”, while disconnected/retry/failure/delivery actions remain.
-- [ ] Run `npm test -- src/pages/chat/ChatPage.test.tsx src/shared/lib/api/chat-client.test.ts` from `frontend/web/`; new assertions for confirmed gaps must fail before implementation.
-- [ ] Align message bubbles using authenticated sender ID and remove only passive connected labels; retain message text rendering, history, send/receive, read receipts, retry, reconnect, and delivery states.
-- [ ] Rerun the same tests and `npm run build` from `frontend/web/`; manually verify both message directions and reconnect/retry at 1440×1024, 768×1024, and 390×844.
-- [ ] Review browser route/network state to confirm the access token appears in neither route nor WebSocket URL; do not record tokens in screenshots or logs.
-- [ ] From `frontend/`, stage only Task F2 files and commit as `fix(web): clarify chat conversation states`.
+- [x] Add `ChatPage.test.tsx` test `aligns messages by authenticated sender ID`; assert current-user messages right and counterpart messages left regardless of display name/body.
+- [x] Add test `keeps direct conversation access authorized` for an unauthorized response.
+- [x] Add test `hides passive connected labels but keeps recovery actions`; assert the normal connected state omits “Чат по мэтчу”, “Подключено”, and “Непрочитанных 0”, while disconnected/retry/failure/delivery actions remain.
+- [x] Run `npm test -- src/pages/chat/ChatPage.test.tsx src/shared/lib/api/chat-client.test.ts` from `frontend/web/`; new assertions for the confirmed gaps failed before implementation.
+- [x] Align message bubbles using authenticated sender ID and remove only passive connected labels; retain message text rendering, history, send/receive, read receipts, retry, reconnect, and delivery states.
+- [x] Rerun the same tests and `npm run build` from `frontend/web/`; manually verified both message directions, sending, reconnect/retry, and responsive layout at 1440×1024, 768×1024, and 390×844.
+- [x] Review browser route/network state to confirm the access token appears in neither route nor WebSocket URL; no token was recorded in screenshots or logs.
+- [x] From `frontend/`, stage only Task F2 files and commit as `fix(web): clarify chat conversation states`.
 
 **Acceptance:** Participants recognize message direction and actionable connection/delivery state; direct chat access and token handling remain secure.
 
