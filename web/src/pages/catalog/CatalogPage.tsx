@@ -197,10 +197,10 @@ export function CatalogPage() {
 
   if (!onboarding && state === 'loading') return <p role="status">Загружаем каталог…</p>;
   return <section className="catalog-page" aria-labelledby="catalog-title">
-    <div className="catalog-page__heading"><h1 id="catalog-title">{mode === 'projects' ? 'Найти проект' : 'Найти специалистов'}</h1><button className="catalog-page__filter-icon" type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>Фильтры</button></div>
+    <div className="catalog-page__heading"><h1 id="catalog-title">{mode === 'projects' ? 'Найти проект' : 'Найти специалистов'}</h1><button className="catalog-page__filter-icon" type="button" aria-expanded={filtersOpen} aria-controls="catalog-filters" onClick={() => setFiltersOpen((open) => !open)}><svg className="catalog-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10m-7 6h4" /><circle cx="8" cy="6" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="12" cy="18" r="1.5" /></svg><span>Фильтры</span></button></div>
     {showSwitcher ? <SegmentedTabs items={[{ value: 'projects', label: 'Проекты' }, { value: 'profiles', label: 'Специалисты' }]} value={mode} ariaLabel="Тип каталога" onChange={(nextMode) => { if (nextMode === mode) return; setState('loading'); setMode(nextMode); setProjectContextState(nextMode === 'profiles' ? 'loading' : 'ready'); setOffset(0); }} /> : null}
     <div className="catalog-layout">
-      <aside className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
+      <aside id="catalog-filters" className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
         <h2>Фильтры</h2>
         <Accordion className="catalog-filter__collapse" title="Роль" open={roleFilterOpen} onToggle={() => setRoleFilterOpen((open) => !open)}><select aria-label="Роль" value={roleId} onChange={(event) => applyFilter(() => setRoleId(event.target.value))}><option value="">Любая роль</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Accordion>
         <div className="catalog-filter__field"><SkillPicker value={selectedSkill ? [selectedSkill] : []} onChange={(items) => applyFilter(() => {

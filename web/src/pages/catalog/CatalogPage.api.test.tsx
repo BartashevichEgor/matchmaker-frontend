@@ -62,6 +62,18 @@ function json(body: unknown, status = 200) {
 describe('CatalogPage API integration', () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it('keeps the filter control labeled and renders its decorative icon', async () => {
+    stubApi({ onboarding: onboarding('developer', true, false), projects: [] });
+    render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+
+    const filterButton = await screen.findByRole('button', { name: 'Фильтры' });
+    expect(filterButton).toHaveAttribute('aria-expanded', 'false');
+    expect(filterButton).toHaveAttribute('aria-controls', 'catalog-filters');
+    expect(filterButton.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    await userEvent.setup().click(filterButton);
+    expect(filterButton).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('loads a project card and persists its favorite', async () => {
     const user = userEvent.setup();
     const fetchMock = stubApi({ projects: [{ id: 7, owner_id: 3, title: 'Matchmaker', description: 'Платформа для поиска команды.', status: 'open', created_at: '2026-11-20T10:00:00Z', updated_at: '2026-11-20T10:00:00Z', skills: [{ skill_id: 2, weight: 3 }], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' }] });
@@ -70,6 +82,8 @@ describe('CatalogPage API integration', () => {
     expect(screen.getByRole('link', { name: 'Подробнее' })).toHaveAttribute('href', '/projects/7');
     const card = screen.getByRole('article');
     expect(within(card).getByText('TypeScript')).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Пропустить проект Matchmaker' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Нравится проект Matchmaker' })).toBeInTheDocument();
     await waitFor(() => expect(within(card).getByRole('button', { name: 'Сохранить в избранное' })).toBeEnabled());
     await user.click(within(card).getByRole('button', { name: 'Сохранить в избранное' }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/favorites/project/7'), expect.objectContaining({ method: 'PUT' })));

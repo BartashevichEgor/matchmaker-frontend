@@ -194,7 +194,7 @@ describe('auth pages', () => {
     expect(document.querySelector('.auth-form__alert')).not.toBeInTheDocument();
   });
 
-  it('toggles password visibility', async () => {
+  it('toggles password visibility with an accessible name and state', async () => {
     const user = userEvent.setup();
 
     render(
@@ -210,11 +210,15 @@ describe('auth pages', () => {
 
     expect(showPasswordButtons).toHaveLength(2);
     expect(password).toHaveAttribute('type', 'password');
+    expect(showPasswordButtons[0]).toHaveAttribute('aria-pressed', 'false');
+    expect(showPasswordButtons[0]).toHaveAttribute('aria-controls', password.id);
 
     await user.click(showPasswordButtons[0]);
 
     expect(password).toHaveAttribute('type', 'text');
-    expect(screen.getAllByRole('button', { name: 'Скрыть пароль' })).toHaveLength(1);
+    const hidePasswordButtons = screen.getAllByRole('button', { name: 'Скрыть пароль' });
+    expect(hidePasswordButtons).toHaveLength(1);
+    expect(hidePasswordButtons[0]).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('registers a user and redirects to feed', async () => {
