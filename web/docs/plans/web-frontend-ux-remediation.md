@@ -129,18 +129,20 @@
 - Create: `docs/reports/web-ux-figma-audit/screenshots/`
 - Verify: Phases A–G and the local Docker workflow
 
-- [ ] Run `npm test` and `npm run build` from `frontend/web/`; record exact results and environment.
-- [ ] Prepare disposable local data with two accounts: one owner with an active published project and one developer with a published profile; verify email only through local Mailpit. Keep credentials out of the report/screenshots.
-- [ ] Inspect the Mailpit confirmation email and verify it presents the six-digit code without a confirmation link. If backend output still conflicts, document a separate backend handoff; do not change backend files from this web plan.
-- [ ] Manually verify desktop/tablet/mobile at 1440×1024, 768×1024, and 390×844 against the captured inventory and local Phase 0 baselines; do not open Figma. Save post-change screenshots for each in-scope route/state exercised below.
-- [ ] Exercise registration/verification; profile setup/photo/edit and role-picker guidance; profile ↔ project; project activate/deactivate; custom-skill filtering; Favorites open/remove; mutual like → match → authorized chat; inbox → conversation with both message directions; password reset → code entry; anonymous/authenticated `/`; and Notifications access/new-match chat navigation/mark-read with no redundant read-status text.
-- [ ] Check accessible icon names, keyboard focus/navigation, sticky-field reachability, and horizontal overflow at each applicable viewport.
-- [ ] Specifically check the mobile bottom navigation at 390×844: Phase B baseline showed Favorites wrapping to a second row; fix if still present and verify all navigation items stay on one intentional, usable layout. Phase C browser QA also found the fixed bar can cover SkillPicker results and project lifecycle buttons, intercepting clicks; verify and fix overlays/reachability on profile and project forms/details.
-- [ ] Record pass/fail/not-run, blockers, frame references, screenshot paths, and any unverified Figma states. Keep credentials and tokens out of screenshots and logs.
-- [ ] Review the final diff; leave the existing untracked `web/.playwright-cli/` data unstaged.
-- [ ] Commit only the acceptance report/screenshots after all acceptance checks pass.
+- [x] Run `npm test` and `npm run build` from `frontend/web/`; record exact results and environment.
+- [x] Prepare disposable local data with two accounts: one owner with an active published project and one developer with a published profile; verify email only through local Mailpit. Keep credentials out of the report/screenshots.
+- [x] Inspect the Mailpit confirmation email and verify it presents the six-digit code without a confirmation link. If backend output still conflicts, document a separate backend handoff; do not change backend files from this web plan.
+- [x] Manually verify desktop/tablet/mobile at 1440×1024, 768×1024, and 390×844 against the captured inventory and local Phase 0 baselines; do not open Figma. Save post-change screenshots for each in-scope route/state exercised below.
+- [x] Exercise registration/verification; profile setup/photo/edit and role-picker guidance; profile ↔ project; project activate/deactivate; custom-skill filtering; Favorites open/remove; mutual like → match → authorized chat; inbox → conversation with both message directions; password reset → code entry; anonymous/authenticated `/`; and Notifications access/new-match chat navigation/mark-read with no redundant read-status text.
+- [x] Check accessible icon names, keyboard focus/navigation, sticky-field reachability, and horizontal overflow at each applicable viewport.
+- [x] Specifically check the mobile bottom navigation at 390×844: Phase B baseline showed Favorites wrapping to a second row; fix if still present and verify all navigation items stay on one intentional, usable layout. Phase C browser QA also found the fixed bar can cover SkillPicker results and project lifecycle buttons, intercepting clicks; verify and fix overlays/reachability on profile and project forms/details.
+- [x] Record pass/fail/not-run, blockers, frame references, screenshot paths, and any unverified Figma states. Keep credentials and tokens out of screenshots and logs.
+- [x] Review the final diff; leave the existing untracked `web/.playwright-cli/` data unstaged.
+- [x] Commit only the acceptance report/screenshots after all acceptance checks pass.
 
 **Acceptance:** All listed flows pass or have a concrete blocker documented; no unverified Figma state is represented as visually confirmed.
+
+**Execution note:** All listed local workflows passed. Repeated route reloads briefly hit the isolated API's session-refresh rate limit; the visible retry action restored the session after the limit expired. The report explicitly records that a complete per-route screenshot at every viewport and unseen Figma siblings remain outside the evidence coverage.
 
 **Recovery:** Revert only the phase that introduced a regression. No backend migration, database reset, or deployment is part of this plan.
 ## Explicitly out of scope

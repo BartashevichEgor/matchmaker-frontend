@@ -1,10 +1,10 @@
-# Web UX Remediation — Phase 0 Acceptance Report
+# Web UX Remediation — Acceptance Report
 
-**Status:** Complete for captured Figma evidence and public local routes. This report does not claim full Figma frame coverage or authenticated workflow acceptance.
+**Status:** Phase 0 evidence audit and Phase H local workflow acceptance are documented. The captured Figma inventory remains a lower-bound record, not a claim of complete frame coverage.
 
-**Date:** 2026-12-05
+**Date:** 2026-12-06
 
-**Scope:** Read-only comparison of the existing web client, public route screenshots, and already captured Figma inventory. No Figma frames were reopened and no app source was changed.
+**Scope:** Captured Figma inventory, public route baseline, and authenticated local web workflow acceptance. No Figma frames were reopened. Phase H implementation fixes are committed separately; this report records their verification.
 
 ## Evidence boundary
 
@@ -63,3 +63,56 @@ The Phase G1 subplan now includes `RegisterPage`, `VerifyEmailPage`, and the int
 - [x] Left app source unchanged. Updated Phase 0/G1 planning notes to reflect the confirmed URL-data gap and code-only email requirement. Added ignore rules for generated `.playwright-cli/` and `output/playwright/` artifacts; the original `.playwright-cli/` files were preserved.
 
 **Not checked in Phase 0:** authenticated registration/API flows, profile/catalog/match/chat/notification screens, and backend integration. These require disposable local accounts/data and belong to Phase H.
+
+## Phase H — Cross-phase acceptance
+
+**Environment:** Windows local development workspace; web app served by the isolated Docker Compose project `matchmaker-acceptance` at `http://localhost:8080`; PostgreSQL, Redis, API, chat service, and Mailpit were healthy during acceptance. The pre-existing user Docker stack was not stopped or modified. Docker stack was left running for follow-up testing.
+
+**Build and test results:**
+
+- `npm test` — passed: 34 test files, 233 tests.
+- `npm run build` — passed: TypeScript build and Vite production build.
+- Production Docker frontend — rebuilt after the two Phase H fixes and reported healthy.
+- Browser console at the end of the workflow matrix had no errors before rapid route probing. Rapid hard navigation later exceeded the local API refresh limit; see “Test-environment side effect” below.
+
+**Manual workflow results:**
+
+- **Registration and verification — pass.** Two synthetic local accounts were registered with explicit account intent. Verification messages in Mailpit contained a six-digit code and no confirmation link; verification, sign-in, and onboarding completed. An intentionally invalid registration and invalid code produced expected API validation errors during manual exploration.
+- **Password reset — pass.** Known and unknown addresses received the same anti-enumeration response. The known local account received a code in Mailpit, completed reset, saw the success state, and signed in with the replacement password. Secrets and codes are omitted here and from screenshots.
+- **Profile and photo — pass.** Profile creation/edit, role and custom skill selection, circular crop preview, replacement, and deletion were exercised. The test profile photo was deleted after validating the flow.
+- **Project profile — pass.** Project creation with a custom skill, owner profile ↔ project navigation, and activate/deactivate controls were exercised. Mobile lifecycle action remained fully reachable after the layout fix.
+- **Catalog and Favorites — pass.** Single-card catalog behavior, lowercase custom-skill filtering with canonical suggestion, project filtering, like action, Favorites tabs, project detail navigation, and remove-from-favorites were exercised.
+- **Match and chat — pass after fix.** Mutual like created a match, authorized owner/specialist accounts opened the conversation, sent messages in both directions, and confirmed persistence and left/right alignment. The inbox showed the conversation and unread state. An unrelated owner was denied direct access to the chat. Access token was not placed in the route URL.
+- **Notifications — pass.** New-match notification showed project context and an open-chat action. Mark-read cleared the unread action/indicator.
+- **Home, 404, and responsive behavior — pass.** Anonymous `/` routes to login (previously captured in Phase G1); authenticated `/` routes to `/feed`; 404 renders its recovery action. Thirty combinations of 10 authenticated/public routes and 3 viewport sizes (390×844, 768×1024, 1440×1024) reported no horizontal overflow. At 390×844 all six mobile navigation links measured 47 px high and stayed in one row. Keyboard Tab reached the Catalog link with a visible focus outline. Project status control was rechecked after the mobile padding fix with a 9 px gap above the fixed navigation.
+- **Accessible names and sticky controls — pass for exercised states.** The accessible snapshot exposed names for all six mobile navigation links and key form/actions. Skill picker and project status reachability were manually checked at 390×844.
+
+**Fixes made during Phase H:**
+
+- Fixed same-origin chat API base resolution when Docker provides an empty `VITE_CHAT_API_URL`; nested `/chat/:id` had previously caused REST requests to resolve under the nested route and return the SPA document. Added a regression test in commit `60a2334`.
+- Increased mobile page bottom spacing so the project lifecycle button no longer touches/overlaps fixed mobile navigation. Commit `93d8c0c`.
+- These source changes were reviewed in two independent Ponytail Review + Security Best Practices passes each; both rounds were clean. No backend or iOS files changed.
+
+**Test-environment side effect:** During an additional matrix that hard-reloaded 30 routes across three viewports, the local session-refresh endpoint returned HTTP 429 with `Retry-After: 300`. The backend’s local policy is 60 refresh requests per client IP per 300 seconds. This was triggered during repeated test navigation, not during the completed user workflows. The page showed “Слишком много запросов. Попробуйте позже.” and a retry action. Redis inspection showed the limiter key had an expiry; no rate-limit state was deleted or bypassed. After expiry, clicking the retry action restored the authenticated `/feed`; the follow-up browser check showed the app content with no new console errors. The isolated stack stayed healthy.
+
+**Screenshots:** All Phase H images are synthetic local test data. The `before` status screenshot records the fixed overlap; the `fixed` screenshot records the post-fix state.
+
+| Route/state | Desktop | Tablet | Mobile |
+| --- | --- | --- | --- |
+| Login | [1440×1024](./screenshots/phase-h-login-1440x1024.png) | [768×1024](./screenshots/phase-h-login-768x1024.png) | [390×844](./screenshots/phase-h-login-390x844.png) |
+| Registration | [1440×1024](./screenshots/phase-h-register-1440x1024.png) | [768×1024](./screenshots/phase-h-register-768x1024.png) | [390×844](./screenshots/phase-h-register-390x844.png), [full form](./screenshots/phase-h-register-390x844-full.png) |
+| Email verification and password reset forms | — | — | [verification code](./screenshots/phase-h-verify-email-390x844.png), [request reset code](./screenshots/phase-h-forgot-password-390x844.png), [enter reset code](./screenshots/phase-h-reset-password-390x844.png) |
+| Project creation | [1440×1024](./screenshots/phase-h-project-create-1440x1024.png) | [768×1024](./screenshots/phase-h-project-create-768x1024.png) | [390×844](./screenshots/phase-h-project-create-390x844.png), [custom skill](./screenshots/phase-h/phase-h-project-form-custom-skill-390x844.png), [skill picker](./screenshots/phase-h-project-skillpicker-390x844.png) |
+| Profile | [1440×1024](./screenshots/phase-h-profile-1440x1024.png), [photo cropper](./screenshots/phase-h-photo-cropper-1440x1024.png) | [768×1024](./screenshots/phase-h-profile-768x1024.png) | [390×844](./screenshots/phase-h-profile-390x844.png) |
+| Project owner controls | — | — | [owner profile](./screenshots/phase-h-project-owner-390x844.png), [status before fix](./screenshots/phase-h-project-status-bottom-390x844.png), [status after fix](./screenshots/phase-h-project-status-bottom-390x844-fixed.png), [status at top](./screenshots/phase-h-project-status-top-390x844.png) |
+| Catalog | [1440×1024](./screenshots/phase-h-catalog-developer-1440x1024.png) | [768×1024](./screenshots/phase-h-catalog-developer-768x1024.png) | [390×844](./screenshots/phase-h-catalog-developer-390x844.png) |
+| Mutual match and matches | [mutual match](./screenshots/phase-h-mutual-match-1440x1024.png), [matches](./screenshots/phase-h-matches-1440x1024.png) | — | [matches](./screenshots/phase-h-matches-390x844.png) |
+| Chat | [owner conversation](./screenshots/phase-h-chat-owner-1440x1024.png), [inbox](./screenshots/phase-h-chats-1440x1024.png) | — | [owner conversation](./screenshots/phase-h-chat-owner-390x844.png), [incoming before reply](./screenshots/phase-h-chat-specialist-before-reply-390x844.png), [both directions](./screenshots/phase-h-chat-both-directions-390x844.png), [inbox](./screenshots/phase-h-chats-390x844.png) |
+| Favorites | [projects](./screenshots/phase-h-favorites-projects-1440x1024.png) | — | [projects](./screenshots/phase-h-favorites-projects-390x844.png) |
+| Project detail | [1440×1024](./screenshots/phase-h-project-detail-1440x1024.png) | — | [390×844](./screenshots/phase-h-project-detail-390x844.png) |
+| Notifications | [1440×1024](./screenshots/phase-h-notifications-1440x1024.png) | — | [390×844](./screenshots/phase-h-notifications-390x844.png) |
+| 404 | — | — | [390×844](./screenshots/phase-h-404-390x844.png) |
+
+**Unverified:** A full authenticated visual screenshot set for every route at every viewport was not captured; the 30-route matrix checked overflow, while screenshots above document the representative exercised states. Unseen Figma siblings remain unverified as stated in the evidence boundary. The independent user Docker stack was left untouched.
+
+**Phase H acceptance:** The listed user workflows and recovery from the test-induced refresh limit passed. Per-route screenshots at every viewport and unseen Figma siblings remain out of coverage; do not interpret the Phase H visual evidence as complete Figma frame coverage.
