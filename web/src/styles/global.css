@@ -1825,7 +1825,6 @@ a {
 }
 
 .catalog-match-notice,
-.match-card,
 .notification-card {
   display: flex;
   align-items: center;
@@ -1836,6 +1835,58 @@ a {
   border: 1px solid var(--mm-cream-deep);
   border-radius: 16px;
   background: var(--mm-cream-light);
+}
+
+.catalog-match-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.match-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 24px;
+  margin: 16px 0;
+  padding: 24px;
+  border: 1px solid var(--mm-cream-deep);
+  border-radius: 20px;
+  background: var(--mm-cream-light);
+  box-shadow: 0 10px 28px rgba(49, 14, 16, 0.08);
+}
+
+.match-card__main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.match-card__project > span {
+  color: var(--mm-muted);
+  font-size: 0.875rem;
+}
+
+.match-card__identity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.match-card__identity > div:last-child {
+  min-width: 0;
+}
+
+.match-card__identity p,
+.match-card__membership {
+  overflow-wrap: anywhere;
+}
+
+.match-card__actions {
+  display: flex;
+  align-items: center;
 }
 
 .catalog-match-notice p,
@@ -1883,11 +1934,21 @@ a {
 }
 
 @media (max-width: 700px) {
-  .match-card,
   .notification-card,
   .catalog-match-notice {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .match-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 18px;
+  }
+
+  .match-card__actions,
+  .match-card__actions .button {
+    width: 100%;
   }
 }
 
@@ -3486,5 +3547,16 @@ body {
 .create-profile-photo__remove { width: fit-content; padding: 0; color: var(--mm-ink); background: none; border: 0; text-align: left; text-decoration: underline; cursor: pointer; }
 .create-profile-photo__remove:disabled { cursor: wait; opacity: .6; }
 .create-profile-photo__button:has(input:disabled) { cursor: wait; opacity: .6; }
-.match-card__identity { display: flex; align-items: center; gap: 1rem; }
-.match-card__avatar { width: 4rem; height: 4rem; flex: 0 0 auto; overflow: hidden; border-radius: 50%; }
+.match-card__avatar {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border: 2px solid var(--mm-cream-deep);
+  border-radius: 50%;
+  color: var(--mm-cream);
+  background: var(--mm-wine-soft);
+  font-weight: 700;
+}

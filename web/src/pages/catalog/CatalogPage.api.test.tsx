@@ -199,6 +199,7 @@ describe('CatalogPage API integration', () => {
     await user.click(await screen.findByRole('button', { name: 'Нравится проект Matchmaker' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([input, init]) => String(input).includes('/projects/7/my-swipe') && init?.method === 'PUT' && init.body === JSON.stringify({ decision: 'like' }))).toBe(true));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Matchmaker' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'Перейти к мэтчам' })).not.toBeInTheDocument();
   });
 
   it('sends project-owner passes with the owned project context', async () => {
@@ -223,7 +224,13 @@ describe('CatalogPage API integration', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Нравится проект Matchmaker' }));
     expect(await screen.findByRole('status')).toHaveTextContent('Взаимная симпатия');
-    expect(screen.getByRole('link', { name: 'Перейти к мэтчам' })).toHaveAttribute('href', '/matches');
+    const matchesLink = screen.getByRole('link', { name: 'Перейти к мэтчам' });
+    expect(matchesLink).toHaveAttribute('href', '/matches');
+    expect(matchesLink).toHaveClass('button', 'button-primary');
+    const continueButton = screen.getByRole('button', { name: 'Продолжить каталог' });
+    continueButton.focus();
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.filter(([input]) => String(input).includes('/projects/7/my-swipe'))).toHaveLength(1);
   });
 

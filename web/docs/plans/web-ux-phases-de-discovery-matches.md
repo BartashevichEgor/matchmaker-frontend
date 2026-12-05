@@ -68,15 +68,15 @@
 
 **Interfaces:** Preserve existing swipe, match, join, and chat APIs. Keep `/chat/:matchId` authorization unchanged.
 
-- [ ] Add match tests `separates responses from mutual matches` and `renders empty, accepted, hidden, and undo states`; assert each state has its correct action and status.
-- [ ] Add a fixture test `labels specialist role separately from sought project roles`; use a specialist role/headline plus a project seeking a different role and assert “Frontend” has clear context.
-- [ ] Add match test `opens chat from a contextual mutual-match card`; assert both participants/project context, primary “Открыть чат”, and no “Принять участие” label on matched cards.
-- [ ] Add test `distinguishes sent response from confirmed membership`; assert dismissal is keyboard accessible and “Перейти к мэтчам” and “Продолжить каталог” are separately named and visually differentiated.
-- [ ] Run `npm test -- src/pages/catalog/CatalogPage.api.test.tsx src/pages/matches/MatchesPage.test.tsx` from `frontend/web/`; new regression assertions must fail before implementation.
-- [ ] Implement match labels, card hierarchy, and responsive actions from the captured inventory. Remove the confusing “Принять участие” match-card CTA as requested, keep “Открыть чат” as the matched-card action, and leave the join endpoint/authorization unchanged. Record that this leaves no web UI entry point for project membership; do not invent a replacement action or claim the membership flow is complete.
-- [ ] Rerun the same test command and `npm run build` from `frontend/web/`; manually verify the match flow at 1440×1024, 768×1024, and 390×844.
-- [ ] From `frontend/`, stage only this task's files and commit as `feat(web): clarify match cards`.
+- [x] Keep match UI within the backend `MatchRead` contract: it provides project title/kind and candidate identity/headline plus joined booleans; it does not provide project owner display name or sought role IDs. Do not add per-match project fetches or imply unsupported accepted/hidden/undo states.
+- [x] Add catalog tests asserting no mutual-match notice for `match: null`, a `/matches` link for a real match, and a keyboard-operable `Продолжить каталог` dismiss action.
+- [x] Add match tests for the empty state, joined status, and matched-card context; assert the candidate headline is labeled `Роль специалиста`, project title and candidate name are visible, and the only primary action is `Открыть чат`.
+- [x] Assert the matched card has no `Принять участие` button even when the candidate is eligible. Keep the backend membership endpoint unchanged; document that the web app has no project-join entry point after removing this CTA.
+- [x] Run `npm test -- --run src/pages/catalog/CatalogPage.api.test.tsx src/pages/matches/MatchesPage.test.tsx` from `frontend/web/`; new regression assertions failed before implementation.
+- [x] Implement clear project/candidate hierarchy, explicitly labeled candidate role, strong `Открыть чат` action, and responsive match feedback from the captured inventory. Remove the confusing `Принять участие` match-card CTA; leave join endpoint/authorization unchanged.
+- [x] Rerun the targeted tests, full `npm test -- --run`, and `npm run build` from `frontend/web/`; manually verify the match card and match feedback at 1440×1024, 768×1024, and 390×844 using a local intercepted MatchRead fixture because the current local account has no real matches.
+- [x] From `frontend/`, stage only this task's files and commit as `feat(web): clarify match cards`.
 
-**Acceptance:** Users understand how a mutual match happened, which person and project it concerns, what a response means, and how to continue to the authorized chat. The confusing join CTA is absent; the API remains unchanged, and the lack of a web membership entry point is explicitly documented.
+**Acceptance:** Users can distinguish a confirmed mutual match from a one-sided swipe, identify the project and specialist (including a clearly labeled specialist role), dismiss match feedback accessibly, and open the authorized chat. The confusing join CTA is absent; unsupported project-owner/role details are not invented, the API remains unchanged, and the lack of a web membership entry point is documented.
 
 **Rollback:** Revert only Phase E presentation changes; do not change backend match or membership APIs.

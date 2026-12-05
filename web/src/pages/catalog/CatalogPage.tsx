@@ -213,7 +213,7 @@ export function CatalogPage() {
         </Accordion>
       </aside>
       <div className="catalog-results"><h2>Подходят тебе</h2>
-        {matchNotice ? <div className="catalog-match-notice" role="status"><p>Взаимная симпатия с «{matchNotice.project.title}».</p><Link to="/matches">Перейти к мэтчам</Link><button type="button" aria-label="Закрыть уведомление о мэтче" onClick={() => setMatchNotice(null)}>Закрыть</button></div> : null}
+        {matchNotice ? <div className="catalog-match-notice" role="status"><p>Взаимная симпатия с «{matchNotice.project.title}».</p><div className="catalog-match-notice__actions"><Link className="button button-primary" to="/matches">Перейти к мэтчам</Link><button className="button button-secondary" type="button" onClick={() => setMatchNotice(null)}>Продолжить каталог</button></div></div> : null}
         {swipeError ? <p role="alert">{swipeError}</p> : null}
         {mode === 'profiles' && projectContextState === 'error' ? <div role="alert"><p>{projectContextError}</p><button className="button button-primary" type="button" onClick={() => setProjectContextRequest((value) => value + 1)}>Повторить</button></div> : null}
         {mode === 'profiles' && projectContextState === 'ready' && !myProject ? <p role="status">Добавьте карточку проекта, чтобы оценивать специалистов.</p> : null}
