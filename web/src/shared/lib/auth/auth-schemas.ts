@@ -13,6 +13,7 @@ export const credentialsSchema = z.object({
 
 export const registerInputSchema = credentialsSchema.extend({
   username: usernameSchema,
+  mode: z.enum(['developer', 'project'], { error: 'Выберите тип аккаунта' }),
 });
 
 export const registerFormSchema = registerInputSchema

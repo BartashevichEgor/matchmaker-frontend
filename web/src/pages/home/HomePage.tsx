@@ -7,7 +7,7 @@ export function HomePage() {
         <p className="section-badge">Matchmaker</p>
         <h1>Подбор проектов и людей для совместной работы</h1>
         <p>
-          Это стартовая страница MVP. Здесь будут вход, регистрация и переход к основным разделам приложения.
+          Создайте профиль или проект, просматривайте карточки и находите команду после взаимной симпатии.
         </p>
         <div className="hero-actions">
           <Link to="/login" className="button button-primary">

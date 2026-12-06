@@ -1,345 +1,231 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Accordion } from '../../shared/ui/Accordion';
-import { getProjects, type CatalogProject } from './projects-api';
+import { ApiClientError } from '../../shared/lib/api-client';
+import { getMyProject, getProfiles, getProjects, getRecommendedCandidates, getRecommendedProjects, getRoles, getSkills, type CatalogItem, type Project, type PublicProfile } from '../../shared/lib/api/cards-api';
+import { getOnboarding, type Onboarding } from '../../shared/lib/api/onboarding-api';
+import { getFavorites } from '../../shared/lib/api/favorites-api';
+import { NOTIFICATIONS_UPDATED_EVENT, swipeDeveloperToProject, swipeProjectToDeveloper, type MatchRead, type SwipeDecision } from '../../shared/lib/api/matching-api';
+import { SkillPicker } from '../../features/skills/ui/SkillPicker';
+import { SegmentedTabs } from '../../shared/ui/SegmentedTabs';
+import { DiscoveryCard } from '../../features/discovery-cards/ui/DiscoveryCard';
 
-type CatalogMode = 'specialists' | 'projects';
-
-const ROLE_FILTERS = [
-  'UI/UX-дизайнер',
-  'Frontend-разработчик',
-  'Backend-разработчик',
-  'Мобильный разработчик',
-  'Менеджер проекта',
-  'Аналитик',
-];
-
-const SKILL_FILTERS = [
-  'Figma',
-  'UX',
-  'UI',
-  'Python',
-  'Django',
-  'SQL',
-  'React',
-  'TypeScript',
-  'Mermaid',
-];
-
-function CrossIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-action-icon">
-      <path d="m7 7 10 10M17 7 7 17" />
-    </svg>
-  );
-}
-
-function HeartIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-action-icon">
-      <path d="M20.5 8.8c0 5.2-8.5 10.2-8.5 10.2S3.5 14 3.5 8.8A4.4 4.4 0 0 1 12 7.1a4.4 4.4 0 0 1 8.5 1.7Z" />
-    </svg>
-  );
-}
-
-function BookmarkIcon({ filled = false }: { filled?: boolean }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-bookmark-icon">
-      <path className={filled ? 'is-filled' : ''} d="M7 4.75A1.75 1.75 0 0 1 8.75 3h6.5A1.75 1.75 0 0 1 17 4.75V21l-5-3-5 3V4.75Z" />
-    </svg>
-  );
-}
-
-function FilterIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="catalog-filter-icon">
-      <path d="M4 7h16M4 17h16M9 7a2 2 0 1 0 0 0.01M15 17a2 2 0 1 0 0 0.01" />
-    </svg>
-  );
-}
-
-function FilterField({ label, placeholder }: { label: string; placeholder: string }) {
-  return (
-    <label className="catalog-filter__field">
-      <span>{label}</span>
-      <input placeholder={placeholder} />
-    </label>
-  );
-}
-
-function MultiSelectFilter({
-  title,
-  options,
-  selected,
-  open,
-  onToggle,
-  onChange,
-}: {
-  title: string;
-  options: string[];
-  selected: string[];
-  open: boolean;
-  onToggle: () => void;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Accordion
-      className="catalog-filter__collapse"
-      title={`${title}${selected.length ? ` · ${selected.length}` : ''}`}
-      open={open}
-      onToggle={onToggle}
-    >
-      <div className="catalog-filter__options" role="group" aria-label={title}>
-        {options.map((option) => (
-          <label className="catalog-filter__option" key={option}>
-            <input
-              type="checkbox"
-              checked={selected.includes(option)}
-              onChange={() => onChange(option)}
-            />
-            <span>{option}</span>
-          </label>
-        ))}
-      </div>
-    </Accordion>
-  );
-}
+type CatalogMode = 'profiles' | 'projects';
+const PAGE_SIZE = 20;
 
 export function CatalogPage() {
-  const [mode, setMode] = useState<CatalogMode>('specialists');
-  const [openFilters, setOpenFilters] = useState({ roles: false, skills: false, advanced: false });
-  const [selectedRoles, setSelectedRoles] = useState<string[]>([]);
-  const [selectedSkills, setSelectedSkills] = useState<string[]>([]);
-  const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
-  const [projects, setProjects] = useState<CatalogProject[]>([]);
-  const [projectsState, setProjectsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [projectsError, setProjectsError] = useState('');
-  const [projectsRequest, setProjectsRequest] = useState(0);
+  const navigate = useNavigate();
+  const [onboarding, setOnboarding] = useState<Onboarding | null>(null);
+  const [roles, setRoles] = useState<CatalogItem[]>([]);
+  const [skills, setSkills] = useState<CatalogItem[]>([]);
+  const [mode, setMode] = useState<CatalogMode>('projects');
+  const [profiles, setProfiles] = useState<PublicProfile[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [myProject, setMyProject] = useState<Project | null>(null);
+  const [projectContextState, setProjectContextState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [projectContextError, setProjectContextError] = useState('');
+  const [projectContextRequest, setProjectContextRequest] = useState(0);
+  const [savedProfiles, setSavedProfiles] = useState<number[]>([]);
+  const [savedProjects, setSavedProjects] = useState<number[]>([]);
+  const [favoritesState, setFavoritesState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [favoritesError, setFavoritesError] = useState('');
+  const [favoritesRequest, setFavoritesRequest] = useState(0);
+  const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [roleId, setRoleId] = useState('');
+  const [selectedSkill, setSelectedSkill] = useState<CatalogItem | null>(null);
+  const [workFormat, setWorkFormat] = useState<'' | 'remote' | 'hybrid' | 'onsite'>('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [roleFilterOpen, setRoleFilterOpen] = useState(false);
+  const [workFormatFilterOpen, setWorkFormatFilterOpen] = useState(false);
+  const [request, setRequest] = useState(0);
+  const [pendingSwipeKey, setPendingSwipeKey] = useState('');
+  const [swipeError, setSwipeError] = useState('');
+  const [actedCards, setActedCards] = useState<Set<string>>(() => new Set());
+  const [matchNotice, setMatchNotice] = useState<MatchRead | null>(null);
+  const shownMatchIds = useRef(new Set<number>());
 
   useEffect(() => {
-    if (mode !== 'projects') return;
-
     const controller = new AbortController();
-    setProjectsState('loading');
-    setProjectsError('');
-
-    getProjects(controller.signal)
-      .then((nextProjects) => {
-        setProjects(nextProjects);
-        setProjectsState('ready');
+    Promise.all([getOnboarding(controller.signal), getRoles(controller.signal), getSkills(controller.signal)])
+      .then(([setup, roleItems, skillItems]) => {
+        setOnboarding(setup); setRoles(roleItems); setSkills(skillItems);
+        const initialMode = setup.mode === 'developer' ? 'projects' : 'profiles';
+        setMode(initialMode);
+        setProjectContextState(initialMode === 'profiles' ? 'loading' : 'ready');
       })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) return;
-        setProjectsState('error');
-        setProjectsError(error instanceof Error ? error.message : 'Не удалось загрузить проекты.');
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить каталог.'); setState('error'); }
       });
-
     return () => controller.abort();
-  }, [mode, projectsRequest]);
+  }, []);
 
-  const toggleSelected = (value: string, selected: string[], setSelected: (next: string[]) => void) => {
-    setSelected(selected.includes(value) ? selected.filter((item) => item !== value) : [...selected, value]);
+  const canBrowseProfiles = !!onboarding?.project.complete;
+  const canBrowseProjects = !!onboarding?.profile.complete;
+  const showSwitcher = canBrowseProfiles && canBrowseProjects;
+
+  useEffect(() => {
+    if (!onboarding || mode !== 'profiles') {
+      setMyProject(null);
+      setProjectContextState('ready');
+      setProjectContextError('');
+      return;
+    }
+    const controller = new AbortController();
+    setProjectContextState('loading');
+    setProjectContextError('');
+    getMyProject(controller.signal).then((project) => {
+      setMyProject(project);
+      setProjectContextState('ready');
+    }).catch((reason: unknown) => {
+      if (!controller.signal.aborted) {
+        setProjectContextError(reason instanceof ApiClientError ? reason.message : 'Не удалось проверить карточку проекта.');
+        setProjectContextState('error');
+      }
+    });
+    return () => controller.abort();
+  }, [onboarding, mode, projectContextRequest]);
+
+  useEffect(() => {
+    if (!onboarding) return;
+    if ((mode === 'profiles' && !canBrowseProfiles) || (mode === 'projects' && !canBrowseProjects)) return;
+    const controller = new AbortController();
+    setFavoritesState('loading'); setFavoritesError('');
+    const loadIds = async () => {
+      const ids: number[] = [];
+      for (let offset = 0; ; offset += 100) {
+        if (mode === 'projects') {
+          const page = await getFavorites('project', offset, 100, controller.signal);
+          ids.push(...page.map((item) => item.id));
+          if (page.length < 100) break;
+        } else {
+          const page = await getFavorites('profile', offset, 100, controller.signal);
+          ids.push(...page.map((item) => item.user_id));
+          if (page.length < 100) break;
+        }
+      }
+      return ids;
+    };
+    loadIds().then((ids) => {
+      if (mode === 'projects') setSavedProjects(ids); else setSavedProfiles(ids);
+      setFavoritesState('ready');
+    }).catch((reason: unknown) => {
+      if (!controller.signal.aborted) {
+        setFavoritesError(reason instanceof Error ? reason.message : 'Не удалось загрузить избранное.');
+        setFavoritesState('error');
+      }
+    });
+    return () => controller.abort();
+  }, [onboarding, mode, canBrowseProfiles, canBrowseProjects, favoritesRequest]);
+
+  useEffect(() => {
+    if (!onboarding) return;
+    if ((mode === 'profiles' && !canBrowseProfiles) || (mode === 'projects' && !canBrowseProjects)) return;
+    if (mode === 'profiles' && projectContextState === 'loading') return;
+    const controller = new AbortController();
+    setState('loading'); setError('');
+    const filters = { role_id: roleId ? Number(roleId) : undefined, skill_id: selectedSkill?.id, work_format: workFormat || undefined, offset, limit: PAGE_SIZE };
+    const load: Promise<Project[] | PublicProfile[]> = mode === 'projects'
+      ? getRecommendedProjects(filters, controller.signal).then((page) => page.map(({ project }) => project))
+      : myProject?.status === 'open' && myProject.visibility === 'published'
+        ? getRecommendedCandidates(myProject.id, filters, controller.signal).then((page) => page.map(({ profile }) => profile))
+        : getProfiles(filters, controller.signal);
+    load.then((cards) => {
+      if (mode === 'projects') setProjects(cards as Project[]);
+      else setProfiles(cards as PublicProfile[]);
+      setHasMore(cards.length === PAGE_SIZE); setState('ready');
+    }).catch((reason: unknown) => {
+      if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить каталог.'); setState('error'); }
+    });
+    return () => controller.abort();
+  }, [onboarding, mode, canBrowseProfiles, canBrowseProjects, projectContextState, myProject, offset, roleId, selectedSkill, workFormat, request]);
+
+  const setSaved = (kind: 'profile' | 'project', id: number, value: boolean) => {
+    const update = (items: number[]) => value ? [...new Set([...items, id])] : items.filter((item) => item !== id);
+    if (kind === 'profile') setSavedProfiles(update); else setSavedProjects(update);
+  };
+  const applyFilter = (update: () => void) => { setState('loading'); setOffset(0); update(); };
+
+  const swipe = async (kind: 'profile' | 'project', id: number, decision: SwipeDecision) => {
+    const key = `${kind}:${id}`;
+    setPendingSwipeKey(key);
+    setSwipeError('');
+    try {
+      let result: Awaited<ReturnType<typeof swipeDeveloperToProject>>;
+      if (kind === 'project') result = await swipeDeveloperToProject(id, decision);
+      else if (myProject) result = await swipeProjectToDeveloper(myProject.id, id, decision);
+      else throw new ApiClientError(409, 'Добавьте карточку проекта, чтобы оценивать специалистов.');
+      setActedCards((current) => new Set(current).add(key));
+      if (result.match && !shownMatchIds.current.has(result.match.id)) {
+        shownMatchIds.current.add(result.match.id);
+        setMatchNotice(result.match);
+        window.dispatchEvent(new Event(NOTIFICATIONS_UPDATED_EVENT));
+      }
+      // The acted ID is skipped in the current page; pagination advances only when that page is exhausted.
+    } catch (reason) {
+      const status = reason instanceof ApiClientError ? reason.status : 0;
+      if (status === 401) {
+        navigate('/login', { replace: true });
+        return;
+      }
+      setSwipeError(status === 403 ? 'У вас нет доступа к этому действию.'
+        : status === 409 ? 'Карточка проекта больше не принимает отклики или действие уже завершено.'
+          : status === 422 ? 'Эту карточку нельзя оценить из текущего аккаунта.'
+            : status === 429 ? 'Слишком много действий. Попробуйте чуть позже.'
+              : reason instanceof ApiClientError ? reason.message : 'Не удалось отправить действие. Попробуйте ещё раз.');
+    } finally {
+      setPendingSwipeKey('');
+    }
   };
 
-  const matchesFilters = (role: string, skills: string[]) => {
-    const roleMatches = selectedRoles.length === 0 || selectedRoles.includes(role);
-    const skillMatches = selectedSkills.length === 0 || selectedSkills.some((skill) => skills.includes(skill));
-    return roleMatches && skillMatches;
-  };
+  const projectActionDisabled = projectContextState !== 'ready' || !myProject || myProject.status !== 'open' || myProject.visibility !== 'published';
+  const visibleProjects = projects.filter((project) => !actedCards.has(`project:${project.id}`));
+  const visibleProfiles = profiles.filter((profile) => !actedCards.has(`profile:${profile.user_id}`));
+  const currentProject = visibleProjects[0];
+  const currentProfile = visibleProfiles[0];
 
-  const hasMatchingSpecialist = matchesFilters('Backend-разработчик', ['Python', 'Django', 'SQL']);
+  useEffect(() => {
+    if (state !== 'ready' || !hasMore) return;
+    const hasUnseen = mode === 'projects' ? currentProject !== undefined : currentProfile !== undefined;
+    if (!hasUnseen) {
+      setState('loading');
+      setOffset((current) => current + PAGE_SIZE);
+    }
+  }, [state, hasMore, mode, currentProject, currentProfile]);
 
-  const filterControls = (
-    <>
-      <MultiSelectFilter
-        title="Роли"
-        options={ROLE_FILTERS}
-        selected={selectedRoles}
-        open={openFilters.roles}
-        onToggle={() => setOpenFilters((current) => ({ ...current, roles: !current.roles }))}
-        onChange={(value) => toggleSelected(value, selectedRoles, setSelectedRoles)}
-      />
-      <MultiSelectFilter
-        title="Навыки"
-        options={SKILL_FILTERS}
-        selected={selectedSkills}
-        open={openFilters.skills}
-        onToggle={() => setOpenFilters((current) => ({ ...current, skills: !current.skills }))}
-        onChange={(value) => toggleSelected(value, selectedSkills, setSelectedSkills)}
-      />
-      <Accordion
-        className="catalog-filter__collapse"
-        title="Дополнительно"
-        open={openFilters.advanced}
-        onToggle={() => setOpenFilters((current) => ({ ...current, advanced: !current.advanced }))}
-      >
-        <div className="catalog-filter__advanced">
-          <FilterField label="Опыт" placeholder="От 1 года" />
-          <FilterField label="Формат работы" placeholder="Удалённо или гибридно" />
-        </div>
-      </Accordion>
-    </>
-  );
-
-  return (
-    <section className="catalog-page" aria-labelledby="catalog-title">
-      <div className="catalog-page__heading">
-        <h1 id="catalog-title" aria-label="Лента — Каталог">Каталог</h1>
-        <button
-          className="catalog-page__filter-icon"
-          type="button"
-          aria-label="Открыть фильтры"
-          aria-expanded={isMobileFiltersOpen}
-          onClick={() => setIsMobileFiltersOpen((isOpen) => !isOpen)}
-        >
-          <FilterIcon />
-        </button>
+  if (!onboarding && state === 'loading') return <p role="status">Загружаем каталог…</p>;
+  return <section className="catalog-page" aria-labelledby="catalog-title">
+    <div className="catalog-page__heading"><h1 id="catalog-title">{mode === 'projects' ? 'Найти проект' : 'Найти специалистов'}</h1><button className="catalog-page__filter-icon" type="button" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>Фильтры</button></div>
+    {showSwitcher ? <SegmentedTabs items={[{ value: 'projects', label: 'Проекты' }, { value: 'profiles', label: 'Специалисты' }]} value={mode} ariaLabel="Тип каталога" onChange={(nextMode) => { if (nextMode === mode) return; setState('loading'); setMode(nextMode); setProjectContextState(nextMode === 'profiles' ? 'loading' : 'ready'); setOffset(0); }} /> : null}
+    <div className="catalog-layout">
+      <aside className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
+        <h2>Фильтры</h2>
+        <Accordion className="catalog-filter__collapse" title="Роль" open={roleFilterOpen} onToggle={() => setRoleFilterOpen((open) => !open)}><select aria-label="Роль" value={roleId} onChange={(event) => applyFilter(() => setRoleId(event.target.value))}><option value="">Любая роль</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Accordion>
+        <div className="catalog-filter__field"><SkillPicker value={selectedSkill ? [selectedSkill] : []} onChange={(items) => applyFilter(() => {
+          const nextSkill = items[0] ?? null;
+          setSelectedSkill(nextSkill);
+          if (nextSkill) setSkills((current) => current.some((skill) => skill.id === nextSkill.id) ? current : [...current, nextSkill]);
+        })} multiple={false} label="Навык" allowCreate={false} /></div>
+        <Accordion className="catalog-filter__collapse" title="Формат работы" open={workFormatFilterOpen} onToggle={() => setWorkFormatFilterOpen((open) => !open)}>
+          <label className="catalog-filter__field"><span>Формат работы</span><select aria-label="Формат работы" value={workFormat} onChange={(event) => applyFilter(() => setWorkFormat(event.target.value as typeof workFormat))}><option value="">Любой</option><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
+        </Accordion>
+      </aside>
+      <div className="catalog-results"><h2>Подходят тебе</h2>
+        {matchNotice ? <div className="catalog-match-notice" role="status"><p>Взаимная симпатия с «{matchNotice.project.title}».</p><Link to="/matches">Перейти к мэтчам</Link><button type="button" aria-label="Закрыть уведомление о мэтче" onClick={() => setMatchNotice(null)}>Закрыть</button></div> : null}
+        {swipeError ? <p role="alert">{swipeError}</p> : null}
+        {mode === 'profiles' && projectContextState === 'error' ? <div role="alert"><p>{projectContextError}</p><button className="button button-primary" type="button" onClick={() => setProjectContextRequest((value) => value + 1)}>Повторить</button></div> : null}
+        {mode === 'profiles' && projectContextState === 'ready' && !myProject ? <p role="status">Добавьте карточку проекта, чтобы оценивать специалистов.</p> : null}
+        {mode === 'profiles' && myProject && (myProject.status !== 'open' || myProject.visibility !== 'published') ? <p role="status">Откройте и опубликуйте карточку проекта, чтобы оценивать специалистов.</p> : null}
+        {favoritesState === 'error' ? <div role="alert"><p>Не удалось загрузить состояние избранного: {favoritesError}</p><button className="button button-primary" type="button" onClick={() => setFavoritesRequest((value) => value + 1)}>Повторить</button></div> : null}
+        {state === 'loading' ? <p role="status">Загружаем каталог…</p> : null}
+        {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRequest((value) => value + 1)}>Повторить</button></div> : null}
+        {state === 'ready' && mode === 'projects' && !currentProject ? <p>{offset === 0 ? 'В каталоге пока нет проектов.' : 'По выбранным фильтрам больше нет проектов.'}</p> : null}
+        {state === 'ready' && mode === 'profiles' && !currentProfile ? <p>{offset === 0 ? 'По выбранным фильтрам специалистов нет.' : 'По выбранным фильтрам больше нет специалистов.'}</p> : null}
+        {state === 'ready' && mode === 'projects' && currentProject ? <DiscoveryCard key={currentProject.id} kind="project" card={currentProject} roles={roles} skills={skills} saved={savedProjects.includes(currentProject.id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `project:${currentProject.id}`} swipeDisabled={currentProject.status !== 'open' || currentProject.visibility !== 'published' || Boolean(pendingSwipeKey)} returnTo="/feed" onSwipe={(decision) => void swipe('project', currentProject.id, decision)} onFavorite={(value) => setSaved('project', currentProject.id, value)} /> : null}
+        {state === 'ready' && mode === 'profiles' && currentProfile ? <DiscoveryCard key={currentProfile.user_id} kind="profile" card={currentProfile} roles={roles} skills={skills} saved={savedProfiles.includes(currentProfile.user_id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `profile:${currentProfile.user_id}`} swipeDisabled={projectActionDisabled || Boolean(pendingSwipeKey)} returnTo="/feed" onSwipe={(decision) => void swipe('profile', currentProfile.user_id, decision)} onFavorite={(value) => setSaved('profile', currentProfile.user_id, value)} /> : null}
       </div>
-
-      <div className="catalog-layout">
-        <aside className={`catalog-filter${isMobileFiltersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
-          <h2>Фильтры</h2>
-          {filterControls}
-          <button className="button button-primary catalog-filter__submit" type="button">
-            Применить
-          </button>
-        </aside>
-
-        <div className="catalog-results">
-          <h2>Подходят тебе</h2>
-          <div className="catalog-switcher" role="tablist" aria-label="Тип каталога">
-            <button
-              className={mode === 'projects' ? 'catalog-switcher__tab catalog-switcher__tab--active' : 'catalog-switcher__tab'}
-              type="button"
-              role="tab"
-              aria-selected={mode === 'projects'}
-              onClick={() => setMode('projects')}
-            >
-              Проекты
-            </button>
-            <button
-              className={mode === 'specialists' ? 'catalog-switcher__tab catalog-switcher__tab--active' : 'catalog-switcher__tab'}
-              type="button"
-              role="tab"
-              aria-selected={mode === 'specialists'}
-              onClick={() => setMode('specialists')}
-            >
-              Специалисты
-            </button>
-          </div>
-
-          {mode === 'specialists' && (hasMatchingSpecialist ? <SpecialistCard /> : (
-            <p className="catalog-results__empty">По выбранным фильтрам ничего не найдено.</p>
-          ))}
-
-          {mode === 'projects' && projectsState === 'loading' && (
-            <p className="catalog-results__empty" role="status">Загружаем проекты…</p>
-          )}
-
-          {mode === 'projects' && projectsState === 'error' && (
-            <div className="catalog-results__empty" role="alert">
-              <p>Не удалось загрузить каталог: {projectsError}</p>
-              <button className="button button-primary" type="button" onClick={() => setProjectsRequest((request) => request + 1)}>
-                Повторить
-              </button>
-            </div>
-          )}
-
-          {mode === 'projects' && projectsState === 'ready' && projects.length === 0 && (
-            <p className="catalog-results__empty">В каталоге пока нет проектов.</p>
-          )}
-
-          {mode === 'projects' && projectsState === 'ready' && projects.map((project) => (
-            <ProjectCard key={project.id} project={project} />
-          ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function SpecialistCard() {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-
-  return (
-    <article className="catalog-card catalog-card--specialist">
-      <div className="catalog-card__cover catalog-card__cover--portrait">
-        <span className="catalog-card__match">87% совпадение</span>
-        <span className="catalog-card__initials">АК</span>
-      </div>
-      <div className="catalog-card__title-row">
-        <h3>Алексей Ковалёв</h3>
-        <button className={`catalog-card__bookmark${isSaved ? ' is-saved' : ''}`} type="button" aria-label={isSaved ? 'Убрать из избранного' : 'Сохранить в избранное'} aria-pressed={isSaved} onClick={() => setIsSaved((saved) => !saved)}>
-          <BookmarkIcon filled={isSaved} />
-        </button>
-      </div>
-      <p className="catalog-card__role">Backend-разработчик</p>
-      <div className="catalog-card__chips">
-        <span>Python</span><span>Django</span><span>SQL</span>
-      </div>
-      <p className="catalog-card__description">Люблю чистый код. Ищу команду для полезного проекта.</p>
-      <Accordion
-        className="catalog-card__accordion"
-        title="О себе"
-        open={isExpanded}
-        onToggle={() => setIsExpanded((isOpen) => !isOpen)}
-      >
-        <div className="catalog-card__accordion-details">
-          <p><strong>Опыт:</strong> 3 года в backend-разработке и командных проектах.</p>
-          <p><strong>GitHub:</strong> github.com/alexey-k</p>
-        </div>
-      </Accordion>
-      <CatalogActions />
-    </article>
-  );
-}
-
-function ProjectCard({ project }: { project: CatalogProject }) {
-  const [isExpanded, setIsExpanded] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-
-  return (
-    <article className="catalog-card catalog-card--project">
-      <div className="catalog-card__cover catalog-card__cover--project">
-        <strong>{project.title}</strong>
-        <span>{project.status === 'open' ? 'Открыт для участников' : `Статус: ${project.status}`}</span>
-      </div>
-      <div className="catalog-card__title-row">
-        <h3>{project.title}</h3>
-        <button className={`catalog-card__bookmark${isSaved ? ' is-saved' : ''}`} type="button" aria-label={isSaved ? 'Убрать из избранного' : 'Сохранить в избранное'} aria-pressed={isSaved} onClick={() => setIsSaved((saved) => !saved)}>
-          <BookmarkIcon filled={isSaved} />
-        </button>
-      </div>
-      <p className="catalog-card__role">{project.role_ids.length ? `Ищем специалистов: ${project.role_ids.map((roleId) => `роль #${roleId}`).join(', ')}` : 'Ищем участников в команду'}</p>
-      <div className="catalog-card__chips">
-        {project.skills.length ? project.skills.map((skill) => <span key={skill.skill_id}>Навык #{skill.skill_id}</span>) : <span>Навыки не указаны</span>}
-      </div>
-      <p className="catalog-card__description">{project.description || 'Описание проекта пока не добавлено.'}</p>
-      <Accordion
-        className="catalog-card__accordion"
-        title="Описание проекта"
-        open={isExpanded}
-        onToggle={() => setIsExpanded((isOpen) => !isOpen)}
-      >
-        <div className="catalog-card__accordion-details">
-          <p><strong>Статус:</strong> {project.status}</p>
-          <p><strong>Дата создания:</strong> {new Date(project.created_at).toLocaleDateString('ru-RU')}</p>
-        </div>
-      </Accordion>
-      <CatalogActions />
-    </article>
-  );
-}
-
-function CatalogActions() {
-  return (
-    <div className="catalog-card__actions">
-      <button className="catalog-card__action catalog-card__action--reject" type="button" aria-label="Пропустить">
-        <CrossIcon />
-      </button>
-      <button className="catalog-card__action catalog-card__action--like" type="button" aria-label="Добавить в избранное">
-        <HeartIcon />
-      </button>
     </div>
-  );
+  </section>;
 }

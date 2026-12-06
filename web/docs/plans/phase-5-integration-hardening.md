@@ -40,11 +40,11 @@
 - Consumes: Web Phases 1–4 clients and backend error/rate-limit contracts.
 - Produces: one request layer with request IDs, credentials, timeout, one refresh retry and structured `ApiError`.
 
-- [ ] Step 1: Add failing tests for offline, one refresh retry, refresh cleanup, 403/404/409/429 mapping and `Retry-After`.
-- [ ] Step 2: Make App production wiring use only `apiAuthService`; retain mock service only in tests.
-- [ ] Step 3: Add abort/timeout handling and safe request logging.
-- [ ] Step 4: Verify no access/refresh token persistence outside approved memory/cookie behavior.
-- [ ] Step 5: Run Vitest/TypeScript build and commit `refactor: standardize web API wiring`.
+- [x] Step 1: Add failing tests for offline, one refresh retry, refresh cleanup, 403/404/409/429 mapping and `Retry-After`.
+- [x] Step 2: Make App production wiring use only `apiAuthService`; retain mock service only in tests.
+- [x] Step 3: Add abort/timeout handling and safe request logging.
+- [x] Step 4: Verify no access/refresh token persistence outside approved memory/cookie behavior.
+- [x] Step 5: Run Vitest/TypeScript build and commit `refactor: standardize web API wiring`.
 
 ### Task 2: Complete routes and screens
 
@@ -63,11 +63,11 @@
 - Consumes: Web Phases 1–4 routes and API clients.
 - Produces: complete `/feed`, `/projects`, `/profile`, `/matches`, `/notifications` and `/chat/:matchId` flows.
 
-- [ ] Step 1: Add route tests for onboarding redirect, unauthorized redirect, empty catalog, match detail, notifications and chat.
-- [ ] Step 2: Remove static cards, local favorites, local matches and chat placeholders from production paths.
-- [ ] Step 3: Ensure mode gating and one-project manage state are consistent across navigation and refresh.
-- [ ] Step 4: Add accessible keyboard/focus/aria behavior to card, match, notification and chat actions.
-- [ ] Step 5: Run web tests and commit `feat: complete web product routes`.
+- [x] Step 1: Add route tests for onboarding redirect, unauthorized redirect, empty catalog, match detail, notifications and chat.
+- [x] Step 2: Remove static cards, local favorites, local matches and chat placeholders from production paths.
+- [x] Step 3: Ensure mode gating and one-project manage state are consistent across navigation and refresh.
+- [x] Step 4: Add accessible keyboard/focus/aria behavior to card, match, notification and chat actions.
+- [x] Step 5: Run web tests and commit `feat: complete web product routes`.
 
 ### Task 3: Run web acceptance and handoff
 
@@ -81,12 +81,12 @@
 - Consumes: Backend acceptance checklist and Web Phases 1–4.
 - Produces: web release checklist and acceptance report inputs.
 
-- [ ] Step 1: Run Vitest, TypeScript check and production build.
-- [ ] Step 2: Run two-account flow: developer registration, project registration, Mailpit verification, setup, login-to-main behavior and optional second-card setup.
-- [ ] Step 3: Verify one project per account, valid developer↔project match, notifications, chat and unread state.
-- [ ] Step 4: Verify no developer↔developer/project↔project UI actions exist.
-- [ ] Step 5: Search for mock imports, backend monorepo paths and token-bearing URLs.
-- [ ] Step 6: Document environment variables and known skips; send results to backend/iOS owners and commit `docs: complete web acceptance handoff`.
+- [x] Step 1: Run Vitest, TypeScript check and production build.
+- [x] Step 2: Run two-account flow: developer registration, project registration, Mailpit verification, setup, login-to-main behavior and optional second-card setup.
+- [x] Step 3: Verify one project per account, valid developer↔project match, notifications, chat and unread state.
+- [x] Step 4: Verify no developer↔developer/project↔project UI actions exist.
+- [x] Step 5: Search for mock imports, backend monorepo paths and token-bearing URLs.
+- [ ] Step 6: Document environment variables and known skips; send results to backend/iOS owners and commit `docs: complete web acceptance handoff`. Local setup and acceptance results are documented in `README.md`; external handoff remains pending because this session is not authorized to message other owners.
 
 ## Exit Criteria
 

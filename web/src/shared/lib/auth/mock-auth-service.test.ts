@@ -12,21 +12,24 @@ describe('mockAuthService', () => {
       username: 'Test User',
       email: 'Test@Example.com',
       password: 'password123',
+      mode: 'developer',
     });
 
     expect(user.username).toBe('Test User');
     expect(user.email).toBe('test@example.com');
+    expect(user.onboardingMode).toBe('developer');
     expect(user.id).toBeTruthy();
     expect(await mockAuthService.getCurrentUser()).toEqual(user);
   });
 
   it('rejects duplicate emails regardless of case', async () => {
-    await mockAuthService.register({ username: 'Test User', email: 'test@example.com', password: 'password123' });
+    await mockAuthService.register({ username: 'Test User', email: 'test@example.com', password: 'password123', mode: 'developer' });
 
     await expect(mockAuthService.register({
       username: 'Another User',
       email: ' TEST@example.com ',
       password: 'password123',
+      mode: 'developer',
     })).rejects.toMatchObject({
       code: 'duplicate_email',
     });
@@ -37,13 +40,14 @@ describe('mockAuthService', () => {
       username: 'Test User',
       email: 'invalid-email',
       password: 'short',
+      mode: 'developer',
     })).rejects.toMatchObject({
       code: 'validation_error',
     });
   });
 
   it('logs in and logs out a user', async () => {
-    await mockAuthService.register({ username: 'Test User', email: 'test@example.com', password: 'password123' });
+    await mockAuthService.register({ username: 'Test User', email: 'test@example.com', password: 'password123', mode: 'developer' });
     await mockAuthService.logout();
 
     const loggedInUser = await mockAuthService.login({ email: ' test@example.com ', password: 'password123' });

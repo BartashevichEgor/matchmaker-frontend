@@ -1,21 +1,70 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { AuthProvider } from '../app/providers/AuthProvider';
+import { MockAuthProvider } from '../test/MockAuthProvider';
 import { AppRouter } from '../app/router';
+import { AuthError } from '../shared/lib/auth/auth-types';
+import { mockAuthService } from '../shared/lib/auth/mock-auth-service';
 
 beforeEach(() => {
   localStorage.clear();
 });
 
 describe('auth pages', () => {
+  it('shows the same generic password reset confirmation and sends the email', async () => {
+    const user = userEvent.setup();
+    const requestReset = vi.spyOn(mockAuthService, 'requestPasswordReset').mockResolvedValue(undefined);
+    render(<MemoryRouter initialEntries={['/forgot-password']}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+
+    expect(await screen.findByRole('heading', { name: 'Сброс пароля' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('E-mail'), 'user@example.com');
+    await user.click(screen.getByRole('button', { name: 'Отправить инструкции' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Если аккаунт существует, мы отправили инструкции');
+    expect(requestReset).toHaveBeenCalledWith('user@example.com');
+    requestReset.mockRestore();
+  });
+
+  it('requires a six-digit reset code and validates matching bounded passwords', async () => {
+    const user = userEvent.setup();
+    const reset = vi.spyOn(mockAuthService, 'resetPassword').mockResolvedValue(undefined);
+    render(<MemoryRouter initialEntries={['/reset-password']}><MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider></MemoryRouter>);
+
+    await user.type(screen.getByLabelText('E-mail'), 'user@example.com');
+    const code = screen.getByLabelText('Код из письма');
+    await user.type(code, '123');
+    await user.type(screen.getByLabelText('Новый пароль'), 'password123');
+    await user.type(screen.getByLabelText('Повторите пароль'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'Изменить пароль' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('шестизначный код');
+    expect(reset).not.toHaveBeenCalled();
+
+    await user.clear(code);
+    await user.type(code, '123456');
+    await user.clear(screen.getByLabelText('Повторите пароль'));
+    await user.type(screen.getByLabelText('Повторите пароль'), 'different123');
+    await user.click(screen.getByRole('button', { name: 'Изменить пароль' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Пароли не совпадают');
+    expect(reset).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Новый пароль')).toHaveAttribute('minLength', '8');
+    expect(screen.getByLabelText('Новый пароль')).toHaveAttribute('maxLength', '128');
+
+    await user.clear(screen.getByLabelText('Повторите пароль'));
+    await user.type(screen.getByLabelText('Повторите пароль'), 'password123');
+    await user.click(screen.getByRole('button', { name: 'Изменить пароль' }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Вход' })).toBeInTheDocument());
+    expect(reset).toHaveBeenCalledWith({ email: 'user@example.com', code: '123456', password: 'password123', passwordConfirm: 'password123' });
+    expect(screen.getByTestId('current-location')).not.toHaveTextContent('123456');
+    reset.mockRestore();
+  });
+
   it('renders login inside a two-panel auth layout', async () => {
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -31,9 +80,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -42,14 +91,95 @@ describe('auth pages', () => {
     expect(screen.getByText(/Введите email/i)).toBeInTheDocument();
   });
 
+  it('verifies an email link from the URL fragment and removes the token from history', async () => {
+    const verifyLink = vi.spyOn(mockAuthService, 'verifyEmailLink').mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={['/verify-email#email=user%40example.com&token=one-time-value']}>
+        <MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Вход' })).toBeInTheDocument());
+    expect(verifyLink).toHaveBeenCalledWith('user@example.com', 'one-time-value');
+    expect(screen.getByTestId('current-location')).not.toHaveTextContent('one-time-value');
+    verifyLink.mockRestore();
+  });
+
+  it('keeps the email available to resend after an invalid verification link', async () => {
+    const user = userEvent.setup();
+    const verifyLink = vi.spyOn(mockAuthService, 'verifyEmailLink').mockRejectedValue(
+      new AuthError('verification_link_invalid', 'Ссылка недействительна или срок её действия истёк. Запросите новое письмо.'),
+    );
+    const resend = vi.spyOn(mockAuthService, 'resendVerification').mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={['/verify-email#email=user%40example.com&token=expired-value']}>
+        <MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ссылка недействительна или срок её действия истёк.');
+    expect(screen.getByText(/на user@example.com/i)).toBeInTheDocument();
+    expect(screen.getByTestId('current-location')).not.toHaveTextContent('email=');
+    expect(screen.getByTestId('current-location')).not.toHaveTextContent('expired-value');
+    await user.click(screen.getByRole('button', { name: 'Отправить письмо ещё раз' }));
+    expect(await screen.findByText('Если для этого адреса требуется подтверждение, новое письмо уже отправлено.')).toBeInTheDocument();
+    expect(resend).toHaveBeenCalledWith('user@example.com');
+    verifyLink.mockRestore();
+    resend.mockRestore();
+  });
+
+  it('does not report a temporary verification outage as an expired link', async () => {
+    const verifyLink = vi.spyOn(mockAuthService, 'verifyEmailLink').mockRejectedValue(
+      new AuthError('network_error', 'Сервер временно недоступен. Попробуйте ещё раз.'),
+    );
+    render(
+      <MemoryRouter initialEntries={['/verify-email#email=user%40example.com&token=temporary-failure']}>
+        <MockAuthProvider><AppRouter /></MockAuthProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Не удалось проверить ссылку. Проверьте соединение или запросите новое письмо.');
+    expect(screen.queryByText(/срок её действия истёк/i)).not.toBeInTheDocument();
+    verifyLink.mockRestore();
+  });
+
+  it('removes a query-string verification token without submitting it', async () => {
+    const verifyLink = vi.spyOn(mockAuthService, 'verifyEmailLink');
+    render(
+      <MemoryRouter initialEntries={['/verify-email?email=user%40example.com&token=query-secret']}>
+        <MockAuthProvider><AppRouter /><LocationProbe /></MockAuthProvider>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId('current-location')).not.toHaveTextContent('query-secret'));
+    expect(verifyLink).not.toHaveBeenCalled();
+    expect(screen.getByText(/на user@example.com/i)).toBeInTheDocument();
+    verifyLink.mockRestore();
+  });
+
+  it('resends verification without exposing whether an email exists', async () => {
+    const user = userEvent.setup();
+    const resend = vi.spyOn(mockAuthService, 'resendVerification').mockResolvedValue(undefined);
+    render(
+      <MemoryRouter initialEntries={['/verify-email?email=user%40example.com&mode=project']}>
+        <MockAuthProvider><AppRouter /></MockAuthProvider>
+      </MemoryRouter>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Отправить письмо ещё раз' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Если для этого адреса требуется подтверждение, новое письмо уже отправлено.');
+    expect(resend).toHaveBeenCalledWith('user@example.com');
+    resend.mockRestore();
+  });
+
   it('shows client validation errors under the corresponding fields', async () => {
     const user = userEvent.setup();
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -69,9 +199,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -92,20 +222,24 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
     expect(screen.queryByText('Регистрация', { selector: '.section-badge' })).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/имя пользователя/i), 'new-user');
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    expect(screen.queryByRole('radio', { name: /оба|both/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: /участников в проект/i }));
     await user.type(screen.getByLabelText(/e-?mail/i), 'new@example.com');
     await user.type(screen.getByLabelText(/^пароль$/i), 'password123');
     await user.type(screen.getByLabelText(/подтвердите пароль/i), 'password123');
     await user.click(screen.getByRole('button', { name: /зарегистрироваться/i }));
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
+    expect(JSON.parse(localStorage.getItem('matchmaker:v1:users') ?? '[]')[0].onboardingMode).toBe('project');
   });
 
   it('logs in a returning user and redirects to feed', async () => {
@@ -120,9 +254,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -130,7 +264,7 @@ describe('auth pages', () => {
     await user.type(screen.getByLabelText(/^пароль$/i), 'password123');
     await user.click(screen.getByRole('button', { name: /войти/i }));
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
   });
 
   it('redirects a user to /feed after login', async () => {
@@ -151,10 +285,10 @@ describe('auth pages', () => {
           },
         ]}
       >
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
           <LocationProbe />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -177,13 +311,13 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
   });
 
   it('shows auth errors from the provider on the login form', async () => {
@@ -198,9 +332,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -228,9 +362,9 @@ describe('auth pages', () => {
 
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 

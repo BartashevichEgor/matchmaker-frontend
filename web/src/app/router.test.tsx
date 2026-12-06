@@ -1,20 +1,36 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRouter } from './router';
-import { AuthProvider } from './providers/AuthProvider';
+import { MockAuthProvider } from '../test/MockAuthProvider';
+
+const chatMock = vi.hoisted(() => ({
+  listConversations: vi.fn(), listMessages: vi.fn(), markRead: vi.fn(), sendMessage: vi.fn(),
+  connectChatSocket: vi.fn(),
+}));
+vi.mock('../shared/lib/api/chat-client', () => ({
+  ...chatMock,
+  ChatClientError: class ChatClientError extends Error { constructor(public status: number, message: string) { super(message); } },
+}));
 
 describe('AppRouter', () => {
   beforeEach(() => {
     localStorage.clear();
+    chatMock.listConversations.mockResolvedValue([{ id: 'match:4', match_id: 4, unread_count: 0, last_message: null, project: { id: 1, title: 'Команда' }, candidate: { user_id: 2, display_name: 'User', headline: null } }]);
+    chatMock.listMessages.mockResolvedValue({ messages: [], next_cursor: null, unread_count: 0 });
+    chatMock.markRead.mockResolvedValue({ conversation_id: 'match:4', unread_count: 0 });
+    chatMock.connectChatSocket.mockImplementation((...args: any[]) => {
+      args[2]?.('connected');
+      return { send: vi.fn(), markRead: vi.fn(), reconnect: vi.fn(), close: vi.fn() };
+    });
   });
 
   it('renders the home page on /', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -24,9 +40,9 @@ describe('AppRouter', () => {
   it('renders the login page on /login', async () => {
     render(
       <MemoryRouter initialEntries={['/login']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -36,26 +52,34 @@ describe('AppRouter', () => {
   it('renders the register page on /register', async () => {
     render(
       <MemoryRouter initialEntries={['/register']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Регистрация' })).toBeInTheDocument());
   });
 
+  it.each([
+    ['/forgot-password', 'Сброс пароля'],
+    ['/reset-password', 'Новый пароль'],
+  ])('renders the public auth page at %s', async (path, heading) => {
+    render(<MemoryRouter initialEntries={[path]}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument());
+  });
+
   it('renders the catalog on /feed for an authenticated user', async () => {
     setAuthenticatedUser();
     render(
       <MemoryRouter initialEntries={['/feed']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByRole('heading', { name: /Лента/i })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
     expect(screen.getByRole('navigation', { name: 'Основная навигация' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Matchmaker' })).toHaveAttribute('href', '/feed');
     expect(screen.getByText(/Подходят тебе/i)).toBeInTheDocument();
@@ -65,30 +89,32 @@ describe('AppRouter', () => {
     setAuthenticatedUser();
     render(
       <MemoryRouter initialEntries={['/chat/4']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
     await waitFor(() => expect(screen.getByRole('heading', { name: /Чат/i })).toBeInTheDocument());
     expect(screen.getByRole('navigation', { name: 'Основная навигация' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Matchmaker' })).toHaveAttribute('href', '/feed');
-    expect(screen.getByRole('heading', { name: 'Чат мэтча #4' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Чат: Команда' })).toBeInTheDocument());
     expect(screen.getByRole('textbox', { name: 'Сообщение' })).toBeInTheDocument();
   });
 
   it.each([
-    ['/projects', 'Проекты'],
+    ['/projects', 'Мой проект'],
     ['/profile', 'Мой профиль'],
     ['/matches', 'Мэтчи'],
-  ])('renders the protected placeholder for %s', async (path, heading) => {
+    ['/notifications', 'Уведомления'],
+    ['/sessions', 'Активные сессии'],
+  ])('renders the protected page for %s', async (path, heading) => {
     setAuthenticatedUser();
     render(
       <MemoryRouter initialEntries={[path]}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 
@@ -100,9 +126,9 @@ describe('AppRouter', () => {
   it('renders the public 404 page on unknown routes', async () => {
     render(
       <MemoryRouter initialEntries={['/unknown']}>
-        <AuthProvider>
+        <MockAuthProvider>
           <AppRouter />
-        </AuthProvider>
+        </MockAuthProvider>
       </MemoryRouter>,
     );
 

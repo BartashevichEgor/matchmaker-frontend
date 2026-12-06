@@ -42,11 +42,11 @@
 - Consumes: Backend Phase 1 web endpoints and DTOs.
 - Produces: `AuthService.login`, `AuthService.register({username,email,password,mode})`, `refresh`, `logout`, `resendVerification`, `verifyEmailLink`, `session`.
 
-- [ ] Step 1: Add failing tests for web login, mode payload, cookie credentials, refresh retry, refresh failure cleanup and logout.
-- [ ] Step 2: Define TypeScript DTOs for `mode=developer|project`, web tokens, current user and verification responses.
-- [ ] Step 3: Replace localStorage token-pair persistence with in-memory access-token state and `credentials: "include"`.
-- [ ] Step 4: Centralize authenticated requests so one `401` refreshes once and retries once.
-- [ ] Step 5: Add resend/code/link verification methods and safe error mapping.
+- [x] Step 1: Add tests for web login, mode payload, cookie credentials, refresh retry, refresh failure cleanup and logout.
+- [x] Step 2: Define TypeScript DTOs for `mode=developer|project`, web tokens, current user and verification responses.
+- [x] Step 3: Replace localStorage token-pair persistence with in-memory access-token state and `credentials: "include"`.
+- [x] Step 4: Centralize authenticated requests so one `401` refreshes once and retries once.
+- [x] Step 5: Add resend/code/link verification methods and safe error mapping.
 - [ ] Step 6: Run focused Vitest and commit `feat: connect web auth lifecycle`.
 
 ### Task 2: Implement registration and verification screens
@@ -61,11 +61,11 @@
 - Consumes: Task 1 auth service and Mailpit/SMTP verification contract.
 - Produces: registration mode selector, code/link verification, resend action and post-verification auth state.
 
-- [ ] Step 1: Add failing tests for exactly two mode choices and no `both` option.
-- [ ] Step 2: Send selected mode with registration and preserve it through the verification transition.
-- [ ] Step 3: Render code entry, verification-link success, resend, expired-code and retryable SMTP error states.
-- [ ] Step 4: Route successful verification to login/onboarding state without forcing setup for an already completed account.
-- [ ] Step 5: Verify accessible labels, keyboard focus and no secret logging.
+- [x] Step 1: Add tests for exactly two mode choices and no `both` option.
+- [x] Step 2: Send selected mode with registration and preserve it through the verification transition.
+- [x] Step 3: Render code entry, verification-link success, resend, expired-code and retryable SMTP error states.
+- [x] Step 4: Route successful verification to login without forcing setup for an already completed account.
+- [x] Step 5: Keep the mode selector keyboard accessible and remove verification-link secrets from browser history.
 - [ ] Step 6: Run auth page tests and commit `feat: add web registration mode and verification UI`.
 
 ### Task 3: Verify the web auth handoff
@@ -79,10 +79,10 @@
 - Consumes: Tasks 1–2 and `backend/docs/mailpit/README.md`.
 - Produces: documented web auth setup for Backend Phase 2 onboarding.
 
-- [ ] Step 1: Run `npm test`, TypeScript build and focused auth tests.
+- [x] Step 1: Run `npm test`, TypeScript build and focused auth tests.
 - [ ] Step 2: Run the Mailpit registration flow with both `developer` and `project` modes.
 - [ ] Step 3: Confirm sender `noreply@matchmaker.local`, recipient filtering and code/link verification.
-- [ ] Step 4: Confirm completed login does not redirect to setup; leave onboarding routing to Web Phase 2.
+- [x] Step 4: Confirm completed login does not redirect to setup; leave onboarding routing to Web Phase 2.
 - [ ] Step 5: Commit `docs: hand off web auth contract` and send API expectations to the backend/iOS owners.
 
 ## Exit Criteria
