@@ -18,9 +18,12 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
@@ -62,6 +65,12 @@ class CardsApi(
     suspend fun allRoles(): List<CatalogItemDto> = allCatalogItems { offset -> roles(offset, 100) }
     suspend fun allSkills(): List<CatalogItemDto> = allCatalogItems { offset -> skills(offset, 100) }
 
+    suspend fun createSkill(name: String): CatalogItemDto = client.post("$apiUrl/skills") {
+        authorize()
+        contentType(ContentType.Application.Json)
+        setBody(CreateSkillDto(name.trim()))
+    }.checked().body()
+
     private suspend fun allCatalogItems(page: suspend (Int) -> List<CatalogItemDto>): List<CatalogItemDto> {
         val result = mutableListOf<CatalogItemDto>()
         var offset = 0
@@ -75,6 +84,25 @@ class CardsApi(
 
     suspend fun myProfile(): ProfileReadDto =
         client.get("$apiUrl/profiles/me") { authorize() }.checked().body()
+
+    suspend fun myProfileAvatar(): ByteArray =
+        client.get("$apiUrl/profiles/me/avatar") { authorize() }.checked().body()
+
+    suspend fun uploadProfileAvatar(jpeg: ByteArray) {
+        client.put("$apiUrl/profiles/me/avatar") {
+            authorize()
+            setBody(MultiPartFormDataContent(formData {
+                append("file", jpeg, Headers.build {
+                    append(HttpHeaders.ContentDisposition, "filename=\"avatar.jpg\"")
+                    append(HttpHeaders.ContentType, "image/jpeg")
+                })
+            }))
+        }.checked()
+    }
+
+    suspend fun deleteProfileAvatar() {
+        client.delete("$apiUrl/profiles/me/avatar") { authorize() }.checked()
+    }
 
     suspend fun onboarding(): OnboardingReadDto =
         client.get("$apiUrl/onboarding") { authorize() }.checked().body()

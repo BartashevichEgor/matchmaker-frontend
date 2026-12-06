@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
 data class CatalogItemDto(val id: Int, val name: String)
 
 @Serializable
+data class CreateSkillDto(val name: String)
+
+@Serializable
 data class ProfileUpdateDto(
     @SerialName("first_name") val firstName: String = "",
     @SerialName("last_name") val lastName: String = "",
@@ -17,6 +20,7 @@ data class ProfileUpdateDto(
     @SerialName("role_id") val roleId: Int? = null,
     val visibility: String = "draft",
     @SerialName("work_format") val workFormat: String = "remote",
+    val skills: List<SkillLevelDto> = emptyList(),
 )
 
 @Serializable
@@ -68,6 +72,7 @@ data class ProfileReadDto(
     val experience: String,
     val interests: String,
     @SerialName("role_id") val roleId: Int? = null,
+    @SerialName("has_photo") val hasPhoto: Boolean = false,
     val skills: List<SkillLevelDto> = emptyList(),
 )
 

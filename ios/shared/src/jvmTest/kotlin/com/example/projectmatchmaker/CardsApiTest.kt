@@ -4,10 +4,37 @@ import com.example.projectmatchmaker.network.*
 import io.ktor.client.engine.mock.*
 import io.ktor.client.request.*
 import io.ktor.http.*
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class CardsApiTest {
+    @Test fun profilePatchIncludesSkillsInSameRequest() {
+        val body = Json.encodeToString(ProfileUpdateDto(firstName = "Alina", skills = listOf(SkillLevelDto(42, 3))))
+        assertTrue(body.contains("\"skills\":[{\"skill_id\":42,\"level\":3}]"))
+    }
+
+    @Test fun avatarUsesAuthenticatedMultipartEndpoint() = runBlocking {
+        val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
+            assertEquals("/api/v1/profiles/me/avatar", request.url.encodedPath)
+            assertEquals(HttpMethod.Put, request.method)
+            assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+            assertTrue(request.body.contentType.toString().startsWith("multipart/form-data"))
+            respond("""{"has_photo":true}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        try { api.uploadProfileAvatar(byteArrayOf(1, 2, 3)) } finally { api.close() }
+    }
+
+    @Test fun customSkillUsesAuthenticatedCatalogEndpoint() = runBlocking {
+        val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
+            assertEquals("/api/v1/skills", request.url.encodedPath)
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+            respond("""{"id":42,"name":"Kotlin"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        try { assertEquals(42, api.createSkill(" Kotlin ").id) } finally { api.close() }
+    }
     @Test fun swipeDirectionUsesProfileForProjectAndOwnedProjectForCandidate() = runBlocking {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
