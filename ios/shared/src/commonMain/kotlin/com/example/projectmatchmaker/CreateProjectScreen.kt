@@ -44,11 +44,12 @@ fun CreateProjectScreen(
     onMatches: () -> Unit,
     onChats: () -> Unit,
 ) {
-    val canSave = project.title.trim().length >= 3 && project.description.trim().length >= 10
-    val projectRoles = (teamRoleGroups.flatMap { (_, items) -> items.map(TeamRole::title) } + roles.map(CatalogItemDto::name)).distinct()
-    val roleCanBeSaved = project.role.isBlank() || resolveRoleId(project.role, roles) != null
-    val canSaveDraft = canSave && roleCanBeSaved
-    val canPublish = canSave && project.role.isNotBlank() && roleCanBeSaved && project.workFormat.isNotBlank() && project.employment.isNotBlank()
+    val projectRoles = (teamRoleGroups.flatMap { (_, items) -> items.map(TeamRole::title) } + roles.map(CatalogItemDto::name))
+        .distinct().filter { resolveRoleId(it, roles) != null }
+    val draftError = projectFormError(project, roles, publish = false)
+    val publishError = projectFormError(project, roles, publish = true)
+    val canSaveDraft = draftError == null
+    val canPublish = publishError == null
 
     ScreenFrame(MainDestination.PROFILE, onCatalog, {}, onMatches, onChats) {
         PageCard {
@@ -64,6 +65,14 @@ fun CreateProjectScreen(
                     FormField(project.title, { onProjectChange(project.copy(title = it)) }, "TeamFlow")
                     FormLabel("Описание")
                     FormField(project.description, { onProjectChange(project.copy(description = it)) }, "Сервис для командной работы", minLines = 3)
+                    if (project.description.isNotBlank() && project.description.trim().length < 10) {
+                        Text(
+                            "Добавьте ещё ${10 - project.description.trim().length} символов в описание.",
+                            color = ErrorColor,
+                            fontSize = 12.sp,
+                            modifier = Modifier.padding(top = 5.dp),
+                        )
+                    }
 
                     FormLabel("Кого ищете")
                     ProjectSelectField(
@@ -106,17 +115,8 @@ fun CreateProjectScreen(
                         onSelect = { onProjectChange(project.copy(employment = it)) },
                     )
 
-                    if (!canSave) {
-                        Text(
-                            "Для сохранения укажите название (от 3 символов) и описание (от 10 символов).",
-                            color = MutedTextColor,
-                            fontSize = 11.sp,
-                            modifier = Modifier.padding(top = 10.dp),
-                        )
-                    } else if (project.role.isNotBlank() && !roleCanBeSaved) {
-                        Text("Эта специализация пока не поддерживается сервером. Выберите вариант из каталога ролей.", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
-                    } else if (!canPublish) {
-                        Text("Для публикации выберите специализацию, формат работы и занятость.", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
+                    (draftError ?: publishError)?.let { message ->
+                        Text(message, color = ErrorColor, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
                     }
                     if (!errorMessage.isNullOrBlank()) {
                         Text(errorMessage, color = ErrorColor, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))

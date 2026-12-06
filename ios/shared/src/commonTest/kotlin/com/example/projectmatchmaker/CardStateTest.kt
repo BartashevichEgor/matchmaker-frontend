@@ -64,6 +64,16 @@ class CardStateTest {
         assertEquals(project.workFormat, restored.workFormat)
         assertEquals(project.employment, restored.employment)
     }
+    @Test fun projectFormMatchesBackendLimits() {
+        val short = ProjectData(title = "TeamFlow", description = "rgrfv", role = "Frontend-разработчик",
+            skills = "Kotlin", workFormat = "Удалённо", employment = "Полная занятость")
+        assertTrue(projectFormError(short, roles, publish = true).orEmpty().contains("5 симв"))
+        val valid = short.copy(description = "Учебный проект")
+        assertNull(projectFormError(valid, roles, publish = true))
+        assertNull(projectFormError(valid.copy(role = "", workFormat = "", employment = ""), roles, publish = false))
+        assertTrue(projectFormError(valid.copy(role = ""), roles, publish = true).orEmpty().contains("специализацию"))
+        assertTrue(projectFormError(valid.copy(skills = "x".repeat(81)), roles, publish = true).orEmpty().contains("80"))
+    }
     @Test fun filtersCombineRoleSkillAndSearch() {
         fun matches(role: String, skill: String, query: String) = catalogMatches("Frontend", listOf("Kotlin"), listOf("Учебная команда", "Kotlin"), role, skill, query)
         assertTrue(matches("Frontend", "kotlin", " команда "))

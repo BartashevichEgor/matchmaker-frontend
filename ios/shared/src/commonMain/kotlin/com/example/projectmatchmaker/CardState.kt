@@ -86,6 +86,31 @@ internal fun ProjectData.toWriteDto(
 internal fun parseSkills(value: String): List<String> = value.split(',').map(String::trim)
     .filter(String::isNotBlank).distinctBy { it.lowercase() }
 
+/** Same field limits as the backend ProjectInput schema. */
+internal fun projectFormError(project: ProjectData, roles: List<CatalogItemDto>, publish: Boolean): String? {
+    val titleLength = project.title.trim().length
+    val descriptionLength = project.description.trim().length
+    val skills = parseSkills(project.skills)
+    return when {
+        titleLength < 3 -> "Название проекта: добавьте ещё ${3 - titleLength} симв. (минимум 3)."
+        titleLength > 150 -> "Название проекта не должно превышать 150 символов."
+        descriptionLength < 10 -> "Описание: добавьте ещё ${10 - descriptionLength} симв. (минимум 10)."
+        descriptionLength > 10_000 -> "Описание не должно превышать 10 000 символов."
+        skills.size > 100 -> "Можно указать не больше 100 навыков."
+        skills.any { it.length > 80 } -> "Каждый навык должен содержать не больше 80 символов."
+        project.role.isNotBlank() && resolveRoleId(project.role, roles) == null ->
+            "Этой специализации нет на сервере. Выберите другую из списка."
+        publish && project.role.isBlank() -> "Для публикации выберите специализацию."
+        project.workFormat.isNotBlank() && project.workFormat !in listOf("Удалённо", "Гибридный", "В офисе") ->
+            "Выберите формат работы из списка."
+        publish && project.workFormat.isBlank() -> "Для публикации выберите формат работы."
+        project.employment.isNotBlank() && project.employment !in listOf("Гибкий график", "Полная занятость", "Частичная занятость") ->
+            "Выберите занятость из списка."
+        publish && project.employment.isBlank() -> "Для публикации выберите занятость."
+        else -> null
+    }
+}
+
 internal fun resolveRoleId(name: String, roles: List<CatalogItemDto>): Int? {
     val aliases = mapOf("backend-разработчик" to "Backend", "frontend-разработчик" to "Frontend",
         "ios-разработчик" to "iOS", "ui/ux-дизайнер" to "UI/UX", "devops-инженер" to "DevOps")

@@ -24,6 +24,7 @@ fun ManageProjectScreen(
     isSaving: Boolean = false,
     errorMessage: String? = null,
 ) {
+    val saveError = projectFormError(project, roles, publish = project.visibility == "published")
     ScreenFrame(MainDestination.PROFILE, onCatalog, {}, onMatches, onChats) {
         PageCard {
             ResponsivePageColumn(phonePadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
@@ -39,20 +40,21 @@ fun ManageProjectScreen(
                     FormLabel("Описание")
                     FormField(project.description, { onProjectChange(project.copy(description = it)) }, "Сервис для командной работы")
                     FormLabel("Кого ищете")
-                    ProjectSelectField(project.role, "Выберите специализацию", (teamRoleGroups.flatMap { it.second.map(TeamRole::title) } + roles.map { it.name }).distinct()) { onProjectChange(project.copy(role = it)) }
+                    ProjectSelectField(project.role, "Выберите специализацию", (teamRoleGroups.flatMap { it.second.map(TeamRole::title) } + roles.map { it.name }).distinct().filter { resolveRoleId(it, roles) != null }) { onProjectChange(project.copy(role = it)) }
                     FormLabel("Навыки")
                     ProjectSkillsField(project.skills) { onProjectChange(project.copy(skills = it)) }
                     FormLabel("Формат работы")
                     ProjectSelectField(project.workFormat, "Выберите формат работы", listOf("Удалённо", "Гибридный", "В офисе")) { onProjectChange(project.copy(workFormat = it)) }
                     FormLabel("Занятость")
                     ProjectSelectField(project.employment, "Выберите занятость", listOf("Гибкий график", "Полная занятость", "Частичная занятость")) { onProjectChange(project.copy(employment = it)) }
+                    saveError?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
                     errorMessage?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
                     androidx.compose.foundation.layout.Row(
                         Modifier.fillMaxWidth().padding(top = 18.dp),
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
                     ) {
                         SecondaryButton("Назад", onBack, Modifier.weight(1f))
-                        PrimaryButton(if (isSaving) "Сохраняем…" else "Сохранить", onSave, !isSaving && project.title.trim().length >= 3 && project.description.trim().length >= 10, Modifier.weight(1f))
+                        PrimaryButton(if (isSaving) "Сохраняем…" else "Сохранить", onSave, !isSaving && saveError == null, Modifier.weight(1f))
                     }
                 }
             }
