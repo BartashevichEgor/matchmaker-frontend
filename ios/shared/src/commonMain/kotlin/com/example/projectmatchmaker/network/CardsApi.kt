@@ -1,19 +1,29 @@
 package com.example.projectmatchmaker.network
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.plugins.HttpSend
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.plugin
+import io.ktor.http.HttpHeaders
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
+import io.ktor.client.request.delete
 import io.ktor.client.request.patch
 import io.ktor.client.request.parameter
 import io.ktor.client.request.post
 import io.ktor.client.request.put
 import io.ktor.client.request.setBody
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.Headers
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
@@ -29,16 +39,99 @@ import kotlinx.serialization.json.jsonPrimitive
 class CardsApi(
     private val baseUrl: String = platformApiBaseUrl(),
     private val accessToken: () -> String? = { null },
+    private val refreshSession: suspend () -> Boolean = { false },
+    engine: HttpClientEngine? = null,
 ) {
     private val apiUrl = "${baseUrl.trimEnd('/')}/api/v1"
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
-    private val client = HttpClient {
+    private val configure: HttpClientConfig<*>.() -> Unit = {
         expectSuccess = false
         install(ContentNegotiation) { json(json) }
+        install(HttpTimeout) { requestTimeoutMillis = 15_000; connectTimeoutMillis = 5_000 }
+    }
+    private val client = if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
+
+    init {
+        client.plugin(HttpSend).intercept { request ->
+            val response = execute(request)
+            if (response.response.status.value == 401 && refreshSession()) {
+                request.headers.remove(HttpHeaders.Authorization)
+                request.authorize()
+                execute(request)
+            } else response
+        }
+    }
+
+    suspend fun allRoles(): List<CatalogItemDto> = allCatalogItems { offset -> roles(offset, 100) }
+    suspend fun allSkills(): List<CatalogItemDto> = allCatalogItems { offset -> skills(offset, 100) }
+
+    suspend fun createSkill(name: String): CatalogItemDto = client.post("$apiUrl/skills") {
+        authorize()
+        contentType(ContentType.Application.Json)
+        setBody(CreateSkillDto(name.trim()))
+    }.checked().body()
+
+    private suspend fun allCatalogItems(page: suspend (Int) -> List<CatalogItemDto>): List<CatalogItemDto> {
+        val result = mutableListOf<CatalogItemDto>()
+        var offset = 0
+        while (true) {
+            val items = page(offset)
+            result += items
+            if (items.size < 100) return result.distinctBy { it.id }
+            offset += items.size
+        }
     }
 
     suspend fun myProfile(): ProfileReadDto =
         client.get("$apiUrl/profiles/me") { authorize() }.checked().body()
+
+    suspend fun myProfileAvatar(): ByteArray =
+        client.get("$apiUrl/profiles/me/avatar") { authorize() }.checked().body()
+
+    suspend fun uploadProfileAvatar(jpeg: ByteArray) {
+        client.put("$apiUrl/profiles/me/avatar") {
+            authorize()
+            setBody(MultiPartFormDataContent(formData {
+                append("file", jpeg, Headers.build {
+                    append(HttpHeaders.ContentDisposition, "filename=\"avatar.jpg\"")
+                    append(HttpHeaders.ContentType, "image/jpeg")
+                })
+            }))
+        }.checked()
+    }
+
+    suspend fun deleteProfileAvatar() {
+        client.delete("$apiUrl/profiles/me/avatar") { authorize() }.checked()
+    }
+
+    suspend fun onboarding(): OnboardingReadDto =
+        client.get("$apiUrl/onboarding") { authorize() }.checked().body()
+
+    suspend fun favoriteProfiles(offset: Int = 0, limit: Int = 100): List<PublicProfileDto> =
+        client.get("$apiUrl/favorites") {
+            authorize()
+            parameter("kind", "profile")
+            parameter("offset", offset)
+            parameter("limit", limit)
+        }.checked().body()
+
+    suspend fun favoriteProjects(offset: Int = 0, limit: Int = 100): List<ProjectDto> =
+        client.get("$apiUrl/favorites") {
+            authorize()
+            parameter("kind", "project")
+            parameter("offset", offset)
+            parameter("limit", limit)
+        }.checked().body()
+
+    suspend fun setFavorite(kind: String, targetId: Int, saved: Boolean) {
+        require(kind == "profile" || kind == "project")
+        val response = if (saved) {
+            client.put("$apiUrl/favorites/$kind/$targetId") { authorize() }
+        } else {
+            client.delete("$apiUrl/favorites/$kind/$targetId") { authorize() }
+        }
+        response.checked()
+    }
 
     suspend fun updateProfile(profile: ProfileUpdateDto): ProfileReadDto = client.patch("$apiUrl/profiles/me") {
         authorize()
@@ -150,6 +243,6 @@ class CardsApi(
         val detail = runCatching {
             json.parseToJsonElement(bodyAsText()).jsonObject["detail"]?.jsonPrimitive?.contentOrNull
         }.getOrNull()
-        throw ApiException(detail ?: "Ошибка сервера (${status.value})")
+        throw ApiException(detail ?: "Ошибка сервера (${status.value})", status.value)
     }
 }

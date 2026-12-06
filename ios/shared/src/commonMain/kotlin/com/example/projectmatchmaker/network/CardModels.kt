@@ -7,6 +7,9 @@ import kotlinx.serialization.Serializable
 data class CatalogItemDto(val id: Int, val name: String)
 
 @Serializable
+data class CreateSkillDto(val name: String)
+
+@Serializable
 data class ProfileUpdateDto(
     @SerialName("first_name") val firstName: String = "",
     @SerialName("last_name") val lastName: String = "",
@@ -15,6 +18,9 @@ data class ProfileUpdateDto(
     val experience: String = "",
     val interests: String = "",
     @SerialName("role_id") val roleId: Int? = null,
+    val visibility: String = "draft",
+    @SerialName("work_format") val workFormat: String = "remote",
+    val skills: List<SkillLevelDto> = emptyList(),
 )
 
 @Serializable
@@ -26,6 +32,10 @@ data class ProjectWriteDto(
     val description: String,
     val skills: List<ProjectSkillDto> = emptyList(),
     @SerialName("role_ids") val roleIds: List<Int> = emptyList(),
+    val kind: String = "project",
+    @SerialName("work_format") val workFormat: String = "remote",
+    val commitment: String = "flexible",
+    val visibility: String = "draft",
 )
 
 @Serializable
@@ -62,6 +72,7 @@ data class ProfileReadDto(
     val experience: String,
     val interests: String,
     @SerialName("role_id") val roleId: Int? = null,
+    @SerialName("has_photo") val hasPhoto: Boolean = false,
     val skills: List<SkillLevelDto> = emptyList(),
 )
 
@@ -78,8 +89,10 @@ data class ProjectDto(
     val title: String,
     val description: String,
     val status: String,
+    val visibility: String = "draft",
     @SerialName("created_at") val createdAt: String,
     @SerialName("work_format") val workFormat: String? = null,
+    val commitment: String = "flexible",
     val skills: List<ProjectSkillDto> = emptyList(),
     @SerialName("role_ids") val roleIds: List<Int> = emptyList(),
 )
@@ -111,10 +124,29 @@ data class MatchDto(
     @SerialName("candidate_id") val candidateId: Int,
     @SerialName("created_at") val createdAt: String,
     @SerialName("room_key") val roomKey: String,
+    val project: ChatProjectSummaryDto? = null,
+    val candidate: ChatCandidateSummaryDto? = null,
 )
 
 @Serializable
 data class SwipeResponseDto(
     val decision: String,
     val match: MatchDto? = null,
+)
+
+@Serializable
+data class OnboardingCardStatusDto(
+    val exists: Boolean,
+    val complete: Boolean,
+    val visibility: String? = null,
+    val status: String? = null,
+)
+
+@Serializable
+data class OnboardingReadDto(
+    val mode: String,
+    val profile: OnboardingCardStatusDto,
+    val project: OnboardingCardStatusDto,
+    @SerialName("next_setup") val nextSetup: String,
+    @SerialName("can_create_project") val canCreateProject: Boolean,
 )

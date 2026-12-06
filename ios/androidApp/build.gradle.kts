@@ -31,6 +31,11 @@ android {
         versionName = "1.0"
     }
     packaging {
+        jniLibs {
+            // The upstream graphics library is already packaged unstripped;
+            // keep it explicitly so AGP does not report a failed strip step.
+            keepDebugSymbols += "**/libandroidx.graphics.path.so"
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }

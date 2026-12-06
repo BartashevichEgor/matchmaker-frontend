@@ -7,6 +7,7 @@ data class ProfileData(
     val username: String = "",
     val email: String = "",
     val registrationMode: String = "developer",
+    val uiLanguage: String = "ru",
     val firstName: String = "",
     val lastName: String = "",
     val role: String = "",
