@@ -523,6 +523,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 hasProject = project.title.isNotBlank() || ownedProjectId != null,
                 onModeChange = { mode -> profile = profile.copy(registrationMode = mode) },
                 onLanguageChange = { language -> profile = profile.copy(uiLanguage = language) },
+                project = project,
                 projectPublished = project.visibility == "published",
                 profileComplete = developerCardComplete || !useBackend,
                 errorMessage = backendError,
