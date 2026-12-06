@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -265,7 +266,7 @@ fun ChatsScreen(
         PageCard {
             Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (selected == null) {
-                    Column(Modifier.fillMaxWidth().widthIn(max = 760.dp)) {
+                    Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
                         PageTitle("Чаты")
                         Text("Переписки после взаимного совпадения", color = MutedTextColor, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
                         when {
@@ -300,7 +301,7 @@ fun ChatsScreen(
                     }
                 } else {
                     val conversation = selected!!
-                    Column(Modifier.fillMaxSize().widthIn(max = 820.dp)) {
+                    Column(Modifier.fillMaxHeight().widthIn(max = 820.dp).fillMaxWidth()) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text("‹", color = PrimaryButtonColor, fontSize = 34.sp, modifier = Modifier.clickable {
                                 selected = null

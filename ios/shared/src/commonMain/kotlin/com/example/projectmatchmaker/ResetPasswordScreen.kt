@@ -39,7 +39,7 @@ fun ResetPasswordScreen(
     val scope = rememberCoroutineScope()
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(DarkBgColor), contentAlignment = Alignment.Center) {
         androidx.compose.foundation.layout.Column(
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.widthIn(max = 440.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text("Matchmaker", color = CardBgColor, fontSize = 28.sp)
