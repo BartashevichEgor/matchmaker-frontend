@@ -2,6 +2,7 @@ package com.example.projectmatchmaker
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +28,7 @@ import com.example.projectmatchmaker.network.SkillLevelDto
 import com.example.projectmatchmaker.network.MatchDto
 import com.example.projectmatchmaker.network.ApiException
 import com.example.projectmatchmaker.network.ChatMessageDto
+import kotlin.io.encoding.Base64
 
 private const val DEFAULT_USE_BACKEND = true
 
@@ -59,6 +61,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     var profile by remember { mutableStateOf(ProfileStorage.load() ?: ProfileData()) }
     var project by remember { mutableStateOf(ProjectData()) }
     var isSavingProfile by remember { mutableStateOf(false) }
+    var photoDirty by remember { mutableStateOf(false) }
     var profileSaveError by remember { mutableStateOf<String?>(null) }
     var projectDirty by remember { mutableStateOf(false) }
     var swipePending by remember { mutableStateOf(false) }
@@ -129,6 +132,15 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         favorites = (people + projects).toSet() + favorites.filter { it.id.startsWith("demo:") }
     }
 
+    suspend fun ensureSkills(api: CardsApi, names: List<String>) {
+        for (name in names.distinctBy { it.trim().lowercase() }) {
+            if (skillCatalog.none { it.name.equals(name.trim(), ignoreCase = true) }) {
+                val created = api.createSkill(name)
+                skillCatalog = (skillCatalog + created).distinctBy { it.id }
+            }
+        }
+    }
+
     fun toggleFavorite(item: FavoriteItem) {
         val saved = item !in favorites
         if (item.id.startsWith("demo:")) {
@@ -176,8 +188,16 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         projectCardComplete = state.project.complete
         nextSetup = state.nextSetup
         // /profiles/me also supplies identity for project-only accounts.
-        profile = api.myProfile().toProfile(roleCatalog, skillCatalog, email)
-            .withLocalDetails(cached).copy(registrationMode = if (cached.email.equals(email, true)) cached.registrationMode else state.mode)
+        val serverProfile = api.myProfile()
+        val serverPhoto = if (serverProfile.hasPhoto) {
+            runCatching { Base64.encode(api.myProfileAvatar()) }.getOrNull()
+        } else ""
+        profile = serverProfile.toProfile(roleCatalog, skillCatalog, email)
+            .withLocalDetails(cached).copy(
+                photoBase64 = serverPhoto ?: cached.photoBase64,
+                registrationMode = if (cached.email.equals(email, true)) cached.registrationMode else state.mode,
+            )
+        photoDirty = false
         val owned = api.projects(mine = true).firstOrNull()
         ownedProjectId = owned?.id
         project = owned?.toProject(roleCatalog, skillCatalog) ?: ProjectData()
@@ -301,6 +321,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                     if (authRepository?.hasSavedSession() != true) {
                         error("Войдите в аккаунт, чтобы сохранить проект.")
                     }
+                    ensureSkills(cardsApi, parseSkills(draftToSave.skills))
                     suspend fun saveToBackend(): ProjectDto = if (draftToSave.id == null) {
                         cardsApi.createProject(draftToSave.toWriteDto(roleCatalog, skillCatalog, targetVisibility))
                     } else {
@@ -334,6 +355,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         }
     }
 
+    CompositionLocalProvider(LocalUiLanguage provides profile.uiLanguage) {
     MaterialTheme {
         when (screen) {
             AppScreen.LOGIN -> LoginScreen(
@@ -402,7 +424,11 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
 
             AppScreen.CREATE_PROFILE -> CreateProfileScreen(
                 profile = profile,
-                onProfileChange = { profile = it; profileSaveError = null },
+                onProfileChange = {
+                    if (it.photoBase64 != profile.photoBase64) photoDirty = true
+                    profile = it
+                    profileSaveError = null
+                },
                 canContinue = basicProfileIsValid,
                 onNext = { if (basicProfileIsValid) screen = AppScreen.ADD_SKILLS },
                 onRoleSelect = { screen = AppScreen.ROLE_SELECTION },
@@ -443,15 +469,22 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                                 if (useBackend && cardsApi != null) {
                                     check(authRepository?.hasSavedSession() == true) { "Войдите в аккаунт для сохранения." }
                                     val roleId = requireRoleId(draft.role, roleCatalog)
+                                    ensureSkills(cardsApi, draft.skills)
                                     val ids = resolveSkillIds(draft.skills, skillCatalog)
-                                    cardsApi.updateProfile(ProfileUpdateDto(
+                                    val saved = cardsApi.updateProfile(ProfileUpdateDto(
                                         firstName = draft.firstName.trim(), lastName = draft.lastName.trim(),
                                         bio = draft.about, githubUrl = draft.github.takeIf(String::isNotBlank),
                                         experience = draft.experience, roleId = roleId, visibility = "published",
+                                        skills = ids.map { SkillLevelDto(it, 3) },
                                     ))
-                                    val saved = cardsApi.updateProfileSkills(ids.map { SkillLevelDto(it, 3) })
+                                    if (draft.photoBase64.isNotBlank() && (photoDirty || !saved.hasPhoto)) {
+                                        cardsApi.uploadProfileAvatar(Base64.decode(draft.photoBase64))
+                                    } else if (draft.photoBase64.isBlank() && photoDirty && saved.hasPhoto) {
+                                        cardsApi.deleteProfileAvatar()
+                                    }
                                     profile = saved.toProfile(roleCatalog, skillCatalog, draft.email)
                                         .withLocalDetails(draft.copy(roleId = roleId))
+                                    photoDirty = false
                                     developerCardComplete = true
                                     runCatching { refreshOnboarding(cardsApi) }
                                 }
@@ -489,6 +522,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 onManageProject = { screen = AppScreen.MANAGE_PROJECT },
                 hasProject = project.title.isNotBlank() || ownedProjectId != null,
                 onModeChange = { mode -> profile = profile.copy(registrationMode = mode) },
+                onLanguageChange = { language -> profile = profile.copy(uiLanguage = language) },
                 projectPublished = project.visibility == "published",
                 profileComplete = developerCardComplete || !useBackend,
                 errorMessage = backendError,
@@ -621,6 +655,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 },
             )
         }
+    }
     }
 }
 

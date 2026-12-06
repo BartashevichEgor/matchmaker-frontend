@@ -20,12 +20,13 @@ class CardStateTest {
     }
     @Test fun optionalProfileDetailsSurviveReload() {
         val cached = ProfileData(email = "me@example.com", backendUserId = 3, roleId = 2,
-            role = "Frontend-разработчик", photoBase64 = "image", education = "Университет", courses = "Курс")
+            role = "Frontend-разработчик", photoBase64 = "image", education = "Университет", courses = "Курс", uiLanguage = "en")
         val server = ProfileData(email = "ME@example.com", backendUserId = 3, roleId = 2, role = "Frontend", about = "С сервера")
         val merged = server.withLocalDetails(cached)
         assertEquals("image", merged.photoBase64)
         assertEquals("Университет", merged.education)
         assertEquals("Курс", merged.courses)
+        assertEquals("en", merged.uiLanguage)
         assertEquals("Frontend-разработчик", merged.role)
         assertEquals("С сервера", merged.about)
     }

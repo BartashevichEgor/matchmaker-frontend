@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +40,8 @@ import projectmatchmaker.shared.generated.resources.icon_user
 import projectmatchmaker.shared.generated.resources.matchmaker_logo
 
 enum class MainDestination { CATALOG, MATCHES, CHATS, PROFILE }
+
+val LocalUiLanguage = compositionLocalOf { "ru" }
 
 @Composable
 fun ScreenFrame(
@@ -126,15 +129,16 @@ private fun BottomNavigation(
     onChats: () -> Unit,
     onProfile: () -> Unit,
 ) {
+    val en = LocalUiLanguage.current == "en"
     Row(
         Modifier.fillMaxWidth().height(76.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BottomNavItem("Каталог", Res.drawable.icon_grid, selected == MainDestination.CATALOG, onCatalog)
-        BottomNavItem("Мэтчи", Res.drawable.icon_heart, selected == MainDestination.MATCHES, onMatches)
-        BottomNavItem("Чаты", Res.drawable.icon_chat, selected == MainDestination.CHATS, onChats)
-        BottomNavItem("Профиль", Res.drawable.icon_user, selected == MainDestination.PROFILE, onProfile)
+        BottomNavItem(if (en) "Catalog" else "Каталог", Res.drawable.icon_grid, selected == MainDestination.CATALOG, onCatalog)
+        BottomNavItem(if (en) "Matches" else "Мэтчи", Res.drawable.icon_heart, selected == MainDestination.MATCHES, onMatches)
+        BottomNavItem(if (en) "Chats" else "Чаты", Res.drawable.icon_chat, selected == MainDestination.CHATS, onChats)
+        BottomNavItem(if (en) "Profile" else "Профиль", Res.drawable.icon_user, selected == MainDestination.PROFILE, onProfile)
     }
 }
 

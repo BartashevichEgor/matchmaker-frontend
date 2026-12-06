@@ -36,12 +36,14 @@ fun ProfileScreen(
     onMatches: () -> Unit,
     onChats: () -> Unit,
     onModeChange: (String) -> Unit = {},
+    onLanguageChange: (String) -> Unit = {},
     projectPublished: Boolean = false,
     profileComplete: Boolean = true,
     errorMessage: String? = null,
 ) {
     var educationExpanded by remember { mutableStateOf(false) }
     val projectMode = profile.registrationMode == "project"
+    val en = profile.uiLanguage == "en"
 
     ScreenFrame(MainDestination.PROFILE, onCatalog, {}, onMatches, onChats) {
         PageCard {
@@ -49,7 +51,7 @@ fun ProfileScreen(
                 phonePadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    PageTitle("Мой профиль")
+                    PageTitle(if (en) "My profile" else "Мой профиль")
                     errorMessage?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
 
                     Row(
@@ -64,7 +66,7 @@ fun ProfileScreen(
                         )
                         Column(Modifier.padding(start = 16.dp)) {
                             Text(
-                                profile.name.ifBlank { "Имя не заполнено" },
+                                profile.name.ifBlank { if (en) "Name not set" else "Имя не заполнено" },
                                 color = TextDarkColor,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
@@ -76,7 +78,7 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(top = 3.dp),
                             )
                             Text(
-                                profile.role.ifBlank { "Роль не выбрана" },
+                                profile.role.ifBlank { if (en) "Role not selected" else "Роль не выбрана" },
                                 color = TextDarkColor,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(top = 3.dp),
@@ -91,33 +93,41 @@ fun ProfileScreen(
                     ) {
                         Column(Modifier.padding(10.dp)) {
                             Text(
-                                "Активный режим",
+                                if (en) "Active mode" else "Активный режим",
                                 color = TextDarkColor,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(bottom = 6.dp),
                             )
-                            ProfileModeToggle(projectMode = projectMode) { selected ->
+                            ProfileModeToggle(projectMode = projectMode, en = en) { selected ->
                                 onModeChange(if (selected) "project" else "developer")
                             }
                             Text(
-                                if (projectMode) "В каталоге доступны специалисты." else "В каталоге доступны проекты.",
+                                if (projectMode) {
+                                    if (en) "Specialists are available in the catalog." else "В каталоге доступны специалисты."
+                                } else {
+                                    if (en) "Projects are available in the catalog." else "В каталоге доступны проекты."
+                                },
                                 color = MutedTextColor,
                                 fontSize = 10.sp,
                                 modifier = Modifier.padding(top = 7.dp),
                             )
                             Text(
-                                if (profileComplete) "Персональная анкета, Опубликовано" else "Персональная анкета, Черновик",
+                                if (en) {
+                                    if (profileComplete) "Personal profile, Published" else "Personal profile, Draft"
+                                } else {
+                                    if (profileComplete) "Персональная анкета, Опубликовано" else "Персональная анкета, Черновик"
+                                },
                                 color = TextDarkColor,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                             Text(
-                                "Мой проект, " + when {
-                                    !hasProject -> "Не создан"
-                                    projectPublished -> "Опубликовано"
-                                    else -> "Черновик"
+                                (if (en) "My project, " else "Мой проект, ") + when {
+                                    !hasProject -> if (en) "Not created" else "Не создан"
+                                    projectPublished -> if (en) "Published" else "Опубликовано"
+                                    else -> if (en) "Draft" else "Черновик"
                                 },
                                 color = TextDarkColor,
                                 fontSize = 10.sp,
@@ -125,7 +135,11 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(top = 5.dp),
                             )
                             OutlineProfileButton(
-                                text = if (hasProject) "Управлять проектом" else "Создать проект",
+                                text = if (hasProject) {
+                                    if (en) "Manage project" else "Управлять проектом"
+                                } else {
+                                    if (en) "Create project" else "Создать проект"
+                                },
                                 onClick = if (hasProject) onManageProject else onCreateProject,
                                 modifier = Modifier.padding(top = 7.dp),
                             )
@@ -143,34 +157,34 @@ fun ProfileScreen(
                         ) {
                             BookmarkButton(saved = false, onClick = onFavorites, modifier = Modifier.size(26.dp))
                             Column(Modifier.padding(start = 8.dp)) {
-                                Text("Избранное", color = TextDarkColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text("Сохранённые анкеты и проекты", color = MutedTextColor, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
+                                Text(if (en) "Favorites" else "Избранное", color = TextDarkColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(if (en) "Saved profiles and projects" else "Сохранённые анкеты и проекты", color = MutedTextColor, fontSize = 10.sp, modifier = Modifier.padding(top = 2.dp))
                             }
                         }
                     }
 
                     OutlineProfileButton(
-                        text = "Редактировать профиль",
+                        text = if (en) "Edit profile" else "Редактировать профиль",
                         onClick = onEdit,
                         modifier = Modifier.padding(top = 10.dp),
                     )
 
                     Text(
-                        "О себе",
+                        if (en) "About me" else "О себе",
                         color = TextDarkColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 18.dp, bottom = 6.dp),
                     )
                     Text(
-                        profile.about.ifBlank { "Описание пока не заполнено" },
+                        profile.about.ifBlank { if (en) "No description yet" else "Описание пока не заполнено" },
                         color = if (profile.about.isBlank()) MutedTextColor else TextDarkColor,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                     )
 
                     Text(
-                        "Навыки",
+                        if (en) "Skills" else "Навыки",
                         color = TextDarkColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
@@ -178,7 +192,7 @@ fun ProfileScreen(
                     )
                     SkillChips(profile.skills)
 
-                    ExpandableHeader("Образование и курсы", educationExpanded) {
+                    ExpandableHeader(if (en) "Education and courses" else "Образование и курсы", educationExpanded) {
                         educationExpanded = !educationExpanded
                     }
                     if (educationExpanded) {
@@ -186,11 +200,19 @@ fun ProfileScreen(
                             listOf(profile.education, profile.courses, profile.experience)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · ")
-                                .ifBlank { "Не указано" },
+                                .ifBlank { if (en) "Not specified" else "Не указано" },
                             color = MutedTextColor,
                             fontSize = 12.sp,
                             modifier = Modifier.padding(12.dp),
                         )
+                    }
+                    Text(if (en) "Settings" else "Настройки", color = TextDarkColor,
+                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+                    Text(if (en) "Language" else "Язык", color = TextDarkColor, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth().height(38.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ProfileModeButton("Русский", !en, Modifier.weight(1f)) { onLanguageChange("ru") }
+                        ProfileModeButton("English", en, Modifier.weight(1f)) { onLanguageChange("en") }
                     }
                 }
             }
@@ -199,13 +221,13 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileModeToggle(projectMode: Boolean, onModeChange: (Boolean) -> Unit) {
+private fun ProfileModeToggle(projectMode: Boolean, en: Boolean, onModeChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(36.dp).background(SectionBgColor, RoundedCornerShape(10.dp)).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        ProfileModeButton("Персональный", selected = !projectMode, Modifier.weight(1f)) { onModeChange(false) }
-        ProfileModeButton("Проектный", selected = projectMode, Modifier.weight(1f)) { onModeChange(true) }
+        ProfileModeButton(if (en) "Personal" else "Персональный", selected = !projectMode, Modifier.weight(1f)) { onModeChange(false) }
+        ProfileModeButton(if (en) "Project" else "Проектный", selected = projectMode, Modifier.weight(1f)) { onModeChange(true) }
     }
 }
 
