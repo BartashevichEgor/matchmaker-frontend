@@ -131,6 +131,8 @@ fun ProfileScreen(
                             Text(
                                 (if (en) "My project, " else "Мой проект, ") + when {
                                     !hasProject -> if (en) "Not created" else "Не создан"
+                                    project.visibility == "hidden" -> if (en) "Hidden" else "Скрыто"
+                                    projectPublished && !project.published -> if (en) "Published, recruitment closed" else "Опубликовано, набор закрыт"
                                     projectPublished -> if (en) "Published" else "Опубликовано"
                                     else -> if (en) "Draft" else "Черновик"
                                 },

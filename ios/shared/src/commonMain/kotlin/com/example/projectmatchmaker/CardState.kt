@@ -38,6 +38,8 @@ internal fun CandidateScoreDto.toCatalogPerson(roles: List<CatalogItemDto>, skil
     score = (score * 100).toInt(),
     id = profile.userId,
     workFormat = profile.workFormat.toCatalogWorkFormat(),
+    experience = profile.experience,
+    githubUrl = profile.githubUrl,
 )
 
 internal fun ProjectDto.toProject(roles: List<CatalogItemDto>, skills: List<CatalogItemDto>) = ProjectData(

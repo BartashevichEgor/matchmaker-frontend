@@ -250,6 +250,11 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                                 score = (item.score * 100).toInt(),
                                 id = item.project.id,
                                 workFormat = item.project.workFormat.toCatalogWorkFormat(),
+                                employment = when (item.project.commitment) {
+                                    "full_time" -> "Полная занятость"
+                                    "part_time" -> "Частичная занятость"
+                                    else -> "Гибкий график"
+                                },
                             )
                         } }
                         .onFailure { errors += it }
@@ -308,15 +313,17 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     val openProfile = {
         screen = if (profileIsReady || ownedProjectId != null) AppScreen.PROFILE else AppScreen.CREATE_PROFILE
     }
-    fun saveProject(publish: Boolean) {
+    fun saveProject(targetVisibility: String) {
         if (isSavingProject) return
         isSavingProject = true
         projectSaveError = null
         coroutineScope.launch {
             try {
-                val targetVisibility = if (publish) "published" else "draft"
                 val editing = screen == AppScreen.MANAGE_PROJECT
-                val draftToSave = project.copy(visibility = targetVisibility, published = if (editing) project.published else publish)
+                val draftToSave = project.copy(
+                    visibility = targetVisibility,
+                    published = if (editing) project.published else targetVisibility == "published",
+                )
                 if (useBackend && cardsApi != null) {
                     if (authRepository?.hasSavedSession() != true) {
                         error("Войдите в аккаунт, чтобы сохранить проект.")
@@ -538,8 +545,8 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 roles = roleCatalog,
                 isSaving = isSavingProject,
                 errorMessage = projectSaveError,
-                onSaveDraft = { saveProject(false) },
-                onPublish = { saveProject(true) },
+                onSaveDraft = { saveProject("draft") },
+                onPublish = { saveProject("published") },
                 onCatalog = openCatalog,
                 onMatches = openMatches,
                 onChats = openChats,
@@ -552,7 +559,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 roles = roleCatalog,
                 isSaving = isSavingProject,
                 errorMessage = projectSaveError,
-                onSave = { saveProject(project.visibility == "published") },
+                onSave = { saveProject("published") },
+                onHide = { saveProject("hidden") },
+                onSaveDraft = { saveProject("draft") },
                 onCatalog = openCatalog,
                 onMatches = openMatches,
                 onChats = openChats,
