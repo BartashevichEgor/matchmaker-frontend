@@ -60,8 +60,8 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProfileAvatar(
-                            photoBase64 = profile.photoBase64,
-                            initials = initials(profile.name),
+                            photoBase64 = if (projectMode && hasProject) "" else profile.photoBase64,
+                            initials = initials(if (projectMode && hasProject) project.title else profile.name),
                             modifier = Modifier,
                             size = 76.dp,
                         )
@@ -171,8 +171,12 @@ fun ProfileScreen(
                     }
 
                     OutlineProfileButton(
-                        text = if (en) "Edit profile" else "Редактировать профиль",
-                        onClick = onEdit,
+                        text = if (projectMode && hasProject) {
+                            if (en) "Edit project" else "Редактировать проект"
+                        } else {
+                            if (en) "Edit profile" else "Редактировать профиль"
+                        },
+                        onClick = if (projectMode && hasProject) onManageProject else onEdit,
                         modifier = Modifier.padding(top = 10.dp),
                     )
 
@@ -209,7 +213,9 @@ fun ProfileScreen(
                     }
                     if ((!projectMode || !hasProject) && educationExpanded) {
                         Text(
-                            listOf(profile.education, profile.courses, profile.experience)
+                            listOf(profile.education, profile.school, profile.specialty, profile.studyStatus,
+                                profile.graduationYear, profile.courses, profile.courseProvider, profile.courseYear,
+                                profile.certificateUrl, profile.experience)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · ")
                                 .ifBlank { if (en) "Not specified" else "Не указано" },
