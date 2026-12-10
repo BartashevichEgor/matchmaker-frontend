@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -84,6 +90,11 @@ private val demoConversationList = listOf(
         project = ChatProjectSummaryDto(-3, "TeamFlow", DEMO_OWNER_ID),
         candidate = ChatCandidateSummaryDto(9203, "Мария Волкова", "UI/UX-дизайнер"), unreadCount = 0,
     ),
+    ChatConversationDto(
+        id = "demo:daniil", matchId = -4, createdAt = "2026-11-25T17:22:00Z",
+        project = ChatProjectSummaryDto(-3, "TeamFlow", DEMO_OWNER_ID),
+        candidate = ChatCandidateSummaryDto(9204, "Даниил Орлов", "QA-инженер"),
+    ),
 )
 
 private val demoChatSeed = listOf(
@@ -131,6 +142,7 @@ fun ChatsScreen(
     var reload by remember { mutableStateOf(0) }
     var chatQuery by remember { mutableStateOf("") }
     var broadcastProjectId by remember { mutableStateOf<Int?>(null) }
+    var demoBroadcast by remember { mutableStateOf(false) }
     fun sampleMessages(id: String) = demoMessages[id] ?: sampleChatSeeds[id].orEmpty()
     val scope = rememberCoroutineScope()
     val messageListState = rememberLazyListState()
@@ -269,14 +281,27 @@ fun ChatsScreen(
 
     ScreenFrame(MainDestination.CHATS, onCatalog, onProfile, onMatches, {}) {
         PageCard {
-            Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val ownedChats = conversations.filter { currentUserId != null && it.project.ownerId == currentUserId }
-                val broadcastChats = ownedChats.filter { it.project.id == broadcastProjectId }
-                if (broadcastProjectId != null && api != null) {
+                val broadcastChats = if (demoBroadcast) {
+                    demoConversationList.filter { it.id != "demo:teamflow" }.map {
+                        it.copy(project = ChatProjectSummaryDto(-3, "TeamFlow", DEMO_OWNER_ID))
+                    }
+                } else ownedChats.filter { it.project.id == broadcastProjectId }
+                if (broadcastProjectId != null || demoBroadcast) {
                     BroadcastContent(
                         recipients = broadcastChats,
-                        onBack = { broadcastProjectId = null; reload += 1 },
-                        onSend = { conversationId, messageId, body -> api.sendMessage(conversationId, messageId, body) },
+                        isDemo = demoBroadcast,
+                        onBack = { broadcastProjectId = null; demoBroadcast = false; reload += 1 },
+                        onSend = { conversationId, messageId, body ->
+                            if (demoBroadcast) {
+                                val previous = sampleMessages(conversationId)
+                                val sent = ChatMessageDto(messageId, conversationId, DEMO_OWNER_ID, messageId, body, "2026-12-10T09:32:00Z")
+                                onDemoMessagesChange(conversationId, mergeMessages(previous, sent))
+                            } else {
+                                checkNotNull(api).sendMessage(conversationId, messageId, body)
+                            }
+                        },
                     )
                 } else if (selected == null) {
                     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
@@ -287,6 +312,7 @@ fun ChatsScreen(
                         ownedChats.firstOrNull()?.let { chat ->
                             SecondaryButton("Новая рассылка", { broadcastProjectId = chat.project.id }, Modifier.width(210.dp).padding(bottom = 14.dp))
                         }
+                        SecondaryButton("Пример рассылки", { demoBroadcast = true }, Modifier.width(210.dp).padding(bottom = 14.dp))
                         val query = chatQuery.trim()
                         val matchingChats = conversations.filter { peerName(it, currentUserId).name.contains(query, ignoreCase = true) }
                         val matchingExamples = demoConversationList.filter { peerName(it, demoPeerUserId(it)).name.contains(query, ignoreCase = true) }
@@ -404,13 +430,14 @@ fun ChatsScreen(
 }
 
 private fun demoPeerUserId(conversation: ChatConversationDto): Int =
-    if (conversation.id == "demo:alexey") DEMO_OWNER_ID else conversation.candidate.userId
+    if (conversation.id in setOf("demo:alexey", "demo:daniil")) DEMO_OWNER_ID else conversation.candidate.userId
 
 private enum class BroadcastStep { RECIPIENTS, MESSAGE, SENT }
 
 @Composable
 private fun BroadcastContent(
     recipients: List<ChatConversationDto>,
+    isDemo: Boolean,
     onBack: () -> Unit,
     onSend: suspend (conversationId: String, messageId: String, body: String) -> Unit,
 ) {
@@ -422,16 +449,19 @@ private fun BroadcastContent(
     var sendFailed by remember { mutableStateOf(false) }
     var sendRequested by remember { mutableStateOf(false) }
     val messageId = remember { "broadcast-${Random.nextLong().toULong()}" }
+    val delivery = remember(messageId) { BroadcastDelivery(messageId) }
     val scope = rememberCoroutineScope()
     val selected = recipients.filter { it.id in selectedIds }
     val projectTitle = recipients.firstOrNull()?.project?.title.orEmpty()
-    Column(Modifier.fillMaxHeight().widthIn(max = 760.dp).fillMaxWidth()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxHeight().widthIn(max = if (maxWidth >= 600.dp) 616.dp else 760.dp).fillMaxWidth()) {
         SecondaryButton(
             if (step == BroadcastStep.MESSAGE && !sendRequested) "‹  К получателям" else "‹  Назад к чатам",
             { if (step == BroadcastStep.MESSAGE && !sendRequested) step = BroadcastStep.RECIPIENTS else onBack() },
             Modifier.width(190.dp).padding(bottom = 14.dp),
             enabled = !isSending,
         )
+        if (isDemo) Text("Пример · сообщения сохраняются в демонстрационных чатах", color = MutedTextColor, fontSize = 11.sp)
         when (step) {
             BroadcastStep.RECIPIENTS -> {
                 PageTitle("Новая рассылка")
@@ -444,14 +474,20 @@ private fun BroadcastContent(
                 ) {
                     items(recipients, key = ChatConversationDto::id) { chat ->
                         val checked = chat.id in selectedIds
-                        Surface(color = PanelBgColor, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                        Surface(
+                            color = PanelBgColor,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
+                                selectedIds = if (it) selectedIds + chat.id else selectedIds - chat.id
+                            },
+                        ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Avatar(chat.candidate.displayName.initials(), 44.dp)
                                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                                     Text(chat.candidate.displayName, color = TextDarkColor, fontWeight = FontWeight.Bold)
                                     chat.candidate.headline?.let { Text(it, color = MutedTextColor, fontSize = 14.sp) }
                                 }
-                                Checkbox(checked, { selectedIds = if (it) selectedIds + chat.id else selectedIds - chat.id },
+                                Checkbox(checked, onCheckedChange = null,
                                     colors = CheckboxDefaults.colors(checkedColor = PrimaryButtonColor, uncheckedColor = BorderColor, checkmarkColor = CardBgColor))
                             }
                         }
@@ -464,6 +500,7 @@ private fun BroadcastContent(
                 )
             }
             BroadcastStep.MESSAGE -> {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 PageTitle("Сообщение для рассылки")
                 BroadcastSummary("От имени $projectTitle", selected.joinToString { it.candidate.displayName })
                 FormLabel("Сообщение")
@@ -476,7 +513,7 @@ private fun BroadcastContent(
                 if (sendFailed) {
                     Text("Отправлено: ${sentIds.size} из ${selected.size}. Повторите отправку остальным.", color = ErrorColor, modifier = Modifier.padding(top = 12.dp))
                 }
-                Spacer(Modifier.weight(1f))
+                }
                 PrimaryButton(
                     when {
                         isSending -> "Отправляем…"
@@ -489,10 +526,9 @@ private fun BroadcastContent(
                         sendFailed = false
                         scope.launch {
                             try {
-                                for (chat in selected.filterNot { it.id in sentIds }) {
-                                    onSend(chat.id, "$messageId-${chat.matchId}", draft.trim())
-                                    sentIds = sentIds + chat.id
-                                }
+                                delivery.send(selected.map { it.id }, draft,
+                                    onDelivered = { sentIds = sentIds + it },
+                                    deliver = onSend)
                                 step = BroadcastStep.SENT
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                 throw cancelled
@@ -507,12 +543,14 @@ private fun BroadcastContent(
                 )
             }
             BroadcastStep.SENT -> {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                 PageTitle("Рассылка отправлена")
                 BroadcastSummary("Получателей: ${sentIds.size}", selected.joinToString("\n") { it.candidate.displayName })
-                Spacer(Modifier.weight(1f))
+                }
                 PrimaryButton("Вернуться в чаты", onBack)
             }
         }
+    }
     }
 }
 
