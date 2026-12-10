@@ -1,6 +1,8 @@
 package com.example.projectmatchmaker.network
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.HttpTimeout
@@ -91,15 +93,17 @@ private data class ChatSocketAuthDto(
 class ChatApi(
     apiBaseUrl: String = platformApiBaseUrl(),
     private val accessToken: () -> String? = { null },
+    engine: HttpClientEngine? = null,
 ) {
     private val baseUrl = apiBaseUrl.trimEnd('/').replace(Regex(":8000$"), ":3000")
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
-    private val client = HttpClient {
+    private val configure: HttpClientConfig<*>.() -> Unit = {
         expectSuccess = false
         install(ContentNegotiation) { json(json) }
         install(WebSockets)
         install(HttpTimeout) { requestTimeoutMillis = 15_000; connectTimeoutMillis = 5_000 }
     }
+    private val client = if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
 
     suspend fun conversations(): List<ChatConversationDto> =
         client.get("$baseUrl/chat/conversations") { authorize() }.checked().body()
