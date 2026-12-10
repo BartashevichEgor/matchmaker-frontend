@@ -192,9 +192,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         val serverPhoto = if (serverProfile.hasPhoto) {
             runCatching { Base64.encode(api.myProfileAvatar()) }.getOrNull()
         } else ""
-        profile = serverProfile.toProfile(roleCatalog, skillCatalog, email)
-            .withLocalDetails(cached).copy(
-                photoBase64 = serverPhoto ?: cached.photoBase64,
+        val restoredProfile = serverProfile.toProfile(roleCatalog, skillCatalog, email).withLocalDetails(cached)
+        profile = restoredProfile.copy(
+                photoBase64 = serverPhoto ?: restoredProfile.photoBase64,
                 registrationMode = if (cached.email.equals(email, true)) cached.registrationMode else state.mode,
             )
         photoDirty = false
