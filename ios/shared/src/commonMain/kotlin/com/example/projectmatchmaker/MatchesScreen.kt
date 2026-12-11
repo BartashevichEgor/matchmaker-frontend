@@ -54,7 +54,7 @@ fun MatchesScreen(
     onJoinProject: (Int) -> Unit = {},
 ) {
     val hasIncoming = !incomingLikeAccepted && !incomingLikeDismissed
-    var mutual by remember { mutableStateOf(!hasIncoming) }
+    var mutual by remember { mutableStateOf(backendEnabled || !hasIncoming) }
     var showIncomingDetails by remember { mutableStateOf(false) }
     ScreenFrame(MainDestination.MATCHES, onCatalog, onProfile, {}, onChats) {
         PageCard {
