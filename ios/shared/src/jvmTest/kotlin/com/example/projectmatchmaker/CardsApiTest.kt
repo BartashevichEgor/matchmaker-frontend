@@ -10,6 +10,16 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class CardsApiTest {
+    @Test fun membershipUsesAuthenticatedMatchEndpoint() = runBlocking {
+        val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
+            assertEquals("/api/v1/matches/42/join", request.url.encodedPath)
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+            respond("""{"message":"You joined the project."}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        try { api.joinProject(42) } finally { api.close() }
+    }
+
     @Test fun profilePatchIncludesSkillsInSameRequest() {
         val body = Json.encodeToString(ProfileUpdateDto(firstName = "Alina", skills = listOf(SkillLevelDto(42, 3))))
         assertTrue(body.contains("\"skills\":[{\"skill_id\":42,\"level\":3}]"))

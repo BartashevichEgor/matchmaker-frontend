@@ -50,6 +50,8 @@ fun MatchesScreen(
     onDismissIncomingLike: () -> Unit = {},
     onOpenIncomingChat: () -> Unit = onChats,
     onOpenDemoChat: (String) -> Unit = { onChats() },
+    joiningMatchId: Int? = null,
+    onJoinProject: (Int) -> Unit = {},
 ) {
     val hasIncoming = !incomingLikeAccepted && !incomingLikeDismissed
     var mutual by remember { mutableStateOf(!hasIncoming) }
@@ -112,7 +114,11 @@ fun MatchesScreen(
                                 MatchCard(demoIncomingMatch, onOpenIncomingChat)
                             }
                         }
-                        items(backendMatches.orEmpty(), key = { "backend-${it.id}" }) { match -> BackendMatchCard(match, currentUserId) { onOpenMatchChat(match.id) } }
+                        items(backendMatches.orEmpty(), key = { "backend-${it.id}" }) { match ->
+                            BackendMatchCard(match, currentUserId, joiningMatchId == match.id,
+                                onJoin = { onJoinProject(match.id) },
+                                onOpenChat = { onOpenMatchChat(match.id) })
+                        }
                         item(key = "demo-heading") { Text("Примеры мэтчей", color = MutedTextColor, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                         items(demoMatches, key = { "demo-${it.id}" }) { match -> MatchCard(match, { onOpenDemoChat(match.id) }) }
                     }
@@ -150,7 +156,7 @@ private fun IncomingLikeCard(onAccept: () -> Unit, onDismiss: () -> Unit, onDeta
 }
 
 @Composable
-private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, onOpenChat: () -> Unit) {
+private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, isJoining: Boolean, onJoin: () -> Unit, onOpenChat: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = PanelBgColor, shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(14.dp)) {
             Text(match.project?.title ?: "Проект #${match.projectId}", color = TextDarkColor, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -158,6 +164,13 @@ private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, onOpenChat: (
             val context = if (match.project?.ownerId == currentUserId) "Мэтч со специалистом: $candidate" else "Команда и проект: ${match.project?.title ?: "#${match.projectId}"}"
             Text(context, color = MutedTextColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             PrimaryButton("Открыть чат", onOpenChat)
+            if (match.candidateId == currentUserId) {
+                if (match.candidateJoined) {
+                    Text("Вы в команде проекта", color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                } else if (match.candidateCanJoin) {
+                    SecondaryButton(if (isJoining) "Вступаем…" else "Вступить в проект", onJoin, Modifier.padding(top = 8.dp), enabled = !isJoining)
+                }
+            }
         }
     }
 }

@@ -232,6 +232,10 @@ class CardsApi(
             parameter("limit", limit)
         }.checked().body()
 
+    suspend fun joinProject(matchId: Int) {
+        client.post("$apiUrl/matches/$matchId/join") { authorize() }.checked()
+    }
+
     fun close() = client.close()
 
     private fun HttpRequestBuilder.authorize() {
