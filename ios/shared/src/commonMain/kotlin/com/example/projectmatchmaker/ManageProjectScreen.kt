@@ -4,7 +4,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -23,18 +25,35 @@ fun ManageProjectScreen(
     roles: List<com.example.projectmatchmaker.network.CatalogItemDto> = emptyList(),
     isSaving: Boolean = false,
     errorMessage: String? = null,
+    onHide: () -> Unit = onBack,
+    onSaveDraft: () -> Unit = onBack,
 ) {
-    val saveError = projectFormError(project, roles, publish = project.visibility == "published")
-    ScreenFrame(MainDestination.PROFILE, onCatalog, {}, onMatches, onChats) {
+    val formError = projectFormError(project, roles, publish = false)
+    val publishError = projectFormError(project, roles, publish = true)
+    val visibilityLabel = when (project.visibility) {
+        "published" -> "Опубликовано"
+        "hidden" -> "Скрыто"
+        else -> "Черновик"
+    }
+    ScreenFrame(MainDestination.PROFILE, onCatalog, onBack, onMatches, onChats) {
         PageCard {
             ResponsivePageColumn(phonePadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
-                androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
                     PageTitle("Управление проектом")
                     Text("Здесь можно редактировать проект, менять видимость и закрывать набор.", color = MutedTextColor, fontSize = 12.sp)
-                    FormLabel("Видимость карточки")
-                    SecondaryButton(if (project.visibility == "published") "Опубликовано · скрыть" else "Черновик · опубликовать", { onProjectChange(project.copy(visibility = if (project.visibility == "published") "draft" else "published")) })
-                    FormLabel("Статус набора")
-                    SecondaryButton(if (project.published) "Закрыть набор" else "Открыть набор", { onProjectChange(project.copy(published = !project.published)) })
+                    Surface(color = PanelBgColor, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+                        Column(Modifier.padding(12.dp)) {
+                            FormLabel("Видимость карточки")
+                            Surface(color = CardBgColor, shape = RoundedCornerShape(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                Text(visibilityLabel, color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                            }
+                            FormLabel("Статус набора")
+                            SecondaryButton(
+                                if (project.published) "Открыт, закрыть набор" else "Закрыт, открыть набор",
+                                { onProjectChange(project.copy(published = !project.published)) },
+                            )
+                        }
+                    }
                     FormLabel("Название проекта")
                     FormField(project.title, { onProjectChange(project.copy(title = it)) }, "TeamFlow")
                     FormLabel("Описание")
@@ -47,15 +66,23 @@ fun ManageProjectScreen(
                     ProjectSelectField(project.workFormat, "Выберите формат работы", listOf("Удалённо", "Гибридный", "В офисе")) { onProjectChange(project.copy(workFormat = it)) }
                     FormLabel("Занятость")
                     ProjectSelectField(project.employment, "Выберите занятость", listOf("Гибкий график", "Полная занятость", "Частичная занятость")) { onProjectChange(project.copy(employment = it)) }
-                    saveError?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
+                    publishError?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
                     errorMessage?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
-                    androidx.compose.foundation.layout.Row(
-                        Modifier.fillMaxWidth().padding(top = 18.dp),
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
-                    ) {
-                        SecondaryButton("Назад", onBack, Modifier.weight(1f))
-                        PrimaryButton(if (isSaving) "Сохраняем…" else "Сохранить", onSave, !isSaving && saveError == null, Modifier.weight(1f))
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    when (project.visibility) {
+                        "draft" -> SecondaryButton("В черновик", onSaveDraft, Modifier.weight(1f), !isSaving && formError == null)
+                        "hidden" -> SecondaryButton("Назад", onBack, Modifier.weight(1f), !isSaving)
+                        else -> SecondaryButton("Скрыть", onHide, Modifier.weight(1f), !isSaving && formError == null)
                     }
+                    PrimaryButton(
+                        when {
+                            isSaving -> "Сохраняем…"
+                            project.visibility == "published" -> "Сохранить"
+                            else -> "Опубликовать"
+                        },
+                        onSave, !isSaving && publishError == null, Modifier.weight(1f),
+                    )
                 }
             }
         }

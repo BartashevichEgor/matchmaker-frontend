@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,6 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
@@ -23,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -81,6 +90,11 @@ private val demoConversationList = listOf(
         project = ChatProjectSummaryDto(-3, "TeamFlow", DEMO_OWNER_ID),
         candidate = ChatCandidateSummaryDto(9203, "Мария Волкова", "UI/UX-дизайнер"), unreadCount = 0,
     ),
+    ChatConversationDto(
+        id = "demo:daniil", matchId = -4, createdAt = "2026-11-25T17:22:00Z",
+        project = ChatProjectSummaryDto(-3, "TeamFlow", DEMO_OWNER_ID),
+        candidate = ChatCandidateSummaryDto(9204, "Даниил Орлов", "QA-инженер"),
+    ),
 )
 
 private val demoChatSeed = listOf(
@@ -126,6 +140,9 @@ fun ChatsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var connection by remember { mutableStateOf("Подключаемся…") }
     var reload by remember { mutableStateOf(0) }
+    var chatQuery by remember { mutableStateOf("") }
+    var broadcastProjectId by remember { mutableStateOf<Int?>(null) }
+    var demoBroadcast by remember { mutableStateOf(false) }
     fun sampleMessages(id: String) = demoMessages[id] ?: sampleChatSeeds[id].orEmpty()
     val scope = rememberCoroutineScope()
     val messageListState = rememberLazyListState()
@@ -264,37 +281,68 @@ fun ChatsScreen(
 
     ScreenFrame(MainDestination.CHATS, onCatalog, onProfile, onMatches, {}) {
         PageCard {
-            Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (selected == null) {
+            Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val ownedChats = conversations.filter { currentUserId != null && it.project.ownerId == currentUserId }
+                val broadcastChats = if (demoBroadcast) {
+                    demoConversationList.filter { it.id != "demo:teamflow" }.map {
+                        it.copy(project = ChatProjectSummaryDto(-3, "TeamFlow", DEMO_OWNER_ID))
+                    }
+                } else ownedChats.filter { it.project.id == broadcastProjectId }
+                if (broadcastProjectId != null || demoBroadcast) {
+                    BroadcastContent(
+                        recipients = broadcastChats,
+                        isDemo = demoBroadcast,
+                        onBack = { broadcastProjectId = null; demoBroadcast = false; reload += 1 },
+                        onSend = { conversationId, messageId, body ->
+                            if (demoBroadcast) {
+                                val previous = sampleMessages(conversationId)
+                                val sent = ChatMessageDto(messageId, conversationId, DEMO_OWNER_ID, messageId, body, "2026-12-10T09:32:00Z")
+                                onDemoMessagesChange(conversationId, mergeMessages(previous, sent))
+                            } else {
+                                checkNotNull(api).sendMessage(conversationId, messageId, body)
+                            }
+                        },
+                    )
+                } else if (selected == null) {
                     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
                         PageTitle("Чаты")
-                        Text("Переписки после взаимного совпадения", color = MutedTextColor, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp, bottom = 12.dp))
+                        Box(Modifier.padding(top = 8.dp, bottom = 14.dp)) {
+                            FormField(chatQuery, { chatQuery = it }, "Найти чат")
+                        }
+                        ownedChats.firstOrNull()?.let { chat ->
+                            SecondaryButton("Новая рассылка", { broadcastProjectId = chat.project.id }, Modifier.width(210.dp).padding(bottom = 14.dp))
+                        }
+                        SecondaryButton("Пример рассылки", { demoBroadcast = true }, Modifier.width(210.dp).padding(bottom = 14.dp))
+                        val query = chatQuery.trim()
+                        val matchingChats = conversations.filter { peerName(it, currentUserId).name.contains(query, ignoreCase = true) }
+                        val matchingExamples = demoConversationList.filter { peerName(it, demoPeerUserId(it)).name.contains(query, ignoreCase = true) }
                         when {
                             loading && conversations.isEmpty() -> Text("Загружаем чаты…", color = MutedTextColor, modifier = Modifier.padding(vertical = 20.dp))
                             error != null -> {
                                 Text(error.orEmpty(), color = ErrorColor, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
                                 PrimaryButton("Повторить", onClick = { reload += 1 })
                                 Text("Пока сервис недоступен, можно открыть пример и попробовать интерфейс.", color = MutedTextColor, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
-                                demoConversationList.forEach { sample ->
-                                    ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), currentUserId, isDemo = true) { openDemoChat(sample) }
+                                matchingExamples.forEach { sample ->
+                                    ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), demoPeerUserId(sample), isDemo = true) { openDemoChat(sample) }
                                 }
                             }
                             conversations.isEmpty() -> {
                                 Column(Modifier.fillMaxWidth()) {
                                     Text("Пока нет чатов. Они появятся после взаимного мэтча.", color = MutedTextColor, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
                                     Text("Пример переписки", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
-                                    demoConversationList.forEach { sample ->
-                                        ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), currentUserId, isDemo = true) { openDemoChat(sample) }
+                                    matchingExamples.forEach { sample ->
+                                        ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), demoPeerUserId(sample), isDemo = true) { openDemoChat(sample) }
                                     }
                                 }
                             }
-                            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize()) {
-                                items(conversations, key = ChatConversationDto::id) { conversation ->
+                            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxSize()) {
+                                if (matchingChats.isEmpty() && matchingExamples.isEmpty()) item { Text("Чаты не найдены", color = MutedTextColor) }
+                                items(matchingChats, key = ChatConversationDto::id) { conversation ->
                                     ConversationRow(conversation, currentUserId) { selected = conversation }
                                 }
-                                item(key = "demo-chats-heading") { Text("Примеры переписок", color = MutedTextColor, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)) }
-                                items(demoConversationList, key = { it.id }) { sample ->
-                                    ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), currentUserId, isDemo = true) { openDemoChat(sample) }
+                                if (matchingExamples.isNotEmpty()) item(key = "demo-chats-heading") { Text("Примеры переписок", color = MutedTextColor, fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                                items(matchingExamples, key = { it.id }) { sample ->
+                                    ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), demoPeerUserId(sample), isDemo = true) { openDemoChat(sample) }
                                 }
                             }
                         }
@@ -302,21 +350,21 @@ fun ChatsScreen(
                 } else {
                     val conversation = selected!!
                     Column(Modifier.fillMaxHeight().widthIn(max = 820.dp).fillMaxWidth()) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text("‹", color = PrimaryButtonColor, fontSize = 34.sp, modifier = Modifier.clickable {
+                        SecondaryButton("‹  Назад к чатам", {
                                 selected = null
                                 error = null
                                 if (!conversation.id.startsWith("demo:")) reload += 1
-                            }.padding(end = 12.dp))
-                            val peer = peerName(conversation, currentUserId)
-                            Avatar(peer.initials)
-                            Column(Modifier.padding(start = 10.dp)) {
-                                Text(peer.name, color = TextDarkColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text(connection, color = MutedTextColor, fontSize = 11.sp)
+                            }, Modifier.width(190.dp).padding(bottom = 14.dp))
+                        Surface(color = PanelBgColor, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                val peer = peerName(conversation, if (conversation.id.startsWith("demo:")) demoPeerUserId(conversation) else currentUserId)
+                                Avatar(peer.initials, 44.dp)
+                                Column(Modifier.padding(start = 12.dp)) {
+                                    Text(peer.name, color = TextDarkColor, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text(connection, color = MutedTextColor, fontSize = 13.sp)
+                                }
                             }
                         }
-                        Spacer(Modifier.height(10.dp))
-                        SurfaceDivider()
                         if (conversation.id.startsWith("demo:")) {
                             Text(
                                 "Демо-чат · сообщения сохраняются только в этом примере",
@@ -325,7 +373,8 @@ fun ChatsScreen(
                                 modifier = Modifier.padding(vertical = 7.dp),
                             )
                         }
-                        if (error != null) {
+                        val failedMessage = pendingSend?.takeIf { it.first == conversation.id && !sending && error != null }
+                        if (error != null && failedMessage == null) {
                             Text(error.orEmpty(), color = ErrorColor, fontSize = 13.sp, modifier = Modifier.padding(vertical = 14.dp))
                             if (messages.isEmpty()) PrimaryButton("Повторить", onClick = { reload += 1 })
                         }
@@ -344,6 +393,16 @@ fun ChatsScreen(
                             items(messages, key = ChatMessageDto::id) { message ->
                                 MessageBubble(message.body, message.createdAt, message.senderUserId == messageOwnerId)
                             }
+                            if (failedMessage != null) {
+                                item(key = "failed-message") {
+                                    MessageBubble(failedMessage.second, "", isMine = true)
+                                    Text("Не удалось отправить", color = ErrorColor, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp))
+                                    SecondaryButton("Повторить", {
+                                        draft = failedMessage.second
+                                        sendMessage(conversation)
+                                    }, Modifier.width(145.dp))
+                                }
+                            }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
@@ -353,7 +412,7 @@ fun ChatsScreen(
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                                 keyboardActions = KeyboardActions(onSend = { sendMessage(conversation) }),
-                                placeholder = { Text("Сообщение", color = MutedTextColor, fontSize = 13.sp) },
+                                placeholder = { Text("Напишите сообщение…", color = MutedTextColor, fontSize = 13.sp) },
                                 shape = RoundedCornerShape(14.dp),
                             )
                             Spacer(Modifier.width(6.dp))
@@ -361,11 +420,146 @@ fun ChatsScreen(
                                 enabled = draft.isNotBlank() && !sending && (api != null || conversation.id.startsWith("demo:")),
                                 onClick = { sendMessage(conversation) },
                                 modifier = Modifier.size(48.dp).background(PrimaryButtonColor, CircleShape),
-                            ) { Text("➤", color = CardBgColor, fontSize = 20.sp) }
+                            ) { Text("→", color = CardBgColor, fontSize = 20.sp) }
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private fun demoPeerUserId(conversation: ChatConversationDto): Int =
+    if (conversation.id in setOf("demo:alexey", "demo:daniil")) DEMO_OWNER_ID else conversation.candidate.userId
+
+private enum class BroadcastStep { RECIPIENTS, MESSAGE, SENT }
+
+@Composable
+private fun BroadcastContent(
+    recipients: List<ChatConversationDto>,
+    isDemo: Boolean,
+    onBack: () -> Unit,
+    onSend: suspend (conversationId: String, messageId: String, body: String) -> Unit,
+) {
+    var step by remember { mutableStateOf(BroadcastStep.RECIPIENTS) }
+    var selectedIds by remember { mutableStateOf(emptySet<String>()) }
+    var sentIds by remember { mutableStateOf(emptySet<String>()) }
+    var draft by remember { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+    var sendFailed by remember { mutableStateOf(false) }
+    var sendRequested by remember { mutableStateOf(false) }
+    val messageId = remember { "broadcast-${Random.nextLong().toULong()}" }
+    val delivery = remember(messageId) { BroadcastDelivery(messageId) }
+    val scope = rememberCoroutineScope()
+    val selected = recipients.filter { it.id in selectedIds }
+    val projectTitle = recipients.firstOrNull()?.project?.title.orEmpty()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxHeight().widthIn(max = if (maxWidth >= 600.dp) 616.dp else 760.dp).fillMaxWidth()) {
+        SecondaryButton(
+            if (step == BroadcastStep.MESSAGE && !sendRequested) "‹  К получателям" else "‹  Назад к чатам",
+            { if (step == BroadcastStep.MESSAGE && !sendRequested) step = BroadcastStep.RECIPIENTS else onBack() },
+            Modifier.width(190.dp).padding(bottom = 14.dp),
+            enabled = !isSending,
+        )
+        if (isDemo) Text("Пример · сообщения сохраняются в демонстрационных чатах", color = MutedTextColor, fontSize = 11.sp)
+        when (step) {
+            BroadcastStep.RECIPIENTS -> {
+                PageTitle("Новая рассылка")
+                Text(projectTitle, color = TextDarkColor, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp))
+                Text("Выберите получателей из мэтчей проекта.", color = MutedTextColor, fontSize = 14.sp)
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    items(recipients, key = ChatConversationDto::id) { chat ->
+                        val checked = chat.id in selectedIds
+                        Surface(
+                            color = PanelBgColor,
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.fillMaxWidth().toggleable(checked, role = Role.Checkbox) {
+                                selectedIds = if (it) selectedIds + chat.id else selectedIds - chat.id
+                            },
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Avatar(chat.candidate.displayName.initials(), 44.dp)
+                                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                                    Text(chat.candidate.displayName, color = TextDarkColor, fontWeight = FontWeight.Bold)
+                                    chat.candidate.headline?.let { Text(it, color = MutedTextColor, fontSize = 14.sp) }
+                                }
+                                Checkbox(checked, onCheckedChange = null,
+                                    colors = CheckboxDefaults.colors(checkedColor = PrimaryButtonColor, uncheckedColor = BorderColor, checkmarkColor = CardBgColor))
+                            }
+                        }
+                    }
+                }
+                PrimaryButton(
+                    if (selected.isEmpty()) "Выберите получателей" else "Написать сообщение (${selected.size})",
+                    { step = BroadcastStep.MESSAGE },
+                    enabled = selected.isNotEmpty(),
+                )
+            }
+            BroadcastStep.MESSAGE -> {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                PageTitle("Сообщение для рассылки")
+                BroadcastSummary("От имени $projectTitle", selected.joinToString { it.candidate.displayName })
+                FormLabel("Сообщение")
+                if (!sendRequested) {
+                    FormField(draft, { draft = it.take(4000) }, "Напишите сообщение…", minLines = 5)
+                } else {
+                    BroadcastSummary("Текст сообщения", draft)
+                }
+                Text("Каждый получит сообщение в своём чате.", color = MutedTextColor, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+                if (sendFailed) {
+                    Text("Отправлено: ${sentIds.size} из ${selected.size}. Повторите отправку остальным.", color = ErrorColor, modifier = Modifier.padding(top = 12.dp))
+                }
+                }
+                PrimaryButton(
+                    when {
+                        isSending -> "Отправляем…"
+                        sendFailed -> "Повторить отправку"
+                        else -> "Отправить (${selected.size})"
+                    },
+                    onClick = {
+                        isSending = true
+                        sendRequested = true
+                        sendFailed = false
+                        scope.launch {
+                            try {
+                                delivery.send(selected.map { it.id }, draft,
+                                    onDelivered = { sentIds = sentIds + it },
+                                    deliver = onSend)
+                                step = BroadcastStep.SENT
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                sendFailed = true
+                            } finally {
+                                isSending = false
+                            }
+                        }
+                    },
+                    enabled = !isSending && draft.isNotBlank() && selected.isNotEmpty(),
+                )
+            }
+            BroadcastStep.SENT -> {
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                PageTitle("Рассылка отправлена")
+                BroadcastSummary("Получателей: ${sentIds.size}", selected.joinToString("\n") { it.candidate.displayName })
+                }
+                PrimaryButton("Вернуться в чаты", onBack)
+            }
+        }
+    }
+    }
+}
+
+@Composable
+private fun BroadcastSummary(title: String, description: String) {
+    Surface(color = PanelBgColor, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(title, color = TextDarkColor, fontWeight = FontWeight.Bold)
+            Text(description, color = TextDarkColor, fontSize = 14.sp)
         }
     }
 }
@@ -401,13 +595,13 @@ private fun ConversationRow(conversation: ChatConversationDto, currentUserId: In
     val peer = peerName(conversation, currentUserId)
     Surface(color = PanelBgColor, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(peer.initials, 48.dp)
+            Avatar(peer.initials, 44.dp)
             Column(Modifier.weight(1f).padding(start = 11.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(peer.name, color = TextDarkColor, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f), maxLines = 1)
+                    Text(peer.name, color = TextDarkColor, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f), maxLines = 1)
                     Text(conversation.lastMessage?.createdAt?.substringAfter('T')?.take(5).orEmpty(), color = MutedTextColor, fontSize = 10.sp)
                 }
-                Text(conversation.lastMessage?.body ?: "Совпадение создано — напишите первым", color = MutedTextColor, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                Text(conversation.lastMessage?.body ?: "Новый мэтч. Начните диалог", color = MutedTextColor, fontSize = 14.sp, maxLines = 2, modifier = Modifier.padding(top = 4.dp))
                 if (isDemo) Text("Пример · можно написать", color = PrimaryButtonColor, fontSize = 10.sp, modifier = Modifier.padding(top = 3.dp))
             }
             if (conversation.unreadCount > 0) {
@@ -422,9 +616,11 @@ private fun ConversationRow(conversation: ChatConversationDto, currentUserId: In
 @Composable
 private fun MessageBubble(text: String, timestamp: String, isMine: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start) {
-        Column(Modifier.clip(RoundedCornerShape(14.dp)).background(if (isMine) PrimaryButtonColor else PanelBgColor).padding(10.dp)) {
-            Text(text, color = if (isMine) CardBgColor else TextDarkColor, fontSize = 13.sp)
-            Text(timestamp.substringAfter('T').take(5), color = if (isMine) CardBgColor.copy(alpha = .75f) else MutedTextColor, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp))
+        Column(Modifier.fillMaxWidth(.88f).clip(RoundedCornerShape(14.dp)).background(if (isMine) PanelBgColor else InputBgColor).padding(12.dp)) {
+            Text(text, color = TextDarkColor, fontSize = 14.sp, lineHeight = 20.sp)
+            if (timestamp.isNotBlank()) {
+                Text(timestamp.substringAfter('T').take(5), color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 3.dp))
+            }
         }
     }
 }
@@ -436,11 +632,6 @@ private fun Avatar(initials: String, size: Dp = 42.dp) {
             Text(initials, color = CardBgColor, fontSize = if (size < 40.dp) 10.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         }
     }
-}
-
-@Composable
-private fun SurfaceDivider() {
-    Spacer(Modifier.fillMaxWidth().height(1.dp).background(BorderColor))
 }
 
 @Preview(name = "Чаты · телефон", widthDp = 390, heightDp = 844, showBackground = true)

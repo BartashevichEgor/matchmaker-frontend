@@ -38,6 +38,8 @@ internal fun CandidateScoreDto.toCatalogPerson(roles: List<CatalogItemDto>, skil
     score = (score * 100).toInt(),
     id = profile.userId,
     workFormat = profile.workFormat.toCatalogWorkFormat(),
+    experience = profile.experience,
+    githubUrl = profile.githubUrl,
 )
 
 internal fun ProjectDto.toProject(roles: List<CatalogItemDto>, skills: List<CatalogItemDto>) = ProjectData(
@@ -136,6 +138,9 @@ internal fun ProfileData.withLocalDetails(cached: ProfileData): ProfileData {
         email.isNotBlank() && email.equals(cached.email, true)
     if (!sameAccount) return this
     return copy(photoBase64 = cached.photoBase64, education = cached.education, courses = cached.courses,
+        school = cached.school, specialty = cached.specialty, studyStatus = cached.studyStatus,
+        graduationYear = cached.graduationYear, courseProvider = cached.courseProvider,
+        courseYear = cached.courseYear, certificateUrl = cached.certificateUrl,
         uiLanguage = cached.uiLanguage,
         registrationMode = cached.registrationMode,
         role = if (roleId != null && roleId == cached.roleId && cached.role.isNotBlank()) cached.role else role)

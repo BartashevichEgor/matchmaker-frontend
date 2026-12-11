@@ -76,6 +76,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     var catalogReloadKey by remember { mutableStateOf(0) }
     var sessionRevision by remember { mutableStateOf(0) }
     var matchReloadKey by remember { mutableStateOf(0) }
+    var joiningMatchId by remember { mutableStateOf<Int?>(null) }
     var matchItems by remember { mutableStateOf<List<MatchDto>?>(null) }
     var demoChatRequest by remember { mutableStateOf(0) }
     var requestedDemoChatId by remember { mutableStateOf("demo:codegarden") }
@@ -192,9 +193,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         val serverPhoto = if (serverProfile.hasPhoto) {
             runCatching { Base64.encode(api.myProfileAvatar()) }.getOrNull()
         } else ""
-        profile = serverProfile.toProfile(roleCatalog, skillCatalog, email)
-            .withLocalDetails(cached).copy(
-                photoBase64 = serverPhoto ?: cached.photoBase64,
+        val restoredProfile = serverProfile.toProfile(roleCatalog, skillCatalog, email).withLocalDetails(cached)
+        profile = restoredProfile.copy(
+                photoBase64 = serverPhoto ?: restoredProfile.photoBase64,
                 registrationMode = if (cached.email.equals(email, true)) cached.registrationMode else state.mode,
             )
         photoDirty = false
@@ -250,6 +251,11 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                                 score = (item.score * 100).toInt(),
                                 id = item.project.id,
                                 workFormat = item.project.workFormat.toCatalogWorkFormat(),
+                                employment = when (item.project.commitment) {
+                                    "full_time" -> "Полная занятость"
+                                    "part_time" -> "Частичная занятость"
+                                    else -> "Гибкий график"
+                                },
                             )
                         } }
                         .onFailure { errors += it }
@@ -308,15 +314,17 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     val openProfile = {
         screen = if (profileIsReady || ownedProjectId != null) AppScreen.PROFILE else AppScreen.CREATE_PROFILE
     }
-    fun saveProject(publish: Boolean) {
+    fun saveProject(targetVisibility: String) {
         if (isSavingProject) return
         isSavingProject = true
         projectSaveError = null
         coroutineScope.launch {
             try {
-                val targetVisibility = if (publish) "published" else "draft"
                 val editing = screen == AppScreen.MANAGE_PROJECT
-                val draftToSave = project.copy(visibility = targetVisibility, published = if (editing) project.published else publish)
+                val draftToSave = project.copy(
+                    visibility = targetVisibility,
+                    published = if (editing) project.published else targetVisibility == "published",
+                )
                 if (useBackend && cardsApi != null) {
                     if (authRepository?.hasSavedSession() != true) {
                         error("Войдите в аккаунт, чтобы сохранить проект.")
@@ -523,6 +531,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 hasProject = project.title.isNotBlank() || ownedProjectId != null,
                 onModeChange = { mode -> profile = profile.copy(registrationMode = mode) },
                 onLanguageChange = { language -> profile = profile.copy(uiLanguage = language) },
+                project = project,
                 projectPublished = project.visibility == "published",
                 profileComplete = developerCardComplete || !useBackend,
                 errorMessage = backendError,
@@ -537,8 +546,8 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 roles = roleCatalog,
                 isSaving = isSavingProject,
                 errorMessage = projectSaveError,
-                onSaveDraft = { saveProject(false) },
-                onPublish = { saveProject(true) },
+                onSaveDraft = { saveProject("draft") },
+                onPublish = { saveProject("published") },
                 onCatalog = openCatalog,
                 onMatches = openMatches,
                 onChats = openChats,
@@ -551,7 +560,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 roles = roleCatalog,
                 isSaving = isSavingProject,
                 errorMessage = projectSaveError,
-                onSave = { saveProject(project.visibility == "published") },
+                onSave = { saveProject("published") },
+                onHide = { saveProject("hidden") },
+                onSaveDraft = { saveProject("draft") },
                 onCatalog = openCatalog,
                 onMatches = openMatches,
                 onChats = openChats,
@@ -630,6 +641,25 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 onDismissIncomingLike = { incomingLikeDismissed = true },
                 onOpenIncomingChat = { openDemoChat("demo:codegarden") },
                 onOpenDemoChat = { demoId -> openDemoChat("demo:$demoId") },
+                joiningMatchId = joiningMatchId,
+                onJoinProject = { id ->
+                    if (joiningMatchId == null) {
+                        joiningMatchId = id
+                        coroutineScope.launch {
+                            try {
+                                checkNotNull(cardsApi).joinProject(id)
+                                matchItems = cardsApi.matches()
+                                backendError = null
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                backendError = error.toUserMessage()
+                            } finally {
+                                joiningMatchId = null
+                            }
+                        }
+                    }
+                },
             )
             AppScreen.CHATS -> ChatsScreen(
                 onCatalog = openCatalog,

@@ -37,6 +37,7 @@ fun ProfileScreen(
     onChats: () -> Unit,
     onModeChange: (String) -> Unit = {},
     onLanguageChange: (String) -> Unit = {},
+    project: ProjectData = ProjectData(),
     projectPublished: Boolean = false,
     profileComplete: Boolean = true,
     errorMessage: String? = null,
@@ -59,14 +60,15 @@ fun ProfileScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         ProfileAvatar(
-                            photoBase64 = profile.photoBase64,
-                            initials = initials(profile.name),
+                            photoBase64 = if (projectMode && hasProject) "" else profile.photoBase64,
+                            initials = initials(if (projectMode && hasProject) project.title else profile.name),
                             modifier = Modifier,
                             size = 76.dp,
                         )
                         Column(Modifier.padding(start = 16.dp)) {
                             Text(
-                                profile.name.ifBlank { if (en) "Name not set" else "Имя не заполнено" },
+                                (if (projectMode && hasProject) project.title else profile.name)
+                                    .ifBlank { if (en) "Name not set" else "Имя не заполнено" },
                                 color = TextDarkColor,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
@@ -78,7 +80,8 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(top = 3.dp),
                             )
                             Text(
-                                profile.role.ifBlank { if (en) "Role not selected" else "Роль не выбрана" },
+                                (if (projectMode && hasProject) project.role else profile.role)
+                                    .ifBlank { if (en) "Role not selected" else "Роль не выбрана" },
                                 color = TextDarkColor,
                                 fontSize = 13.sp,
                                 modifier = Modifier.padding(top = 3.dp),
@@ -113,7 +116,9 @@ fun ProfileScreen(
                                 modifier = Modifier.padding(top = 7.dp),
                             )
                             Text(
-                                if (en) {
+                                if (projectMode && hasProject) {
+                                    if (en) "Project profile" else "Проектная анкета"
+                                } else if (en) {
                                     if (profileComplete) "Personal profile, Published" else "Personal profile, Draft"
                                 } else {
                                     if (profileComplete) "Персональная анкета, Опубликовано" else "Персональная анкета, Черновик"
@@ -126,6 +131,8 @@ fun ProfileScreen(
                             Text(
                                 (if (en) "My project, " else "Мой проект, ") + when {
                                     !hasProject -> if (en) "Not created" else "Не создан"
+                                    project.visibility == "hidden" -> if (en) "Hidden" else "Скрыто"
+                                    projectPublished && !project.published -> if (en) "Published, recruitment closed" else "Опубликовано, набор закрыт"
                                     projectPublished -> if (en) "Published" else "Опубликовано"
                                     else -> if (en) "Draft" else "Черновик"
                                 },
@@ -164,40 +171,51 @@ fun ProfileScreen(
                     }
 
                     OutlineProfileButton(
-                        text = if (en) "Edit profile" else "Редактировать профиль",
-                        onClick = onEdit,
+                        text = if (projectMode && hasProject) {
+                            if (en) "Edit project" else "Редактировать проект"
+                        } else {
+                            if (en) "Edit profile" else "Редактировать профиль"
+                        },
+                        onClick = if (projectMode && hasProject) onManageProject else onEdit,
                         modifier = Modifier.padding(top = 10.dp),
                     )
 
                     Text(
-                        if (en) "About me" else "О себе",
+                        if (projectMode && hasProject) {
+                            if (en) "About the project" else "О проекте"
+                        } else if (en) "About me" else "О себе",
                         color = TextDarkColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 18.dp, bottom = 6.dp),
                     )
+                    val displayedDescription = if (projectMode && hasProject) project.description else profile.about
                     Text(
-                        profile.about.ifBlank { if (en) "No description yet" else "Описание пока не заполнено" },
-                        color = if (profile.about.isBlank()) MutedTextColor else TextDarkColor,
+                        displayedDescription.ifBlank { if (en) "No description yet" else "Описание пока не заполнено" },
+                        color = if (displayedDescription.isBlank()) MutedTextColor else TextDarkColor,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
                     )
 
                     Text(
-                        if (en) "Skills" else "Навыки",
+                        if (projectMode && hasProject) {
+                            if (en) "Required skills" else "Требуемые навыки"
+                        } else if (en) "Skills" else "Навыки",
                         color = TextDarkColor,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(top = 16.dp, bottom = 3.dp),
                     )
-                    SkillChips(profile.skills)
+                    if (projectMode && hasProject) SkillChips(parseSkills(project.skills)) else SkillChips(profile.skills)
 
-                    ExpandableHeader(if (en) "Education and courses" else "Образование и курсы", educationExpanded) {
+                    if (!projectMode || !hasProject) ExpandableHeader(if (en) "Education and courses" else "Образование и курсы", educationExpanded) {
                         educationExpanded = !educationExpanded
                     }
-                    if (educationExpanded) {
+                    if ((!projectMode || !hasProject) && educationExpanded) {
                         Text(
-                            listOf(profile.education, profile.courses, profile.experience)
+                            listOf(profile.education, profile.school, profile.specialty, profile.studyStatus,
+                                profile.graduationYear, profile.courses, profile.courseProvider, profile.courseYear,
+                                profile.certificateUrl, profile.experience)
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · ")
                                 .ifBlank { if (en) "Not specified" else "Не указано" },

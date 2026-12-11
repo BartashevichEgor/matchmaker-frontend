@@ -37,6 +37,7 @@ fun SkillsScreen(
 ) {
     var skillText by remember { mutableStateOf("") }
     var coursesExpanded by remember { mutableStateOf(false) }
+    var educationExpanded by remember { mutableStateOf(false) }
 
     ScreenFrame(
         selected = MainDestination.PROFILE,
@@ -89,10 +90,27 @@ fun SkillsScreen(
                     )
 
                     ExpandableHeader(
-                        profile.education.ifBlank { "Образование" },
-                        expanded = false,
-                        onClick = onEducationSelect,
+                        "Образование",
+                        expanded = educationExpanded,
+                        onClick = { educationExpanded = !educationExpanded },
                     )
+                    if (educationExpanded) {
+                        Text("Необязательно. Укажи уровень и место обучения.", color = MutedTextColor, fontSize = 12.sp, modifier = Modifier.padding(vertical = 14.dp))
+                        FormLabel("Уровень образования")
+                        ProjectSelectField(profile.education, "Выберите уровень", educationLevels) {
+                            onProfileChange(profile.copy(education = it))
+                        }
+                        FormLabel("Учебное заведение")
+                        FormField(profile.school, { onProfileChange(profile.copy(school = it)) }, "Например, БГУ")
+                        FormLabel("Специальность / направление")
+                        FormField(profile.specialty, { onProfileChange(profile.copy(specialty = it)) }, "Например, информатика")
+                        FormLabel("Статус обучения")
+                        ProjectSelectField(profile.studyStatus, "Выберите статус", listOf("Учусь сейчас", "Обучение завершено", "Обучение не завершено")) {
+                            onProfileChange(profile.copy(studyStatus = it))
+                        }
+                        FormLabel("Год окончания или планируемый год")
+                        FormField(profile.graduationYear, { onProfileChange(profile.copy(graduationYear = it.filter(Char::isDigit).take(4))) }, "Например, 2027")
+                    }
                     ExpandableHeader("Курсы и сертификаты", coursesExpanded) {
                         coursesExpanded = !coursesExpanded
                     }
@@ -104,12 +122,18 @@ fun SkillsScreen(
                             lineHeight = 15.sp,
                             modifier = Modifier.padding(start = 10.dp, top = 8.dp, bottom = 4.dp),
                         )
+                        FormLabel("Название курса")
                         FormField(
                             profile.courses,
                             { onProfileChange(profile.copy(courses = it)) },
-                            "Название курса или сертификата",
-                            minLines = 2,
+                            "Например, Основы Python",
                         )
+                        FormLabel("Школа / организатор")
+                        FormField(profile.courseProvider, { onProfileChange(profile.copy(courseProvider = it)) }, "Например, Stepik")
+                        FormLabel("Год завершения курса")
+                        FormField(profile.courseYear, { onProfileChange(profile.copy(courseYear = it.filter(Char::isDigit).take(4))) }, "Например, 2026")
+                        FormLabel("Ссылка на сертификат")
+                        FormField(profile.certificateUrl, { onProfileChange(profile.copy(certificateUrl = it)) }, "https://")
                     }
                     Spacer(Modifier.height(12.dp))
                 }

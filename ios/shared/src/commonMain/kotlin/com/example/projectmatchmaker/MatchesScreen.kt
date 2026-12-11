@@ -1,5 +1,8 @@
 package com.example.projectmatchmaker
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +20,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -43,42 +50,78 @@ fun MatchesScreen(
     onDismissIncomingLike: () -> Unit = {},
     onOpenIncomingChat: () -> Unit = onChats,
     onOpenDemoChat: (String) -> Unit = { onChats() },
+    joiningMatchId: Int? = null,
+    onJoinProject: (Int) -> Unit = {},
 ) {
+    val hasIncoming = !incomingLikeAccepted && !incomingLikeDismissed
+    var mutual by remember { mutableStateOf(backendEnabled || !hasIncoming) }
+    var showIncomingDetails by remember { mutableStateOf(false) }
     ScreenFrame(MainDestination.MATCHES, onCatalog, onProfile, {}, onChats) {
         PageCard {
             ResponsivePageColumn(
                 phonePadding = androidx.compose.foundation.layout.PaddingValues(18.dp),
             ) {
+                if (showIncomingDetails) {
+                    SecondaryButton("‹  Назад к мэтчам", { showIncomingDetails = false }, Modifier.padding(bottom = 14.dp))
+                    PageTitle("Больше информации")
+                    MatchCard(demoIncomingMatch, onOpenIncomingChat, showChat = incomingLikeAccepted)
+                    if (hasIncoming) {
+                        PrimaryButton("Ответить взаимностью", { onAcceptIncomingLike(); mutual = true; showIncomingDetails = false }, modifier = Modifier.padding(top = 12.dp))
+                        SecondaryButton("Не интересует", { onDismissIncomingLike(); showIncomingDetails = false }, Modifier.padding(top = 8.dp))
+                    }
+                    return@ResponsivePageColumn
+                }
                 PageTitle("Мэтчи")
                 Text(
-                    "Взаимные совпадения с людьми и проектами",
+                    if (mutual) "С кем у вас взаимный интерес." else "Кто проявил интерес к вашей анкете.",
                     color = MutedTextColor,
                     fontSize = 13.sp,
                 )
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(44.dp).background(ChipBgColor, RoundedCornerShape(12.dp)).padding(4.dp)) {
+                    MatchTab(if (hasIncoming) "Отклики (1)" else "Отклики", !mutual, Modifier.weight(1f)) { mutual = false }
+                    MatchTab("Взаимные", mutual, Modifier.weight(1f)) { mutual = true }
+                }
                 errorMessage?.let {
                     Text(it, color = ErrorColor, fontSize = 12.sp)
                     SecondaryButton("Повторить", onRetry)
                 }
-                if (backendEnabled && backendMatches == null && errorMessage == null) Text("Загружаем мэтчи…", color = MutedTextColor)
-                if (backendEnabled && backendMatches?.isEmpty() == true) Text("Пока нет взаимных совпадений", color = MutedTextColor)
+                if (mutual && backendEnabled && backendMatches == null && errorMessage == null) Text("Загружаем мэтчи…", color = MutedTextColor)
+                if (mutual && backendEnabled && backendMatches?.isEmpty() == true && !incomingLikeAccepted) Text("Пока нет взаимных совпадений", color = MutedTextColor)
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (!incomingLikeAccepted && !incomingLikeDismissed) {
-                        item(key = "incoming-codegarden") {
-                            IncomingLikeCard(onAcceptIncomingLike, onDismissIncomingLike)
+                    if (!mutual) {
+                        if (hasIncoming) {
+                            item(key = "incoming-demo-label") {
+                                Text("Пример отклика", color = MutedTextColor, fontSize = 11.sp)
+                            }
+                            item(key = "incoming-codegarden") {
+                                IncomingLikeCard(
+                                    onAccept = { onAcceptIncomingLike(); mutual = true },
+                                    onDismiss = onDismissIncomingLike,
+                                    onDetails = { showIncomingDetails = true },
+                                )
+                            }
+                        } else {
+                            item { Text("Пока нет новых откликов", color = MutedTextColor) }
                         }
-                    }
-                    if (incomingLikeAccepted) {
-                        item(key = "mutual-codegarden") {
-                            MatchCard(demoIncomingMatch, onOpenIncomingChat)
+                    } else {
+                        if (incomingLikeAccepted) {
+                            item(key = "mutual-codegarden") {
+                                Text("Пример взаимного мэтча", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+                                MatchCard(demoIncomingMatch, onOpenIncomingChat)
+                            }
                         }
+                        items(backendMatches.orEmpty(), key = { "backend-${it.id}" }) { match ->
+                            BackendMatchCard(match, currentUserId, joiningMatchId == match.id,
+                                onJoin = { onJoinProject(match.id) },
+                                onOpenChat = { onOpenMatchChat(match.id) })
+                        }
+                        item(key = "demo-heading") { Text("Примеры мэтчей", color = MutedTextColor, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                        items(demoMatches, key = { "demo-${it.id}" }) { match -> MatchCard(match, { onOpenDemoChat(match.id) }) }
                     }
-                    items(backendMatches.orEmpty(), key = { "backend-${it.id}" }) { match -> BackendMatchCard(match, currentUserId) { onOpenMatchChat(match.id) } }
-                    item(key = "demo-heading") { Text("Примеры мэтчей", color = MutedTextColor, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                    items(demoMatches, key = { "demo-${it.id}" }) { match -> MatchCard(match) { onOpenDemoChat(match.id) } }
                 }
             }
         }
@@ -86,28 +129,34 @@ fun MatchesScreen(
 }
 
 @Composable
-private fun IncomingLikeCard(onAccept: () -> Unit, onDismiss: () -> Unit) {
+private fun MatchTab(text: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Box(modifier.fillMaxSize().background(if (selected) PrimaryButtonColor else ChipBgColor, RoundedCornerShape(10.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Text(text, color = if (selected) CardBgColor else TextDarkColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun IncomingLikeCard(onAccept: () -> Unit, onDismiss: () -> Unit, onDetails: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = PanelBgColor, shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(14.dp)) {
-            Text("Пример · вы понравились команде", color = PrimaryButtonColor, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(Modifier.padding(top = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = ProfileAvatarColor, shape = CircleShape, modifier = Modifier.size(50.dp)) {
-                    Text("CG", color = CardBgColor, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 14.dp))
-                }
+            Row(Modifier.fillMaxWidth().clickable(onClick = onDetails), verticalAlignment = Alignment.CenterVertically) {
+                ProfileAvatar("", "CG", Modifier, 44.dp)
                 Column(Modifier.weight(1f).padding(start = 11.dp)) {
                     Text("CodeGarden", color = TextDarkColor, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("Ищут UI/UX-дизайнера · совпадение 93%", color = MutedTextColor, fontSize = 12.sp)
+                    Text("Ищем UI/UX-дизайнера", color = MutedTextColor, fontSize = 14.sp)
                 }
+                Text("›", color = PrimaryButtonColor, fontSize = 20.sp, modifier = Modifier.padding(horizontal = 12.dp))
             }
-            Text("Это пример входящего интереса. Ответь взаимностью, чтобы создать мэтч и начать чат.", color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+            Text("Проект проявил интерес к вашей анкете.", color = TextDarkColor, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
             PrimaryButton("Ответить взаимностью", onAccept, modifier = Modifier.padding(top = 8.dp))
-            SecondaryButton("Не сейчас", onDismiss, Modifier.padding(top = 4.dp))
+            SecondaryButton("Не интересует", onDismiss, Modifier.padding(top = 10.dp))
         }
     }
 }
 
 @Composable
-private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, onOpenChat: () -> Unit) {
+private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, isJoining: Boolean, onJoin: () -> Unit, onOpenChat: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = PanelBgColor, shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(14.dp)) {
             Text(match.project?.title ?: "Проект #${match.projectId}", color = TextDarkColor, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -115,12 +164,19 @@ private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, onOpenChat: (
             val context = if (match.project?.ownerId == currentUserId) "Мэтч со специалистом: $candidate" else "Команда и проект: ${match.project?.title ?: "#${match.projectId}"}"
             Text(context, color = MutedTextColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             PrimaryButton("Открыть чат", onOpenChat)
+            if (match.candidateId == currentUserId) {
+                if (match.candidateJoined) {
+                    Text("Вы в команде проекта", color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+                } else if (match.candidateCanJoin) {
+                    SecondaryButton(if (isJoining) "Вступаем…" else "Вступить в проект", onJoin, Modifier.padding(top = 8.dp), enabled = !isJoining)
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun MatchCard(match: DemoMatch, onOpenChat: () -> Unit) {
+private fun MatchCard(match: DemoMatch, onOpenChat: () -> Unit, showChat: Boolean = true) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = PanelBgColor,
@@ -141,18 +197,10 @@ private fun MatchCard(match: DemoMatch, onOpenChat: () -> Unit) {
                     Text(match.name, color = TextDarkColor, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text(match.role, color = MutedTextColor, fontSize = 13.sp)
                 }
-                Surface(color = PrimaryButtonColor, shape = RoundedCornerShape(12.dp)) {
-                    Text(
-                        "${match.matchPercent}%",
-                        color = CardBgColor,
-                        fontSize = 11.sp,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                    )
-                }
             }
             Text(match.description, color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
             SkillChips(match.skills)
-            PrimaryButton("Открыть чат", onOpenChat)
+            if (showChat) PrimaryButton("Открыть чат", onOpenChat)
         }
     }
 }

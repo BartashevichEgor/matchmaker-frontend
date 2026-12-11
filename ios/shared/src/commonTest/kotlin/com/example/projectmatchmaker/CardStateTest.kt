@@ -20,13 +20,22 @@ class CardStateTest {
     }
     @Test fun optionalProfileDetailsSurviveReload() {
         val cached = ProfileData(email = "me@example.com", backendUserId = 3, roleId = 2,
-            role = "Frontend-разработчик", photoBase64 = "image", education = "Университет", courses = "Курс", uiLanguage = "en")
+            role = "Frontend-разработчик", photoBase64 = "image", education = "Университет", courses = "Курс", uiLanguage = "en",
+            school = "БГУ", specialty = "Информатика", studyStatus = "Учусь сейчас", graduationYear = "2027",
+            courseProvider = "Stepik", courseYear = "2026", certificateUrl = "https://example.com/certificate")
         val server = ProfileData(email = "ME@example.com", backendUserId = 3, roleId = 2, role = "Frontend", about = "С сервера")
         val merged = server.withLocalDetails(cached)
         assertEquals("image", merged.photoBase64)
         assertEquals("Университет", merged.education)
         assertEquals("Курс", merged.courses)
         assertEquals("en", merged.uiLanguage)
+        assertEquals(cached.school, merged.school)
+        assertEquals(cached.specialty, merged.specialty)
+        assertEquals(cached.studyStatus, merged.studyStatus)
+        assertEquals(cached.graduationYear, merged.graduationYear)
+        assertEquals(cached.courseProvider, merged.courseProvider)
+        assertEquals(cached.courseYear, merged.courseYear)
+        assertEquals(cached.certificateUrl, merged.certificateUrl)
         assertEquals("Frontend-разработчик", merged.role)
         assertEquals("С сервера", merged.about)
     }

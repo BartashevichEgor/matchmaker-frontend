@@ -126,6 +126,8 @@ data class MatchDto(
     @SerialName("room_key") val roomKey: String,
     val project: ChatProjectSummaryDto? = null,
     val candidate: ChatCandidateSummaryDto? = null,
+    @SerialName("candidate_joined") val candidateJoined: Boolean = false,
+    @SerialName("candidate_can_join") val candidateCanJoin: Boolean = false,
 )
 
 @Serializable
