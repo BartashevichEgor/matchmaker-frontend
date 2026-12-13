@@ -27,6 +27,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.int
 
 @Serializable
 data class ChatCandidateSummaryDto(
@@ -89,6 +90,23 @@ private data class ChatSocketAuthDto(
     @SerialName("match_id") val matchId: Int,
 )
 
+@Serializable
+data class BroadcastMessageDto(
+    val id: String,
+    @SerialName("sender_user_id") val senderUserId: Int,
+    @SerialName("sender_name") val senderName: String,
+    @SerialName("client_message_id") val clientMessageId: String,
+    val body: String,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("recipient_count") val recipientCount: Int,
+)
+
+@Serializable
+private data class BroadcastResponseDto(val message: BroadcastMessageDto)
+
+@Serializable
+private data class BroadcastAuthDto(val type: String = "authenticate", @SerialName("access_token") val accessToken: String)
+
 /** REST and authenticated WebSocket client for the separate backend chat service. */
 class ChatApi(
     apiBaseUrl: String = platformApiBaseUrl(),
@@ -125,6 +143,43 @@ class ChatApi(
         client.post("$baseUrl/chat/conversations/${conversationId.encodePathSegment()}/read") {
             authorize()
         }.checked()
+    }
+
+    suspend fun broadcast(clientMessageId: String, body: String): BroadcastMessageDto =
+        client.post("$baseUrl/chat/broadcast/messages") {
+            authorize()
+            contentType(ContentType.Application.Json)
+            setBody(ChatSendRequestDto(clientMessageId, body.trim()))
+        }.checked().body<BroadcastResponseDto>().message
+
+    suspend fun listenBroadcast(
+        token: String,
+        onConnected: () -> Unit,
+        onPresence: (Int) -> Unit,
+        onMessage: (BroadcastMessageDto) -> Unit,
+    ) {
+        val url = baseUrl.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/chat/broadcast/ws"
+        val socket = client.webSocketSession(urlString = url)
+        try {
+            socket.send(Frame.Text(json.encodeToString(BroadcastAuthDto(accessToken = token))))
+            for (frame in socket.incoming) {
+                if (frame !is Frame.Text) continue
+                val event = json.parseToJsonElement(frame.data.decodeToString()).jsonObject
+                when (event["type"]?.jsonPrimitive?.content) {
+                    "authenticated" -> onConnected()
+                    "presence" -> onPresence(event.getValue("online_count").jsonPrimitive.int)
+                    "broadcast_message" -> onMessage(json.decodeFromJsonElement(event.getValue("message")))
+                    "error" -> {
+                        val code = event["code"]?.jsonPrimitive?.content
+                        throw ApiException("Не удалось подключиться к общей рассылке", when (code) {
+                            "unauthorized" -> 401
+                            "forbidden" -> 403
+                            else -> 503
+                        })
+                    }
+                }
+            }
+        } finally { socket.close() }
     }
 
     suspend fun listen(matchId: Int, token: String, onConnected: () -> Unit = {}, onMessage: suspend (ChatMessageDto) -> Unit) {

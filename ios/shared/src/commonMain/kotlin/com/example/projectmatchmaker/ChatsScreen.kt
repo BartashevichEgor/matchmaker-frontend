@@ -123,6 +123,7 @@ fun ChatsScreen(
     api: ChatApi? = null,
     accessToken: String? = null,
     currentUserId: Int? = null,
+    onlineBroadcast: OnlineBroadcastState? = null,
     initialDemoChatRequest: Int = 0,
     initialMatchId: Int? = null,
     initialDemoChatId: String = DEMO_CONVERSATION_ID,
@@ -143,6 +144,7 @@ fun ChatsScreen(
     var chatQuery by remember { mutableStateOf("") }
     var broadcastProjectId by remember { mutableStateOf<Int?>(null) }
     var demoBroadcast by remember { mutableStateOf(false) }
+    var onlineBroadcastOpen by remember { mutableStateOf(false) }
     fun sampleMessages(id: String) = demoMessages[id] ?: sampleChatSeeds[id].orEmpty()
     val scope = rememberCoroutineScope()
     val messageListState = rememberLazyListState()
@@ -288,7 +290,9 @@ fun ChatsScreen(
                         it.copy(project = ChatProjectSummaryDto(-3, "TeamFlow", DEMO_OWNER_ID))
                     }
                 } else ownedChats.filter { it.project.id == broadcastProjectId }
-                if (broadcastProjectId != null || demoBroadcast) {
+                if (onlineBroadcastOpen && onlineBroadcast != null) {
+                    OnlineBroadcastContent(onlineBroadcast, api, currentUserId, onBack = { onlineBroadcastOpen = false })
+                } else if (broadcastProjectId != null || demoBroadcast) {
                     BroadcastContent(
                         recipients = broadcastChats,
                         isDemo = demoBroadcast,
@@ -306,11 +310,16 @@ fun ChatsScreen(
                 } else if (selected == null) {
                     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
                         PageTitle("Чаты")
+                        if (onlineBroadcast != null) {
+                            PrimaryButton("Общая рассылка", { onlineBroadcastOpen = true }, modifier = Modifier.padding(top = 12.dp))
+                            Text(if (onlineBroadcast.connected) "В сети: ${onlineBroadcast.onlineCount} · сообщений: ${onlineBroadcast.messages.size}"
+                                else onlineBroadcast.connectionError ?: "Подключаем общую рассылку…", color = MutedTextColor, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                        }
                         Box(Modifier.padding(top = 8.dp, bottom = 14.dp)) {
                             FormField(chatQuery, { chatQuery = it }, "Найти чат")
                         }
                         ownedChats.firstOrNull()?.let { chat ->
-                            SecondaryButton("Новая рассылка", { broadcastProjectId = chat.project.id }, Modifier.width(210.dp).padding(bottom = 14.dp))
+                            SecondaryButton("Рассылка участникам", { broadcastProjectId = chat.project.id }, Modifier.width(230.dp).padding(bottom = 14.dp))
                         }
                         SecondaryButton("Пример рассылки", { demoBroadcast = true }, Modifier.width(210.dp).padding(bottom = 14.dp))
                         val query = chatQuery.trim()

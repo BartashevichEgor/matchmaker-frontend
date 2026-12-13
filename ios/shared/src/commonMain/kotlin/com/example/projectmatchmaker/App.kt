@@ -99,6 +99,23 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     val chatApi = remember(useBackend) {
         if (useBackend) ChatApi(accessToken = { TokenStorage.getToken() }) else null
     }
+    val onlineBroadcast = rememberOnlineBroadcast(
+        api = chatApi,
+        token = TokenStorage.getToken(),
+        active = useBackend && authRepository?.hasSavedSession() == true && screen !in setOf(
+            AppScreen.LOGIN, AppScreen.REGISTER, AppScreen.VERIFY_EMAIL, AppScreen.FORGOT_PASSWORD, AppScreen.RESET_PASSWORD,
+        ),
+        onUnauthorized = {
+            coroutineScope.launch {
+                if (authRepository?.refreshSession()?.isSuccess == true) sessionRevision += 1
+                else {
+                    authRepository?.logout()
+                    backendError = "Сессия истекла. Войдите снова."
+                    screen = AppScreen.LOGIN
+                }
+            }
+        },
+    )
 
     suspend fun refreshOnboarding(api: CardsApi, applyMode: Boolean = false) {
         val state = api.onboarding()
@@ -668,6 +685,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 api = chatApi,
                 accessToken = TokenStorage.getToken(),
                 currentUserId = profile.backendUserId,
+                onlineBroadcast = onlineBroadcast,
                 initialDemoChatRequest = demoChatRequest,
                 initialMatchId = requestedMatchId,
                 initialDemoChatId = requestedDemoChatId,
