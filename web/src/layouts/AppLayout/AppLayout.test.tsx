@@ -78,6 +78,19 @@ describe('AppLayout', () => {
 
     const sidebar = screen.getByRole('navigation', { name: 'Основная навигация' });
     expect(await within(sidebar).findByRole('link', { name: 'Notifications, 4 непрочитанных' })).toBeInTheDocument();
+    const mobileNavigation = screen.getByRole('navigation', { name: 'Мобильная навигация' });
+    const mobileNotifications = await within(mobileNavigation).findByRole('link', { name: 'Уведомления, 4 непрочитанных' });
+    expect(mobileNotifications.querySelector('.notification-badge')).toHaveClass('notification-badge--dot');
+    expect(mobileNotifications.querySelector('.notification-badge')).toBeEmptyDOMElement();
+  });
+
+  it('does not render a notification badge when there are no unread notifications', async () => {
+    notificationApi.getUnreadCount.mockResolvedValue({ unread_count: 0 });
+    renderAppLayout(<div data-testid="child-content">Child content</div>);
+
+    const mobileNavigation = screen.getByRole('navigation', { name: 'Мобильная навигация' });
+    const notifications = await within(mobileNavigation).findByRole('link', { name: 'Уведомления' });
+    expect(notifications.querySelector('.notification-badge')).toBeNull();
   });
 
   it('renders logout button when user is authenticated', async () => {
