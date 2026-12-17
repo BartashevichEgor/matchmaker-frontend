@@ -235,7 +235,7 @@ export function AppLayout() {
           >
             <SidebarIcon name={item.icon} />
             <span>{item.displayLabel}</span>
-            {item.path === '/notifications' && unreadCount > 0 ? <span className="notification-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
+            {item.path === '/notifications' && unreadCount > 0 ? <span className="notification-badge notification-badge--dot" aria-hidden="true" /> : null}
           </Link>
         ))}
       </nav>

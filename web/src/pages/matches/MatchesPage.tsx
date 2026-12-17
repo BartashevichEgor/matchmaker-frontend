@@ -46,7 +46,6 @@ export function MatchesPage() {
     {state === 'ready' && matches.length === 0 && offset === 0 ? <p>Пока нет взаимных симпатий. Они появятся здесь.</p> : null}
     {matches.map((match) => <article className="match-card" key={match.id}>
       <div className="match-card__main">
-        <p className="section-badge">Взаимная симпатия</p>
         <div className="match-card__project">
           <span>{match.project.kind === 'company' ? 'Компания' : 'Проект'}</span>
           <h2>{match.project.title}</h2>

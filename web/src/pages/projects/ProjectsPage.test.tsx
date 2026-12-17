@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { ProjectsPage } from './ProjectsPage';
 
-const api = vi.hoisted(() => ({ getMyProject: vi.fn(), getProfile: vi.fn(), getRoles: vi.fn(), getSkills: vi.fn(), setProjectStatus: vi.fn() }));
+const api = vi.hoisted(() => ({ getMyProject: vi.fn(), getProfile: vi.fn(), getRole: vi.fn(), getRoles: vi.fn(), getSkills: vi.fn(), setProjectStatus: vi.fn() }));
 const auth = vi.hoisted(() => ({ user: { id: '3' } }));
 vi.mock('../../shared/lib/api/cards-api', () => api);
 vi.mock('../../app/providers/AuthProvider', () => ({ useAuth: () => auth }));
@@ -27,6 +27,7 @@ describe('ProjectsPage lifecycle actions', () => {
   beforeEach(() => {
     api.getMyProject.mockReset().mockResolvedValue(project);
     api.getProfile.mockReset().mockResolvedValue(profile);
+    api.getRole.mockReset();
     api.getRoles.mockReset().mockResolvedValue([]);
     api.getSkills.mockReset().mockResolvedValue([]);
     api.setProjectStatus.mockReset();
@@ -81,7 +82,8 @@ describe('ProjectsPage lifecycle actions', () => {
     expect(screen.getByText('Частичная занятость')).toBeInTheDocument();
     expect(screen.getByText('Карточка активна и видна в каталоге.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Мой профиль' })).toHaveAttribute('href', '/profile');
-    expect(screen.getByRole('link', { name: 'Сайт проекта' })).toHaveAttribute('href', 'https://example.com/');
+    expect(screen.getByRole('link', { name: 'https://example.com/' })).toHaveAttribute('href', 'https://example.com/');
+    expect(screen.getByRole('button', { name: 'Деактивировать карточку проекта' })).toHaveClass('project-status-action--deactivate');
     expect(screen.getByRole('img', { name: 'Логотип API Platform' })).toHaveAttribute('src', 'http://localhost:8000/media/projects/8/logo.png');
   });
 
