@@ -2,16 +2,23 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Accordion } from '../../shared/ui/Accordion';
 import { ApiClientError } from '../../shared/lib/api-client';
-import { getMyProject, getProfiles, getProjects, getRecommendedCandidates, getRecommendedProjects, getRoles, getSkills, type CatalogItem, type Project, type PublicProfile } from '../../shared/lib/api/cards-api';
+import { getMyProject, getProfiles, getProjects, getRecommendedCandidates, getRecommendedProjects, getRole, getRoles, getSkills, type CatalogItem, type Project, type PublicProfile } from '../../shared/lib/api/cards-api';
 import { getOnboarding, type Onboarding } from '../../shared/lib/api/onboarding-api';
 import { getFavorites } from '../../shared/lib/api/favorites-api';
 import { NOTIFICATIONS_UPDATED_EVENT, swipeDeveloperToProject, swipeProjectToDeveloper, type MatchRead, type SwipeDecision } from '../../shared/lib/api/matching-api';
 import { SkillPicker } from '../../features/skills/ui/SkillPicker';
+import { RolePicker } from '../../features/roles/ui/RolePicker';
 import { SegmentedTabs } from '../../shared/ui/SegmentedTabs';
 import { DiscoveryCard } from '../../features/discovery-cards/ui/DiscoveryCard';
 
 type CatalogMode = 'profiles' | 'projects';
 const PAGE_SIZE = 20;
+const WORK_FORMAT_OPTIONS = [
+  { value: '', label: 'Любой формат' },
+  { value: 'remote', label: 'Удалённо' },
+  { value: 'hybrid', label: 'Гибрид' },
+  { value: 'onsite', label: 'В офисе' },
+] as const;
 
 export function CatalogPage() {
   const navigate = useNavigate();
@@ -38,7 +45,6 @@ export function CatalogPage() {
   const [selectedSkill, setSelectedSkill] = useState<CatalogItem | null>(null);
   const [workFormat, setWorkFormat] = useState<'' | 'remote' | 'hybrid' | 'onsite'>('');
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [roleFilterOpen, setRoleFilterOpen] = useState(false);
   const [workFormatFilterOpen, setWorkFormatFilterOpen] = useState(false);
   const [request, setRequest] = useState(0);
   const [pendingSwipeKey, setPendingSwipeKey] = useState('');
@@ -132,7 +138,12 @@ export function CatalogPage() {
       : myProject?.status === 'open' && myProject.visibility === 'published'
         ? getRecommendedCandidates(myProject.id, filters, controller.signal).then((page) => page.map(({ profile }) => profile))
         : getProfiles(filters, controller.signal);
-    load.then((cards) => {
+    load.then(async (cards) => {
+      const cardRoleIds = cards.flatMap((card) => 'role_ids' in card ? card.role_ids : card.role_id ? [card.role_id] : []);
+      const missingRoleIds = [...new Set(cardRoleIds)].filter((id) => !roles.some((role) => role.id === id));
+      const hydratedRoles = await Promise.all(missingRoleIds.map((id) => getRole(id, controller.signal).catch(() => null)));
+      if (controller.signal.aborted) return;
+      if (hydratedRoles.some(Boolean)) setRoles((current) => [...current, ...hydratedRoles.filter((role): role is CatalogItem => role !== null && !current.some((item) => item.id === role.id))]);
       if (mode === 'projects') setProjects(cards as Project[]);
       else setProfiles(cards as PublicProfile[]);
       setHasMore(cards.length === PAGE_SIZE); setState('ready');
@@ -181,6 +192,8 @@ export function CatalogPage() {
   };
 
   const projectActionDisabled = projectContextState !== 'ready' || !myProject || myProject.status !== 'open' || myProject.visibility !== 'published';
+  const selectedRole = roles.find((role) => String(role.id) === roleId);
+  const selectedWorkFormat = WORK_FORMAT_OPTIONS.find((option) => option.value === workFormat) ?? WORK_FORMAT_OPTIONS[0];
   const visibleProjects = projects.filter((project) => !actedCards.has(`project:${project.id}`));
   const visibleProfiles = profiles.filter((profile) => !actedCards.has(`profile:${profile.user_id}`));
   const currentProject = visibleProjects[0];
@@ -202,22 +215,30 @@ export function CatalogPage() {
     <div className="catalog-layout">
       <aside id="catalog-filters" className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
         <h2>Фильтры</h2>
-        <Accordion className="catalog-filter__collapse" title="Роль" open={roleFilterOpen} onToggle={() => setRoleFilterOpen((open) => !open)}><select aria-label="Роль" value={roleId} onChange={(event) => applyFilter(() => setRoleId(event.target.value))}><option value="">Любая роль</option>{roles.map((role) => <option key={role.id} value={role.id}>{role.name}</option>)}</select></Accordion>
+        <div className="catalog-filter__field"><RolePicker value={selectedRole ? [selectedRole] : []} onChange={(items) => {
+          const nextRole = items[0] ?? null;
+          if (nextRole) setRoles((current) => current.some((role) => role.id === nextRole.id) ? current : [...current, nextRole]);
+          const nextRoleId = nextRole ? String(nextRole.id) : '';
+          if (nextRoleId !== roleId) applyFilter(() => setRoleId(nextRoleId));
+        }} multiple={false} label="Роль" allowCreate /></div>
         <div className="catalog-filter__field"><SkillPicker value={selectedSkill ? [selectedSkill] : []} onChange={(items) => applyFilter(() => {
           const nextSkill = items[0] ?? null;
           setSelectedSkill(nextSkill);
           if (nextSkill) setSkills((current) => current.some((skill) => skill.id === nextSkill.id) ? current : [...current, nextSkill]);
         })} multiple={false} label="Навык" allowCreate={false} /></div>
-        <Accordion className="catalog-filter__collapse" title="Формат работы" open={workFormatFilterOpen} onToggle={() => setWorkFormatFilterOpen((open) => !open)}>
-          <label className="catalog-filter__field"><span>Формат работы</span><select aria-label="Формат работы" value={workFormat} onChange={(event) => applyFilter(() => setWorkFormat(event.target.value as typeof workFormat))}><option value="">Любой</option><option value="remote">Удалённо</option><option value="hybrid">Гибрид</option><option value="onsite">В офисе</option></select></label>
-        </Accordion>
+        <div className="catalog-filter__field">
+          <span>Формат работы</span>
+          <Accordion className="catalog-filter__collapse" title={selectedWorkFormat.label} open={workFormatFilterOpen} onToggle={() => setWorkFormatFilterOpen((open) => !open)}>
+            <div className="catalog-filter__options" role="group" aria-label="Формат работы">
+              {WORK_FORMAT_OPTIONS.map((option) => <button className="catalog-filter__option" type="button" key={option.value || 'any'} aria-pressed={workFormat === option.value} onClick={() => { applyFilter(() => setWorkFormat(option.value)); setWorkFormatFilterOpen(false); }}>{option.label}</button>)}
+            </div>
+          </Accordion>
+        </div>
       </aside>
       <div className="catalog-results"><h2>Подходят тебе</h2>
         {matchNotice ? <div className="catalog-match-notice" role="status"><p>Взаимная симпатия с «{matchNotice.project.title}».</p><div className="catalog-match-notice__actions"><Link className="button button-primary" to="/matches">Перейти к мэтчам</Link><button className="button button-secondary" type="button" onClick={() => setMatchNotice(null)}>Продолжить каталог</button></div></div> : null}
         {swipeError ? <p role="alert">{swipeError}</p> : null}
         {mode === 'profiles' && projectContextState === 'error' ? <div role="alert"><p>{projectContextError}</p><button className="button button-primary" type="button" onClick={() => setProjectContextRequest((value) => value + 1)}>Повторить</button></div> : null}
-        {mode === 'profiles' && projectContextState === 'ready' && !myProject ? <p role="status">Добавьте карточку проекта, чтобы оценивать специалистов.</p> : null}
-        {mode === 'profiles' && myProject && (myProject.status !== 'open' || myProject.visibility !== 'published') ? <p role="status">Откройте и опубликуйте карточку проекта, чтобы оценивать специалистов.</p> : null}
         {favoritesState === 'error' ? <div role="alert"><p>Не удалось загрузить состояние избранного: {favoritesError}</p><button className="button button-primary" type="button" onClick={() => setFavoritesRequest((value) => value + 1)}>Повторить</button></div> : null}
         {state === 'loading' ? <p role="status">Загружаем каталог…</p> : null}
         {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRequest((value) => value + 1)}>Повторить</button></div> : null}

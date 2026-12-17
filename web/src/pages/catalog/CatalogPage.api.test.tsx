@@ -17,7 +17,12 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     const path = url.pathname;
     if (path.endsWith('/auth/web/refresh')) return json({ access_token: 'access', csrf_token: 'csrf', expires_in: 900 });
     if (path.endsWith('/onboarding')) return json(overrides.onboarding ?? onboarding('developer', true, true));
-    if (path.endsWith('/roles')) return json([{ id: 4, name: 'Backend-разработчик' }]);
+    if (path.endsWith('/roles')) {
+      if (init?.method === 'POST') return json({ id: 99, name: 'QA engineer' });
+      const roles = Array.isArray(overrides.roles) ? overrides.roles as { id: number; name: string }[] : [{ id: 4, name: 'Backend-разработчик' }];
+      const query = url.searchParams.get('q')?.toLocaleLowerCase();
+      return json(query ? roles.filter((role) => role.name.toLocaleLowerCase().includes(query)) : roles);
+    }
     if (path.endsWith('/skills')) {
       if (init?.method === 'POST') return json({ id: 99, name: 'Rust' });
       if (url.searchParams.get('q')?.toLocaleLowerCase() === 'rust') return json([{ id: 99, name: 'Rust' }]);
@@ -106,14 +111,14 @@ describe('CatalogPage API integration', () => {
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
     expect(await screen.findByText('В каталоге пока нет проектов.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Поиск' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Роль' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
+    await user.type(screen.getByRole('combobox', { name: 'Роль' }), 'Backend');
+    await user.click(await screen.findByRole('option', { name: 'Backend-разработчик' }));
     await user.type(screen.getByRole('combobox', { name: 'Навык' }), 'Type');
     await user.click(await screen.findByRole('option', { name: 'TypeScript' }));
-    const workFormatAccordion = screen.getByRole('button', { name: 'Формат работы' });
+    const workFormatAccordion = screen.getByRole('button', { name: 'Любой формат' });
     workFormatAccordion.focus();
     await user.keyboard('{Enter}');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Формат работы' }), 'hybrid');
+    await user.click(within(screen.getByRole('group', { name: 'Формат работы' })).getByRole('button', { name: 'Гибрид' }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
       const url = new URL(String(input), 'http://localhost');
       return url.pathname.endsWith('/recommendations/projects') && url.searchParams.get('role_id') === '4'
@@ -121,7 +126,7 @@ describe('CatalogPage API integration', () => {
         && url.searchParams.get('offset') === '0';
     })).toBe(true));
     expect(fetchMock.mock.calls.some(([input]) => new URL(String(input), 'http://localhost').pathname === '/api/v1/projects')).toBe(false);
-    expect(fetchMock.mock.calls.filter(([input]) => !new URL(String(input), 'http://localhost').pathname.endsWith('/skills'))
+    expect(fetchMock.mock.calls.filter(([input]) => !['/skills', '/roles'].some((path) => new URL(String(input), 'http://localhost').pathname.endsWith(path)))
       .every(([input]) => !new URL(String(input), 'http://localhost').searchParams.has('q'))).toBe(true);
     expect(fetchMock.mock.calls.filter(([input]) => new URL(String(input)).pathname.endsWith('/favorites'))).toHaveLength(1);
     expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/skills') && init?.method === 'POST')).toBe(false);
@@ -134,12 +139,27 @@ describe('CatalogPage API integration', () => {
     await screen.findByText('В каталоге пока нет проектов.');
 
     await user.click(screen.getByRole('button', { name: 'Фильтры' }));
-    await user.click(screen.getByRole('button', { name: 'Роль' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
+    await user.type(screen.getByRole('combobox', { name: 'Роль' }), 'Backend');
+    await user.click(await screen.findByRole('option', { name: 'Backend-разработчик' }));
     await user.click(screen.getByRole('button', { name: 'Фильтры' }));
     await user.click(screen.getByRole('button', { name: 'Фильтры' }));
 
-    expect(screen.getByRole('combobox', { name: 'Роль' })).toHaveValue('4');
+    expect(screen.getByText('Backend-разработчик')).toBeInTheDocument();
+  });
+
+  it('stays ready when the active any-role filter is selected again', async () => {
+    const user = userEvent.setup();
+    stubApi({ onboarding: onboarding('developer', true, false), projects: [] });
+    render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+    expect(await screen.findByText('В каталоге пока нет проектов.')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('combobox', { name: 'Роль' }), 'Backend');
+    await user.click(await screen.findByRole('option', { name: 'Backend-разработчик' }));
+    await user.type(screen.getByRole('combobox', { name: 'Роль' }), 'Backend');
+    await user.click(await screen.findByRole('option', { name: /Backend-разработчик · уже выбрано/ }));
+
+    expect(screen.getByText('В каталоге пока нет проектов.')).toBeInTheDocument();
+    expect(screen.queryByText('Загружаем каталог…')).not.toBeInTheDocument();
   });
 
   it('filters recommendations by the canonical ID of a custom skill without creating it', async () => {
@@ -160,6 +180,23 @@ describe('CatalogPage API integration', () => {
     expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/skills') && init?.method === 'POST')).toBe(false);
   });
 
+  it('finds a custom role in catalog filters and sends its shared ID', async () => {
+    const user = userEvent.setup();
+    const project = { id: 46, owner_id: 3, title: 'SDET project', description: 'A project for test automation.', status: 'open', created_at: '', updated_at: '', skills: [], role_ids: [99], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };
+    const fetchMock = stubApi({ onboarding: onboarding('developer', true, false), projects: [project], roles: [{ id: 99, name: 'SDET' }] });
+    render(<MemoryRouter><CatalogPage /></MemoryRouter>);
+
+    await user.type(await screen.findByRole('combobox', { name: 'Роль' }), 'SDET');
+    await user.click(await screen.findByRole('option', { name: 'SDET' }));
+
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
+      const url = new URL(String(input), 'http://localhost');
+      return url.pathname.endsWith('/recommendations/projects') && url.searchParams.get('role_id') === '99';
+    })).toBe(true));
+    expect(await screen.findByRole('heading', { name: 'SDET project' })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input, init]) => new URL(String(input), 'http://localhost').pathname.endsWith('/roles') && init?.method === 'POST')).toBe(false);
+  });
+
   it('applies catalog filters to candidate recommendations for a project owner', async () => {
     const user = userEvent.setup();
     const myProject = { id: 9, owner_id: 3, title: 'My project', description: 'My project description.', status: 'open', created_at: '', updated_at: '', skills: [], role_ids: [4], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };
@@ -167,12 +204,12 @@ describe('CatalogPage API integration', () => {
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
 
     await screen.findByText('По выбранным фильтрам специалистов нет.');
-    await user.click(screen.getByRole('button', { name: 'Роль' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Роль' }), '4');
+    await user.type(screen.getByRole('combobox', { name: 'Роль' }), 'Backend');
+    await user.click(await screen.findByRole('option', { name: 'Backend-разработчик' }));
     await user.type(screen.getByRole('combobox', { name: 'Навык' }), 'Type');
     await user.click(await screen.findByRole('option', { name: 'TypeScript' }));
-    await user.click(screen.getByRole('button', { name: 'Формат работы' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Формат работы' }), 'hybrid');
+    await user.click(screen.getByRole('button', { name: 'Любой формат' }));
+    await user.click(within(screen.getByRole('group', { name: 'Формат работы' })).getByRole('button', { name: 'Гибрид' }));
 
     await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => {
       const url = new URL(String(input), 'http://localhost');
@@ -263,13 +300,13 @@ describe('CatalogPage API integration', () => {
     expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();
   });
 
-  it('disables project-owner actions when the owned project is closed', async () => {
+  it('disables project-owner actions when the owned project is closed without showing a guidance banner', async () => {
     const myProject = { id: 9, owner_id: 3, title: 'My project', description: '', status: 'closed', created_at: '', updated_at: '', skills: [], role_ids: [], kind: 'project', work_format: 'remote', commitment: 'flexible', website_url: null, logo_url: null, visibility: 'published' };
     stubApi({ onboarding: onboarding('project', false, true), profiles: [{ user_id: 42, username: 'tester', first_name: 'Анна', last_name: 'Иванова', bio: '', github_url: null, experience: '', interests: '', role_id: 4, work_format: 'remote', skills: [] }], myProject });
     render(<MemoryRouter><CatalogPage /></MemoryRouter>);
 
     expect(await screen.findByRole('button', { name: 'Нравится профиль Анна Иванова' })).toBeDisabled();
-    expect(screen.getByText('Откройте и опубликуйте карточку проекта, чтобы оценивать специалистов.')).toBeInTheDocument();
+    expect(screen.queryByText('Откройте и опубликуйте карточку проекта, чтобы оценивать специалистов.')).not.toBeInTheDocument();
   });
 
   it('shows empty state when the API returns no cards', async () => {

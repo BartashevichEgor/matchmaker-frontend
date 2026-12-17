@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { getProfile, getRoles, getSkills, type CatalogItem, type Profile } from '../../shared/lib/api/cards-api';
+import { getProfile, getRole, getRoles, getSkills, type CatalogItem, type Profile } from '../../shared/lib/api/cards-api';
 import { OwnerProfileHeader } from '../../entities/profile/ui/OwnerProfileHeader';
 import { safeGitHubUrl } from '../../shared/lib/safe-url';
 import { getOwnProfilePhoto } from '../../shared/lib/api/profile-photo-api';
@@ -18,8 +18,13 @@ export function ProfilePage() {
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([card, roleList, skillList]) => {
-      setProfile(card); setRoles(roleList); setSkillsCatalog(skillList);
+    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(async ([card, roleList, skillList]) => {
+      let allRoles = roleList;
+      if (card.role_id && !roleList.some((role) => role.id === card.role_id)) {
+        try { allRoles = [...roleList, await getRole(card.role_id, controller.signal)]; }
+        catch { /* Older profiles remain readable if their role was removed from the catalog. */ }
+      }
+      setProfile(card); setRoles(allRoles); setSkillsCatalog(skillList);
       if (card.has_photo) getOwnProfilePhoto().then((blob) => {
         if (!controller.signal.aborted) setPhotoUrl(URL.createObjectURL(blob));
       }).catch(() => undefined);
