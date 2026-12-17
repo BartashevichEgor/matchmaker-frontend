@@ -8,7 +8,7 @@
 
 **Tech Stack:** React, TypeScript, Vite, Vitest, FastAPI, SQLAlchemy, Alembic, PostgreSQL.
 
-**Spec:** User requirements recorded in the Codex conversation on 2026-12-03; current contracts in `PLAN.md`, `frontend/web/docs/plans/phase-2-cards-catalog.md`, `frontend/web/docs/plans/phase-5-integration-hardening.md`, `backend/docs/plans/phase-2-cards-catalog.md` and `backend/core-api/docs/api.md`.
+**Spec:** User workflow requirements from 2026-12-03; current contracts in `PLAN.md`, `frontend/web/docs/plans/phase-2-cards-catalog.md`, `frontend/web/docs/plans/phase-5-integration-hardening.md`, `backend/docs/plans/phase-2-cards-catalog.md` and `backend/core-api/docs/api.md`.
 
 ## Global Constraints
 

@@ -42,3 +42,12 @@ Docker-образ и сквозной запуск клиента с backend о�
 - [Оглавление](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/docs/README.md)
 - [Контракт API](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/api/openapi.yaml)
 - [Правила разработки](https://github.com/BartashevichEgor/matchmaker-backend/blob/main/CONTRIBUTING.md)
+
+## Мобильное приложение
+
+Android и iOS используют общий интерфейс из `ios/shared`. Откройте `ios` в
+Android Studio и запустите `androidApp`. Для эмулятора пробросьте порты API и
+чата: `adb reverse tcp:8000 tcp:8000` и `adb reverse tcp:3000 tcp:3000`.
+Подробности сборки и запуска находятся в [ios/README.md](ios/README.md).
+
+Прототип: [Figma — Project Matchmaker](https://www.figma.com/design/PQ2HmEr99bpWbDCxgcnMbe/Project-Matchmaker?node-id=0-1).

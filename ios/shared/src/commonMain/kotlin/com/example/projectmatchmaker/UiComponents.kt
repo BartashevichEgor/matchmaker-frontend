@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -16,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,6 +40,8 @@ import projectmatchmaker.shared.generated.resources.icon_user
 import projectmatchmaker.shared.generated.resources.matchmaker_logo
 
 enum class MainDestination { CATALOG, MATCHES, CHATS, PROFILE }
+
+val LocalUiLanguage = compositionLocalOf { "ru" }
 
 @Composable
 fun ScreenFrame(
@@ -98,8 +103,21 @@ fun ResponsivePageColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val padding = if (maxWidth >= 600.dp) tabletPadding else phonePadding
-        Column(Modifier.fillMaxSize().padding(padding), content = content)
+        val isTablet = maxWidth >= 600.dp
+        val padding = if (isTablet) tabletPadding else phonePadding
+        val columnModifier = if (isTablet) {
+            Modifier.fillMaxHeight()
+                .widthIn(max = 960.dp)
+                .fillMaxWidth()
+                .align(Alignment.Center)
+                .padding(padding)
+        } else {
+            Modifier.fillMaxSize().padding(padding)
+        }
+        Column(
+            columnModifier,
+            content = content,
+        )
     }
 }
 
@@ -111,15 +129,16 @@ private fun BottomNavigation(
     onChats: () -> Unit,
     onProfile: () -> Unit,
 ) {
+    val en = LocalUiLanguage.current == "en"
     Row(
         Modifier.fillMaxWidth().height(76.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BottomNavItem("Каталог", Res.drawable.icon_grid, selected == MainDestination.CATALOG, onCatalog)
-        BottomNavItem("Мэтчи", Res.drawable.icon_heart, selected == MainDestination.MATCHES, onMatches)
-        BottomNavItem("Чаты", Res.drawable.icon_chat, selected == MainDestination.CHATS, onChats)
-        BottomNavItem("Профиль", Res.drawable.icon_user, selected == MainDestination.PROFILE, onProfile)
+        BottomNavItem(if (en) "Catalog" else "Каталог", Res.drawable.icon_grid, selected == MainDestination.CATALOG, onCatalog)
+        BottomNavItem(if (en) "Matches" else "Мэтчи", Res.drawable.icon_heart, selected == MainDestination.MATCHES, onMatches)
+        BottomNavItem(if (en) "Chats" else "Чаты", Res.drawable.icon_chat, selected == MainDestination.CHATS, onChats)
+        BottomNavItem(if (en) "Profile" else "Профиль", Res.drawable.icon_user, selected == MainDestination.PROFILE, onProfile)
     }
 }
 
@@ -216,8 +235,11 @@ fun FormField(
 
 @Composable
 fun SkillChips(skills: List<String>, onRemove: ((String) -> Unit)? = null) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-        skills.take(4).forEach { skill ->
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.padding(vertical = 6.dp).horizontalScroll(rememberScrollState()),
+    ) {
+        skills.forEach { skill ->
             Surface(
                 color = ChipBgColor,
                 shape = RoundedCornerShape(15.dp),
@@ -274,17 +296,20 @@ fun SecondaryButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.fillMaxWidth().height(48.dp),
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = InputBgColor,
+            disabledContainerColor = DisabledButtonColor,
             contentColor = PrimaryButtonColor,
         ),
     ) {
-        Text(text, color = PrimaryButtonColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (enabled) PrimaryButtonColor else MutedTextColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 

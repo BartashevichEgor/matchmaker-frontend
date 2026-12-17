@@ -39,6 +39,7 @@ fun CreateProfileScreen(
     onChats: () -> Unit = {},
 ) {
     var optionalExpanded by remember { mutableStateOf(false) }
+    var choosingPhoto by remember { mutableStateOf(false) }
 
     ScreenFrame(
         selected = MainDestination.PROFILE,
@@ -47,7 +48,15 @@ fun CreateProfileScreen(
         onMatches = onMatches,
         onChats = onChats,
     ) {
-        PageCard {
+        if (choosingPhoto) {
+            ProfilePhotoContent(
+                onPhotoSelected = { photo ->
+                    onProfileChange(profile.copy(photoBase64 = photo))
+                    choosingPhoto = false
+                },
+                onCancel = { choosingPhoto = false },
+            )
+        } else PageCard {
             ResponsivePageColumn {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                     PageTitle("Создание профиля")
@@ -84,22 +93,29 @@ fun CreateProfileScreen(
                         )
                         Text("⌄", color = PrimaryButtonColor, fontSize = 22.sp)
                     }
-                    ExpandableHeader("Фото и о себе · необязательно", optionalExpanded) {
+                    ExpandableHeader("Фото и о себе", optionalExpanded) {
                         optionalExpanded = !optionalExpanded
                     }
                     if (optionalExpanded) {
-                        FormLabel("Фото профиля")
-                        PhotoPickerField(profile.photoBase64) { photo ->
-                            onProfileChange(profile.copy(photoBase64 = photo))
+                        Row(
+                            Modifier.fillMaxWidth().clickable { choosingPhoto = true }.padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            ProfileAvatar(profile.photoBase64, initials(profile.name), Modifier, 60.dp)
+                            Column {
+                                Text(if (profile.photoBase64.isBlank()) "Добавить фото" else "Изменить фото", color = PrimaryButtonColor, fontWeight = FontWeight.Bold)
+                                Text("Необязательно", color = MutedTextColor, fontSize = 12.sp)
+                            }
                         }
-                        FormLabel("О себе")
-                        FormField(
-                            profile.about,
-                            { onProfileChange(profile.copy(about = it)) },
-                            "Расскажите, чем вы занимаетесь",
-                            minLines = 3,
-                        )
                     }
+                    FormLabel("О себе *")
+                    FormField(
+                        profile.about,
+                        { onProfileChange(profile.copy(about = it)) },
+                        "Расскажите, чем вы занимаетесь",
+                        minLines = 3,
+                    )
                     Text(
                         if (canContinue) "* Обязательные поля заполнены" else "* Обязательные поля",
                         color = if (canContinue) MutedTextColor else ErrorColor,

@@ -49,8 +49,8 @@ fun LoginScreen(
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .fillMaxWidth()
                 .widthIn(max = 440.dp)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(24.dp)
         ) {

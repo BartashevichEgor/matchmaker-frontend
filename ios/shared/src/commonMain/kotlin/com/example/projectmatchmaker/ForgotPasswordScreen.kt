@@ -41,7 +41,7 @@ fun ForgotPasswordScreen(
     val scope = rememberCoroutineScope()
     Box(Modifier.fillMaxSize().background(DarkBgColor), contentAlignment = Alignment.Center) {
         Column(
-            Modifier.fillMaxWidth().widthIn(max = 440.dp)
+            Modifier.widthIn(max = 440.dp).fillMaxWidth()
                 .verticalScroll(rememberScrollState()).padding(25.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp),
