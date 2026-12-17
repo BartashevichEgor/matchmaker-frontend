@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
-import { createProject, getMyProject, getRoles, getSkills, updateProject, type CatalogItem, type Project, type ProjectSkill } from '../../shared/lib/api/cards-api';
+import { createProject, getMyProject, getRole, getRoles, getSkills, updateProject, type CatalogItem, type Project, type ProjectSkill } from '../../shared/lib/api/cards-api';
 import { SkillPicker } from '../../features/skills/ui/SkillPicker';
+import { RolePicker } from '../../features/roles/ui/RolePicker';
 import { Accordion } from '../../shared/ui/Accordion';
 
 export function CreateProjectPage() {
@@ -16,7 +17,6 @@ export function CreateProjectPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [roleIds, setRoleIds] = useState<number[]>([]);
-  const [rolesOpen, setRolesOpen] = useState(false);
   const [workFormatOpen, setWorkFormatOpen] = useState(false);
   const [workFormat, setWorkFormat] = useState<'remote' | 'hybrid' | 'onsite'>('remote');
   const [state, setState] = useState<'loading' | 'ready' | 'saving' | 'error'>('loading');
@@ -26,8 +26,14 @@ export function CreateProjectPage() {
   useEffect(() => {
     const controller = new AbortController();
     setState('loading'); setError('');
-    Promise.all([getMyProject(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([project, roleList, skillList]) => {
-      setMine(project); setRoles(roleList);
+    Promise.all([getMyProject(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(async ([project, roleList, skillList]) => {
+      let allRoleItems = roleList;
+      if (project) {
+        const missingIds = project.role_ids.filter((id) => !roleList.some((role) => role.id === id));
+        const hydrated = await Promise.all(missingIds.map((id) => getRole(id, controller.signal).catch(() => null)));
+        allRoleItems = [...roleList, ...hydrated.filter((role): role is CatalogItem => role !== null)];
+      }
+      setMine(project); setRoles(allRoleItems);
       if (project && edit) {
         setTitle(project.title); setDescription(project.description); setRoleIds(project.role_ids);
         const skillById = new Map(skillList.map((skill) => [skill.id, skill]));
@@ -79,12 +85,10 @@ export function CreateProjectPage() {
         <label><input type="radio" name="project-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> В офисе</label>
       </fieldset>
     </Accordion>
-    <Accordion className="create-profile-accordion" title="Ищем роли" open={rolesOpen} onToggle={() => setRolesOpen((open) => !open)}>
-      <fieldset className="create-profile-choice-list" aria-label="Ищем роли">
-        <legend>Какие специалисты нужны?</legend>
-        {roles.map((role) => <label key={role.id}><input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => setRoleIds((ids) => ids.includes(role.id) ? ids.filter((id) => id !== role.id) : [...ids, role.id])} /> {role.name}</label>)}
-      </fieldset>
-    </Accordion>
+    <div className="create-profile-field"><RolePicker value={roles.filter((role) => roleIds.includes(role.id))} onChange={(items) => {
+      for (const role of items) setRoles((current) => current.some((item) => item.id === role.id) ? current : [...current, role]);
+      setRoleIds(items.map((role) => role.id));
+    }} multiple label="Ищем роли" allowCreate /></div>
     <div className="create-profile-field"><span>Требуемые навыки проекта</span><small>Укажите технологии и навыки, которые понадобятся участнику команды.</small><SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и добавление требуемых навыков" allowCreate />{preservedSkills.length ? <small>Ранее сохранённые навыки тоже будут сохранены.</small> : null}</div>
     {error ? <p role="alert">{error}</p> : null}
     <button className="button button-primary create-project-submit" type="submit" disabled={state === 'saving'}>{state === 'saving' ? 'Сохраняем…' : 'Сохранить проект'}</button>

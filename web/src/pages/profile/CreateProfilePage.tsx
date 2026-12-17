@@ -3,11 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 import { getProfileDisplayName } from '../../entities/profile/model/profile.types';
 import { Accordion } from '../../shared/ui/Accordion';
-import { SelectField } from '../../shared/ui/SelectField';
 import { useProfileDraft } from '../../features/profile-edit/model/use-profile-draft';
 import { ApiClientError } from '../../shared/lib/api-client';
-import { getProfile, getRoles, getSkills, updateProfile, type CatalogItem, type CardSkill } from '../../shared/lib/api/cards-api';
+import { getProfile, getRole, getRoles, getSkills, updateProfile, type CatalogItem, type CardSkill } from '../../shared/lib/api/cards-api';
 import { SkillPicker } from '../../features/skills/ui/SkillPicker';
+import { RolePicker } from '../../features/roles/ui/RolePicker';
 import { deleteProfilePhoto, getOwnProfilePhoto, uploadProfilePhoto } from '../../shared/lib/api/profile-photo-api';
 import { ProfilePhotoCropper } from '../../features/profile-photo/ui/ProfilePhotoCropper';
 
@@ -55,8 +55,13 @@ export function CreateProfilePage() {
   useEffect(() => {
     const controller = new AbortController();
     setFormState('loading'); setFormError('');
-    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([profile, roleItems, skillItems]) => {
-      setRoles(roleItems);
+    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(async ([profile, roleItems, skillItems]) => {
+      let allRoleItems = roleItems;
+      if (profile.role_id && !roleItems.some((item) => item.id === profile.role_id)) {
+        try { allRoleItems = [...roleItems, await getRole(profile.role_id, controller.signal)]; }
+        catch { /* The selected legacy role remains editable after a catalog refresh. */ }
+      }
+      setRoles(allRoleItems);
       const knownSkillIds = new Set(skillItems.map((skill) => skill.id));
       setSelectedSkills(profile.skills.flatMap((item) => {
         const skill = skillItems.find((candidate) => candidate.id === item.skill_id);
@@ -70,7 +75,7 @@ export function CreateProfilePage() {
       setBirthDate(profile.birth_date ?? '');
       updateDraft('firstName', profile.first_name); updateDraft('lastName', profile.last_name);
       updateDraft('about', profile.bio); updateDraft('experience', profile.experience);
-      updateDraft('github', profile.github_url ?? ''); updateDraft('role', roleItems.find((item) => item.id === profile.role_id)?.name ?? '');
+      updateDraft('github', profile.github_url ?? ''); updateDraft('role', allRoleItems.find((item) => item.id === profile.role_id)?.name ?? '');
       setFormState('ready');
     }).catch((error: unknown) => { if (!controller.signal.aborted) { setFormError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); setFormState('error'); } });
     return () => controller.abort();
@@ -170,13 +175,11 @@ export function CreateProfilePage() {
               </label>
             </div>
 
-            <label className="create-profile-field">
-              <span>Роль в команде *</span>
-              <SelectField value={draft.role} onChange={(event) => updateDraft('role', event.target.value)}>
-                <option value="">Выберите роль</option>
-                {roles.map((role) => <option key={role.id} value={role.name}>{role.name}</option>)}
-              </SelectField>
-            </label>
+            <div className="create-profile-field"><RolePicker value={roles.filter((role) => role.name === draft.role)} onChange={(items) => {
+              const role = items[0];
+              if (role) setRoles((current) => current.some((item) => item.id === role.id) ? current : [...current, role]);
+              updateDraft('role', role?.name ?? '');
+            }} multiple={false} label="Роль в команде *" allowCreate /></div>
             <label className="create-profile-field create-profile-photo-about">
               <span>О себе *</span>
               <textarea ref={aboutRef} aria-required="true" placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
