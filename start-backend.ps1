@@ -1,6 +1,8 @@
 param(
     [string]$BackendPath = (Join-Path (Split-Path $PSScriptRoot -Parent) 'matchmaker-backend'),
-    [string]$RuntimePath = (Join-Path $env:USERPROFILE 'Documents\Codex\matchmaker-runtime')
+    [string]$RuntimePath = (Join-Path $env:USERPROFILE 'Documents\Codex\matchmaker-runtime'),
+    [switch]$Restart,
+    [switch]$SkipAndroid
 )
 $ErrorActionPreference = 'Stop'
 $BackendPath = (Resolve-Path -LiteralPath $BackendPath).Path
@@ -20,7 +22,24 @@ function Wait-Health([string]$Url) {
 
 $python = Join-Path $BackendPath '.venv\Scripts\python.exe'
 $core = Join-Path $BackendPath 'core-api'
-if (!(Test-Path -LiteralPath $python)) { throw 'Create backend .venv and install requirements first; see docs/local-start.md.' }
+if (!(Test-Path -LiteralPath $python)) { throw 'Create backend .venv and install requirements first; see ios/docs/local-start.md.' }
+$node = Get-ChildItem -LiteralPath $RuntimePath -Directory -Filter 'node-*-win-x64' |
+    Sort-Object Name -Descending | Select-Object -First 1
+if (!$node) { throw 'Node.js runtime was not found; see ios/docs/local-start.md.' }
+$nodeExe = Join-Path $node.FullName 'node.exe'
+if ($Restart) {
+    foreach ($port in @(8000, 3000)) {
+        $listeners = Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue
+        foreach ($processId in @($listeners.OwningProcess | Select-Object -Unique)) {
+            if (!$processId) { continue }
+            $serviceProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$processId"
+            $knownApi = $port -eq 8000 -and $serviceProcess.CommandLine.Contains($python) -and $serviceProcess.CommandLine -match 'uvicorn\s+app.main:app'
+            $knownChat = $port -eq 3000 -and $serviceProcess.ExecutablePath -eq $nodeExe -and $serviceProcess.CommandLine -match 'dist[/\\]bootstrap.js'
+            if (!$knownApi -and !$knownChat) { throw "Port $port is owned by an unfamiliar process ($processId). It was not stopped." }
+            Stop-Process -Id $processId -Force
+        }
+    }
+}
 if (!(Test-Health 'http://127.0.0.1:8000/health')) {
     Push-Location $core
     try {
@@ -44,14 +63,18 @@ if (!(Test-Health 'http://127.0.0.1:3000/health')) {
         $starter.WaitForExit()
         if ($starter.ExitCode -ne 0) { throw 'PostgreSQL failed to start; check postgres.log.' }
     }
-    $node = Get-ChildItem -LiteralPath $RuntimePath -Directory -Filter 'node-*-win-x64' |
-        Sort-Object Name -Descending | Select-Object -First 1
-    if (!$node) { throw 'Node.js runtime was not found; see docs/local-start.md.' }
+    Push-Location (Join-Path $BackendPath 'chat-service')
+    try {
+        & $nodeExe 'node_modules/typescript/bin/tsc' '-p' 'tsconfig.json'
+        if ($LASTEXITCODE -ne 0) { throw 'Chat build failed; run npm ci in chat-service and retry.' }
+        & $nodeExe 'scripts/copy-migrations.mjs'
+        if ($LASTEXITCODE -ne 0) { throw 'Chat migrations could not be copied.' }
+    } finally { Pop-Location }
     $env:CHAT_DATABASE_URL = "postgresql://matchmaker:$($config.password)@127.0.0.1:5433/matchmaker_chat"
     $env:MATCHMAKER_API_URL = 'http://127.0.0.1:8000'
     $env:CHAT_PORT = '3000'
     try {
-        Start-Process -FilePath (Join-Path $node.FullName 'node.exe') -ArgumentList 'dist/bootstrap.js' `
+        Start-Process -FilePath $nodeExe -ArgumentList 'dist/bootstrap.js' `
             -WorkingDirectory (Join-Path $BackendPath 'chat-service') -WindowStyle Hidden `
             -RedirectStandardOutput (Join-Path $RuntimePath 'chat.out.log') -RedirectStandardError (Join-Path $RuntimePath 'chat.err.log')
     } finally { Remove-Item Env:CHAT_DATABASE_URL }
@@ -59,14 +82,21 @@ if (!(Test-Health 'http://127.0.0.1:3000/health')) {
 }
 
 $adb = Join-Path $env:LOCALAPPDATA 'Android\Sdk\platform-tools\adb.exe'
-if (Test-Path -LiteralPath $adb) {
+if (!$SkipAndroid -and (Test-Path -LiteralPath $adb)) {
     $devices = & $adb devices
+    if ($LASTEXITCODE -ne 0) { throw 'API and chat are running, but ADB failed. Restart ADB or cold boot the emulator; see ios/docs/local-start.md.' }
+    $connected = 0
     foreach ($line in $devices) {
         if ($line -match '^(\S+)\s+device$') {
-            & $adb -s $Matches[1] reverse tcp:8000 tcp:8000
-            & $adb -s $Matches[1] reverse tcp:3000 tcp:3000
+            $serial = $Matches[1]
+            & $adb -s $serial reverse tcp:8000 tcp:8000
+            if ($LASTEXITCODE -ne 0) { throw "Failed to connect API to $serial" }
+            & $adb -s $serial reverse tcp:3000 tcp:3000
+            if ($LASTEXITCODE -ne 0) { throw "Failed to connect chat to $serial" }
+            $connected += 1
         }
     }
+    if ($connected -eq 0) { Write-Warning 'No Android device is ready. Start the emulator, then run this script again.' }
 }
 Write-Host 'API ready: http://127.0.0.1:8000/health'
 Write-Host 'Chat ready: http://127.0.0.1:3000/health'
