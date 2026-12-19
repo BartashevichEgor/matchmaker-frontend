@@ -71,6 +71,12 @@ class CardsApi(
         setBody(CreateSkillDto(name.trim()))
     }.checked().body()
 
+    suspend fun createRole(name: String): CatalogItemDto = client.post("$apiUrl/roles") {
+        authorize()
+        contentType(ContentType.Application.Json)
+        setBody(CreateSkillDto(name.trim()))
+    }.checked().body()
+
     private suspend fun allCatalogItems(page: suspend (Int) -> List<CatalogItemDto>): List<CatalogItemDto> {
         val result = mutableListOf<CatalogItemDto>()
         var offset = 0
@@ -84,6 +90,20 @@ class CardsApi(
 
     suspend fun myProfile(): ProfileReadDto =
         client.get("$apiUrl/profiles/me") { authorize() }.checked().body()
+
+    suspend fun notifications(): List<NotificationDto> {
+        val result = mutableListOf<NotificationDto>()
+        do {
+            val page: List<NotificationDto> = client.get("$apiUrl/notifications") {
+                authorize(); parameter("offset", result.size); parameter("limit", 100)
+            }.checked().body()
+            result += page
+        } while (page.size == 100)
+        return result
+    }
+
+    suspend fun readNotification(id: Int): NotificationDto =
+        client.patch("$apiUrl/notifications/$id/read") { authorize() }.checked().body()
 
     suspend fun myProfileAvatar(): ByteArray =
         client.get("$apiUrl/profiles/me/avatar") { authorize() }.checked().body()

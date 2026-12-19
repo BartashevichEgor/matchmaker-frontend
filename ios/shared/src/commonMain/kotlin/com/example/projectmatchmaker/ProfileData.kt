@@ -16,6 +16,7 @@ data class ProfileData(
     val about: String = "",
     val skills: List<String> = emptyList(),
     val experience: String = "",
+    val workFormat: String = "remote",
     val education: String = "",
     val school: String = "",
     val specialty: String = "",

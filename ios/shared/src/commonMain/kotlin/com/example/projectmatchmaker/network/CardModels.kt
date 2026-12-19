@@ -10,6 +10,15 @@ data class CatalogItemDto(val id: Int, val name: String)
 data class CreateSkillDto(val name: String)
 
 @Serializable
+data class NotificationDto(
+    val id: Int,
+    val type: String,
+    val payload: Map<String, kotlinx.serialization.json.JsonElement>,
+    @SerialName("created_at") val createdAt: String,
+    @SerialName("read_at") val readAt: String? = null,
+)
+
+@Serializable
 data class ProfileUpdateDto(
     @SerialName("first_name") val firstName: String = "",
     @SerialName("last_name") val lastName: String = "",
@@ -73,6 +82,7 @@ data class ProfileReadDto(
     val interests: String,
     @SerialName("role_id") val roleId: Int? = null,
     @SerialName("has_photo") val hasPhoto: Boolean = false,
+    @SerialName("work_format") val workFormat: String = "remote",
     val skills: List<SkillLevelDto> = emptyList(),
 )
 

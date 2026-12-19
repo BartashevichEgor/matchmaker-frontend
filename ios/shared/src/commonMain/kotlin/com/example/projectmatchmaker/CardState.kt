@@ -12,6 +12,7 @@ internal fun ProfileReadDto.toProfile(roles: List<CatalogItemDto>, skills: List<
     about = bio,
     skills = this.skills.mapNotNull { skill -> skills.firstOrNull { it.id == skill.skillId }?.name },
     experience = experience,
+    workFormat = workFormat,
     github = githubUrl.orEmpty(),
     backendUserId = userId,
     backendProfileId = id,
@@ -100,8 +101,7 @@ internal fun projectFormError(project: ProjectData, roles: List<CatalogItemDto>,
         descriptionLength > 10_000 -> "Описание не должно превышать 10 000 символов."
         skills.size > 100 -> "Можно указать не больше 100 навыков."
         skills.any { it.length > 80 } -> "Каждый навык должен содержать не больше 80 символов."
-        project.role.isNotBlank() && resolveRoleId(project.role, roles) == null ->
-            "Этой специализации нет на сервере. Выберите другую из списка."
+        project.role.trim().length > 80 -> "Название специализации не должно превышать 80 символов."
         publish && project.role.isBlank() -> "Для публикации выберите специализацию."
         project.workFormat.isNotBlank() && project.workFormat !in listOf("Удалённо", "Гибридный", "В офисе") ->
             "Выберите формат работы из списка."

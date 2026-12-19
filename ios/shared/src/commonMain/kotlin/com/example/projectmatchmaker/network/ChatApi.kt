@@ -6,6 +6,9 @@ import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.withTimeout
 import io.ktor.client.plugins.websocket.WebSockets
 import io.ktor.client.plugins.websocket.webSocketSession
 import io.ktor.client.request.bearerAuth
@@ -81,6 +84,13 @@ private data class ChatSendRequestDto(
 )
 
 @Serializable
+private data class ChatSocketSendDto(
+    val type: String = "send",
+    @SerialName("client_message_id") val clientMessageId: String,
+    val body: String,
+)
+
+@Serializable
 private data class ChatSendResponseDto(val message: ChatMessageDto)
 
 @Serializable
@@ -122,22 +132,37 @@ class ChatApi(
         install(HttpTimeout) { requestTimeoutMillis = 15_000; connectTimeoutMillis = 5_000 }
     }
     private val client = if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
+    private class Connection(val socket: DefaultClientWebSocketSession) {
+        val pending = mutableMapOf<String, CompletableDeferred<ChatMessageDto>>()
+    }
+    private val connections = mutableMapOf<String, Connection>()
 
     suspend fun conversations(): List<ChatConversationDto> =
         client.get("$baseUrl/chat/conversations") { authorize() }.checked().body()
 
-    suspend fun messages(conversationId: String): ChatMessagesPageDto =
+    suspend fun messages(conversationId: String, cursor: String? = null): ChatMessagesPageDto =
         client.get("$baseUrl/chat/conversations/${conversationId.encodePathSegment()}/messages") {
             authorize()
             parameter("limit", 100)
+            cursor?.let { parameter("cursor", it) }
         }.checked().body()
 
-    suspend fun sendMessage(conversationId: String, clientMessageId: String, body: String): ChatMessageDto =
-        client.post("$baseUrl/chat/conversations/${conversationId.encodePathSegment()}/messages") {
+    suspend fun sendMessage(conversationId: String, clientMessageId: String, body: String): ChatMessageDto {
+        val active = connections[conversationId]
+        if (active != null) {
+            val ack = CompletableDeferred<ChatMessageDto>()
+            check(active.pending.put(clientMessageId, ack) == null) { "Это сообщение уже отправляется" }
+            try {
+                active.socket.send(Frame.Text(json.encodeToString(ChatSocketSendDto(clientMessageId = clientMessageId, body = body))))
+                return withTimeout(15_000) { ack.await() }
+            } finally { active.pending.remove(clientMessageId) }
+        }
+        return client.post("$baseUrl/chat/conversations/${conversationId.encodePathSegment()}/messages") {
             authorize()
             contentType(ContentType.Application.Json)
             setBody(ChatSendRequestDto(clientMessageId, body))
         }.checked().body<ChatSendResponseDto>().message
+    }
 
     suspend fun markRead(conversationId: String) {
         client.post("$baseUrl/chat/conversations/${conversationId.encodePathSegment()}/read") {
@@ -185,21 +210,37 @@ class ChatApi(
     suspend fun listen(matchId: Int, token: String, onConnected: () -> Unit = {}, onMessage: suspend (ChatMessageDto) -> Unit) {
         val socketUrl = baseUrl.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://") + "/chat/ws"
         val socket = client.webSocketSession(urlString = socketUrl)
+        val connection = Connection(socket)
+        var conversationId: String? = null
         try {
             socket.send(Frame.Text(json.encodeToString(ChatSocketAuthDto(accessToken = token, matchId = matchId))))
             for (frame in socket.incoming) {
-                if (frame is Frame.Text) {
-                    val event = json.parseToJsonElement(frame.data.decodeToString()).jsonObject
-                    if (event["type"]?.jsonPrimitive?.content == "authenticated") onConnected()
-                    if (event["type"]?.jsonPrimitive?.content == "message") {
-                        event["message"]?.let { onMessage(json.decodeFromJsonElement(it)) }
+                if (frame !is Frame.Text) continue
+                val event = json.parseToJsonElement(frame.data.decodeToString()).jsonObject
+                when (event["type"]?.jsonPrimitive?.content) {
+                    "authenticated" -> {
+                        conversationId = event.getValue("conversation_id").jsonPrimitive.content
+                        connections[conversationId] = connection
+                        onConnected()
                     }
-                    if (event["type"]?.jsonPrimitive?.content == "error") {
-                        throw IllegalStateException("Чат отключён: ${event["code"]?.jsonPrimitive?.content.orEmpty()}")
+                    "message_ack" -> {
+                        val message = json.decodeFromJsonElement<ChatMessageDto>(event.getValue("message"))
+                        connection.pending[message.clientMessageId]?.complete(message)
+                    }
+                    "message" -> onMessage(json.decodeFromJsonElement(event.getValue("message")))
+                    "error" -> {
+                        val code = event["code"]?.jsonPrimitive?.content
+                        throw ApiException(when (code) {
+                            "rate_limited" -> "Слишком много сообщений. Подождите перед повторной отправкой."
+                            "forbidden" -> "Отправка недоступна для этого мэтча."
+                            else -> "Не удалось подключиться к чату."
+                        }, when (code) { "unauthorized" -> 401; "forbidden" -> 403; "rate_limited" -> 429; else -> 503 })
                     }
                 }
             }
         } finally {
+            if (connections[conversationId] === connection) connections.remove(conversationId)
+            connection.pending.values.forEach { it.completeExceptionally(ApiException("Соединение прервано. Повторите отправку.")) }
             socket.close()
         }
     }

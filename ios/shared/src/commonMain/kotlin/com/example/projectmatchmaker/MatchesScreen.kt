@@ -32,6 +32,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.projectmatchmaker.network.MatchDto
+import com.example.projectmatchmaker.network.NotificationDto
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 @Composable
 fun MatchesScreen(
@@ -40,6 +43,8 @@ fun MatchesScreen(
     onProfile: () -> Unit,
     backendMatches: List<MatchDto>? = null,
     backendEnabled: Boolean = false,
+    notifications: List<NotificationDto> = emptyList(),
+    onReadNotification: (Int) -> Unit = {},
     errorMessage: String? = null,
     onRetry: () -> Unit = {},
     onOpenMatchChat: (Int) -> Unit = { onChats() },
@@ -53,7 +58,7 @@ fun MatchesScreen(
     joiningMatchId: Int? = null,
     onJoinProject: (Int) -> Unit = {},
 ) {
-    val hasIncoming = !incomingLikeAccepted && !incomingLikeDismissed
+    val hasIncoming = !backendEnabled && !incomingLikeAccepted && !incomingLikeDismissed
     var mutual by remember { mutableStateOf(backendEnabled || !hasIncoming) }
     var showIncomingDetails by remember { mutableStateOf(false) }
     ScreenFrame(MainDestination.MATCHES, onCatalog, onProfile, {}, onChats) {
@@ -73,12 +78,12 @@ fun MatchesScreen(
                 }
                 PageTitle("Мэтчи")
                 Text(
-                    if (mutual) "С кем у вас взаимный интерес." else "Кто проявил интерес к вашей анкете.",
+                    if (mutual) "С кем у вас взаимный интерес." else if (backendEnabled) "Новые мэтчи и события ваших команд." else "Кто проявил интерес к вашей анкете.",
                     color = MutedTextColor,
                     fontSize = 13.sp,
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(44.dp).background(ChipBgColor, RoundedCornerShape(12.dp)).padding(4.dp)) {
-                    MatchTab(if (hasIncoming) "Отклики (1)" else "Отклики", !mutual, Modifier.weight(1f)) { mutual = false }
+                    MatchTab(if (backendEnabled) "Уведомления (${notifications.count { it.readAt == null }})" else if (hasIncoming) "Отклики (1)" else "Отклики", !mutual, Modifier.weight(1f)) { mutual = false }
                     MatchTab("Взаимные", mutual, Modifier.weight(1f)) { mutual = true }
                 }
                 errorMessage?.let {
@@ -93,7 +98,20 @@ fun MatchesScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (!mutual) {
-                        if (hasIncoming) {
+                        if (backendEnabled) {
+                            if (notifications.isEmpty()) item { Text("Пока нет уведомлений", color = MutedTextColor) }
+                            items(notifications, key = { "notification-${it.id}" }) { notification ->
+                                Surface(Modifier.fillMaxWidth(), color = if (notification.readAt == null) ChipBgColor else PanelBgColor, shape = RoundedCornerShape(14.dp)) {
+                                    Column(Modifier.padding(14.dp)) {
+                                        Text(if (notification.type == "project_joined") "Новый участник команды" else "Взаимный мэтч", color = TextDarkColor, fontWeight = FontWeight.Bold)
+                                        Text(notification.payload["project_title"]?.jsonPrimitive?.content.orEmpty(), color = MutedTextColor, modifier = Modifier.padding(vertical = 8.dp))
+                                        val matchId = notification.payload["match_id"]?.jsonPrimitive?.intOrNull
+                                        if (matchId != null) PrimaryButton("Открыть чат", { onReadNotification(notification.id); onOpenMatchChat(matchId) })
+                                        if (notification.readAt == null) SecondaryButton("Прочитано", { onReadNotification(notification.id) }, Modifier.padding(top = 8.dp))
+                                    }
+                                }
+                            }
+                        } else if (hasIncoming) {
                             item(key = "incoming-demo-label") {
                                 Text("Пример отклика", color = MutedTextColor, fontSize = 11.sp)
                             }
@@ -108,7 +126,7 @@ fun MatchesScreen(
                             item { Text("Пока нет новых откликов", color = MutedTextColor) }
                         }
                     } else {
-                        if (incomingLikeAccepted) {
+                        if (!backendEnabled && incomingLikeAccepted) {
                             item(key = "mutual-codegarden") {
                                 Text("Пример взаимного мэтча", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                                 MatchCard(demoIncomingMatch, onOpenIncomingChat)
@@ -119,8 +137,10 @@ fun MatchesScreen(
                                 onJoin = { onJoinProject(match.id) },
                                 onOpenChat = { onOpenMatchChat(match.id) })
                         }
-                        item(key = "demo-heading") { Text("Примеры мэтчей", color = MutedTextColor, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-                        items(demoMatches, key = { "demo-${it.id}" }) { match -> MatchCard(match, { onOpenDemoChat(match.id) }) }
+                        if (!backendEnabled) {
+                            item(key = "demo-heading") { Text("Примеры мэтчей", color = MutedTextColor, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+                            items(demoMatches, key = { "demo-${it.id}" }) { match -> MatchCard(match, { onOpenDemoChat(match.id) }) }
+                        }
                     }
                 }
             }

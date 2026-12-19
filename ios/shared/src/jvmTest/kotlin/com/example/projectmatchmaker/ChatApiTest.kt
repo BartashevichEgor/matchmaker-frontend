@@ -9,6 +9,14 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class ChatApiTest {
+    @Test fun olderHistoryUsesOpaqueBackendCursor() = runBlocking {
+        val api = ChatApi("http://localhost:8000", engine = MockEngine { request ->
+            assertEquals("older:42", request.url.parameters["cursor"])
+            assertEquals("100", request.url.parameters["limit"])
+            respond("""{"conversation_id":"match:42","messages":[],"next_cursor":null}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        try { assertNull(api.messages("match:42", "older:42").nextCursor) } finally { api.close() }
+    }
     @Test fun sendUsesChatPortAndAuthenticatedConversationRoute() = runBlocking {
         val api = ChatApi("http://localhost:8000", { "test-token" }, MockEngine { request ->
             assertEquals(3000, request.url.port)

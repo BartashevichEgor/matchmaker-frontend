@@ -37,6 +37,7 @@ fun ProfileScreen(
     onChats: () -> Unit,
     onModeChange: (String) -> Unit = {},
     onLanguageChange: (String) -> Unit = {},
+    onLogout: () -> Unit = {},
     project: ProjectData = ProjectData(),
     projectPublished: Boolean = false,
     profileComplete: Boolean = true,
@@ -232,6 +233,7 @@ fun ProfileScreen(
                         ProfileModeButton("Русский", !en, Modifier.weight(1f)) { onLanguageChange("ru") }
                         ProfileModeButton("English", en, Modifier.weight(1f)) { onLanguageChange("en") }
                     }
+                    SecondaryButton(if (en) "Sign out" else "Выйти из аккаунта", onLogout, Modifier.padding(top = 16.dp, bottom = 12.dp))
                 }
             }
         }

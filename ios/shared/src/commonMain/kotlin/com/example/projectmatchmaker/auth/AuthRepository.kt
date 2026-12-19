@@ -1,10 +1,14 @@
 package com.example.projectmatchmaker.auth
 
 import com.example.projectmatchmaker.network.AuthApi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class AuthRepository(
     private val api: AuthApi = AuthApi(),
 ) {
+    private val refreshMutex = Mutex()
     fun hasSavedSession(): Boolean = !TokenStorage.getToken().isNullOrBlank()
 
     suspend fun login(email: String, password: String): Result<Unit> = authRequest {
@@ -36,15 +40,21 @@ class AuthRepository(
     }
 
     suspend fun logoutFromServer(): Result<Unit> = authRequest {
-        TokenStorage.getToken()?.takeIf { it.isNotBlank() }?.let { api.logout(it) }
+        TokenStorage.getRefreshToken()?.takeIf { it.isNotBlank() }?.let { api.logout(it) }
         TokenStorage.clearToken()
     }
 
-    suspend fun refreshSession(): Result<Unit> = authRequest {
-        val refresh = TokenStorage.getRefreshToken() ?: error("Сессия истекла. Войдите снова.")
-        val tokens = api.refresh(refresh)
-        TokenStorage.saveToken(tokens.accessToken)
-        TokenStorage.saveRefreshToken(tokens.refreshToken)
+    suspend fun refreshSession(): Result<Unit> {
+        val original = TokenStorage.getToken()
+        return refreshMutex.withLock {
+            if (TokenStorage.getToken() != original && hasSavedSession()) return@withLock Result.success(Unit)
+            authRequest {
+                val refresh = TokenStorage.getRefreshToken() ?: error("Сессия истекла. Войдите снова.")
+                val tokens = api.refresh(refresh)
+                TokenStorage.saveToken(tokens.accessToken)
+                TokenStorage.saveRefreshToken(tokens.refreshToken)
+            }
+        }
     }
 
     fun logout() {
@@ -59,6 +69,7 @@ class AuthRepository(
         block()
         Result.success(Unit)
     } catch (error: Throwable) {
+        if (error is CancellationException) throw error
         val technicalMessage = error.message.orEmpty()
         val userMessage = when {
             technicalMessage.contains("timeout", ignoreCase = true) ->

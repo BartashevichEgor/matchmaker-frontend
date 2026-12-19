@@ -45,7 +45,7 @@ fun CreateProjectScreen(
     onChats: () -> Unit,
 ) {
     val projectRoles = (teamRoleGroups.flatMap { (_, items) -> items.map(TeamRole::title) } + roles.map(CatalogItemDto::name))
-        .distinct().filter { resolveRoleId(it, roles) != null }
+        .distinctBy { it.lowercase() }
     val draftError = projectFormError(project, roles, publish = false)
     val publishError = projectFormError(project, roles, publish = true)
     val canSaveDraft = draftError == null

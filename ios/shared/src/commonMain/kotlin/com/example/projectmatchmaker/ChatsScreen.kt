@@ -132,6 +132,8 @@ fun ChatsScreen(
     onSessionUnauthorized: () -> Unit = {},
 ) {
     var conversations by remember { mutableStateOf(emptyList<ChatConversationDto>()) }
+    var nextCursor by remember { mutableStateOf<String?>(null) }
+    var loadingOlder by remember { mutableStateOf(false) }
     var messages by remember { mutableStateOf(emptyList<ChatMessageDto>()) }
     var selected by remember { mutableStateOf<ChatConversationDto?>(null) }
     var pendingSend by remember { mutableStateOf<Triple<String, String, String>?>(null) }
@@ -194,9 +196,12 @@ fun ChatsScreen(
         val chatApi = api ?: return@LaunchedEffect
         if (accessToken.isNullOrBlank()) return@LaunchedEffect
         messages = emptyList()
+        error = null
+        nextCursor = null
         loading = true
         runCatching { chatApi.messages(conversation.id) }
             .onSuccess { page ->
+                nextCursor = page.nextCursor
                 messages = (messages + page.messages).distinctBy { it.id }.sortedBy { it.createdAt }
                 runCatching { chatApi.markRead(conversation.id) }
                 conversations = conversations.map { if (it.id == conversation.id) it.copy(unreadCount = 0) else it }
@@ -223,10 +228,12 @@ fun ChatsScreen(
                         if (it.id == conversation.id) it.copy(lastMessage = incoming) else it
                     }
                     connection = "В сети"
+                    runCatching { chatApi.markRead(conversation.id) }
                 }
                 connection = "Соединение закрыто · переподключаемся…"
             } catch (failure: Throwable) {
                 if (failure is kotlinx.coroutines.CancellationException) throw failure
+                if ((failure as? ApiException)?.statusCode == 401) { onSessionUnauthorized(); return@LaunchedEffect }
                 connection = "Нет соединения · переподключаемся…"
             }
             delay(retryDelay)
@@ -234,7 +241,28 @@ fun ChatsScreen(
         }
     }
 
-    LaunchedEffect(selected?.id, messages.size) {
+    // REST clients also create messages, so reconcile while the screen is visible.
+    LaunchedEffect(api, accessToken, selected?.id) {
+        val chatApi = api ?: return@LaunchedEffect
+        if (accessToken.isNullOrBlank()) return@LaunchedEffect
+        while (currentCoroutineContext().isActive) {
+            delay(5_000)
+            try {
+                conversations = chatApi.conversations().sortedByDescending { it.lastMessage?.createdAt ?: it.createdAt }
+                selected?.takeUnless { it.id.startsWith("demo:") }?.let { chat ->
+                    val page = chatApi.messages(chat.id)
+                    messages = (messages + page.messages).distinctBy { it.id }.sortedBy { it.createdAt }
+                    chatApi.markRead(chat.id)
+                    conversations = conversations.map { if (it.id == chat.id) it.copy(unreadCount = 0) else it }
+                }
+            } catch (failure: Throwable) {
+                if (failure is kotlinx.coroutines.CancellationException) throw failure
+                if ((failure as? ApiException)?.statusCode == 401) { onSessionUnauthorized(); return@LaunchedEffect }
+            }
+        }
+    }
+
+    LaunchedEffect(selected?.id, messages.lastOrNull()?.id) {
         if (selected != null && messages.isNotEmpty()) messageListState.animateScrollToItem(messages.lastIndex)
     }
 
@@ -321,16 +349,16 @@ fun ChatsScreen(
                         ownedChats.firstOrNull()?.let { chat ->
                             SecondaryButton("Рассылка участникам", { broadcastProjectId = chat.project.id }, Modifier.width(230.dp).padding(bottom = 14.dp))
                         }
-                        SecondaryButton("Пример рассылки", { demoBroadcast = true }, Modifier.width(210.dp).padding(bottom = 14.dp))
+                        if (api == null) SecondaryButton("Пример рассылки", { demoBroadcast = true }, Modifier.width(210.dp).padding(bottom = 14.dp))
                         val query = chatQuery.trim()
                         val matchingChats = conversations.filter { peerName(it, currentUserId).name.contains(query, ignoreCase = true) }
-                        val matchingExamples = demoConversationList.filter { peerName(it, demoPeerUserId(it)).name.contains(query, ignoreCase = true) }
+                        val matchingExamples = (if (api == null) demoConversationList else emptyList()).filter { peerName(it, demoPeerUserId(it)).name.contains(query, ignoreCase = true) }
                         when {
                             loading && conversations.isEmpty() -> Text("Загружаем чаты…", color = MutedTextColor, modifier = Modifier.padding(vertical = 20.dp))
                             error != null -> {
                                 Text(error.orEmpty(), color = ErrorColor, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
                                 PrimaryButton("Повторить", onClick = { reload += 1 })
-                                Text("Пока сервис недоступен, можно открыть пример и попробовать интерфейс.", color = MutedTextColor, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+                                if (api == null) Text("Пока сервис недоступен, можно открыть пример и попробовать интерфейс.", color = MutedTextColor, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                                 matchingExamples.forEach { sample ->
                                     ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), demoPeerUserId(sample), isDemo = true) { openDemoChat(sample) }
                                 }
@@ -338,7 +366,7 @@ fun ChatsScreen(
                             conversations.isEmpty() -> {
                                 Column(Modifier.fillMaxWidth()) {
                                     Text("Пока нет чатов. Они появятся после взаимного мэтча.", color = MutedTextColor, fontSize = 14.sp, modifier = Modifier.padding(vertical = 12.dp))
-                                    Text("Пример переписки", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+                                    if (api == null) Text("Пример переписки", color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
                                     matchingExamples.forEach { sample ->
                                         ConversationRow(sample.copy(lastMessage = sampleMessages(sample.id).lastOrNull()), demoPeerUserId(sample), isDemo = true) { openDemoChat(sample) }
                                     }
@@ -393,6 +421,21 @@ fun ChatsScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                             reverseLayout = false,
                         ) {
+                            if (nextCursor != null) item(key = "older") {
+                                SecondaryButton(if (loadingOlder) "Загружаем…" else "Предыдущие сообщения", {
+                                    if (!loadingOlder) scope.launch {
+                                        loadingOlder = true
+                                        try {
+                                            val page = checkNotNull(api).messages(conversation.id, nextCursor)
+                                            messages = (page.messages + messages).distinctBy { it.id }.sortedBy { it.createdAt }
+                                            nextCursor = page.nextCursor
+                                        } catch (failure: Throwable) {
+                                            if (failure is kotlinx.coroutines.CancellationException) throw failure
+                                            error = failure.toChatMessage("Не удалось загрузить историю")
+                                        } finally { loadingOlder = false }
+                                    }
+                                }, enabled = !loadingOlder)
+                            }
                             if (messages.isEmpty() && loading) {
                                 item { Text("Загружаем переписку…", color = MutedTextColor, modifier = Modifier.padding(12.dp)) }
                             } else if (messages.isEmpty()) {

@@ -77,6 +77,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     var sessionRevision by remember { mutableStateOf(0) }
     var matchReloadKey by remember { mutableStateOf(0) }
     var joiningMatchId by remember { mutableStateOf<Int?>(null) }
+    var notifications by remember { mutableStateOf(emptyList<com.example.projectmatchmaker.network.NotificationDto>()) }
     var matchItems by remember { mutableStateOf<List<MatchDto>?>(null) }
     var demoChatRequest by remember { mutableStateOf(0) }
     var requestedDemoChatId by remember { mutableStateOf("demo:codegarden") }
@@ -151,6 +152,8 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     }
 
     suspend fun ensureSkills(api: CardsApi, names: List<String>) {
+        require(names.size <= 100) { "Можно добавить не больше 100 навыков." }
+        require(names.all { it.trim().length <= 80 }) { "Каждый навык должен содержать не больше 80 символов." }
         for (name in names.distinctBy { it.trim().lowercase() }) {
             if (skillCatalog.none { it.name.equals(name.trim(), ignoreCase = true) }) {
                 val created = api.createSkill(name)
@@ -175,6 +178,13 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         }
     }
 
+    suspend fun ensureRole(api: CardsApi, name: String): Int {
+        resolveRoleId(name, roleCatalog)?.let { return it }
+        val created = api.createRole(name)
+        roleCatalog = (roleCatalog + created).distinctBy { it.id }
+        return created.id
+    }
+
     DisposableEffect(authRepository, cardsApi, chatApi) {
         onDispose {
             authRepository?.close()
@@ -197,7 +207,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
 
     suspend fun loadAccount(email: String) {
         val api = cardsApi ?: return
-        val cached = profile
+        val cached = ProfileStorage.loadForAccount(email) ?: ProfileData()
         roleCatalog = api.allRoles()
         skillCatalog = api.allSkills()
         val state = api.onboarding()
@@ -222,6 +232,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         projectDirty = false
         ProfileStorage.save(profile)
         runCatching { refreshFavorites(api) }
+        backendError = null
+        profileSaveError = null
+        projectSaveError = null
     }
 
     androidx.compose.runtime.LaunchedEffect(useBackend) {
@@ -312,6 +325,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
             if (screen == AppScreen.MATCHES) {
                 backendError = null
                 runCatching { cardsApi.matches() }.onSuccess { matchItems = it }.onFailure { backendError = it.toUserMessage() }
+                runCatching { cardsApi.notifications() }.onSuccess { notifications = it }.onFailure { backendError = it.toUserMessage() }
             }
             if (screen == AppScreen.FAVORITES) runCatching { refreshFavorites(cardsApi) }
         }
@@ -347,6 +361,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                         error("Войдите в аккаунт, чтобы сохранить проект.")
                     }
                     ensureSkills(cardsApi, parseSkills(draftToSave.skills))
+                    if (draftToSave.role.isNotBlank()) ensureRole(cardsApi, draftToSave.role)
                     suspend fun saveToBackend(): ProjectDto = if (draftToSave.id == null) {
                         cardsApi.createProject(draftToSave.toWriteDto(roleCatalog, skillCatalog, targetVisibility))
                     } else {
@@ -464,6 +479,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
 
             AppScreen.ROLE_SELECTION -> RoleSelectionScreen(
                 selectedRole = profile.role,
+                availableRoles = roleCatalog,
                 onRoleSelected = { role ->
                     profile = profile.copy(
                         role = role,
@@ -480,12 +496,13 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
             AppScreen.ADD_SKILLS -> SkillsScreen(
                 profile = profile,
                 onProfileChange = { profile = it; profileSaveError = null },
-                canCreate = skillsAreValid && !isSavingProfile,
+                canCreate = basicProfileIsValid && !isSavingProfile,
                 errorMessage = profileSaveError,
                 isSaving = isSavingProfile,
                 onBack = { screen = AppScreen.CREATE_PROFILE },
-                onCreate = {
-                    if (skillsAreValid && !isSavingProfile) {
+                onCreate = { enteredSkills ->
+                    if (enteredSkills.isNotEmpty() && !isSavingProfile) {
+                        profile = profile.copy(skills = enteredSkills)
                         isSavingProfile = true
                         profileSaveError = null
                         coroutineScope.launch {
@@ -493,13 +510,14 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                             try {
                                 if (useBackend && cardsApi != null) {
                                     check(authRepository?.hasSavedSession() == true) { "Войдите в аккаунт для сохранения." }
-                                    val roleId = requireRoleId(draft.role, roleCatalog)
+                                    val roleId = ensureRole(cardsApi, draft.role)
                                     ensureSkills(cardsApi, draft.skills)
                                     val ids = resolveSkillIds(draft.skills, skillCatalog)
                                     val saved = cardsApi.updateProfile(ProfileUpdateDto(
                                         firstName = draft.firstName.trim(), lastName = draft.lastName.trim(),
                                         bio = draft.about, githubUrl = draft.github.takeIf(String::isNotBlank),
                                         experience = draft.experience, roleId = roleId, visibility = "published",
+                                        workFormat = draft.workFormat,
                                         skills = ids.map { SkillLevelDto(it, 3) },
                                     ))
                                     if (draft.photoBase64.isNotBlank() && (photoDirty || !saved.hasPhoto)) {
@@ -548,6 +566,26 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 hasProject = project.title.isNotBlank() || ownedProjectId != null,
                 onModeChange = { mode -> profile = profile.copy(registrationMode = mode) },
                 onLanguageChange = { language -> profile = profile.copy(uiLanguage = language) },
+                onLogout = {
+                    coroutineScope.launch {
+                        authRepository?.logoutFromServer()
+                        authRepository?.logout()
+                        profile = ProfileData()
+                        project = ProjectData()
+                        favorites = emptySet()
+                        matchItems = null
+                        notifications = emptyList()
+                        catalogProjects = emptyList()
+                        catalogPeople = emptyList()
+                        ownedProjectId = null
+                        developerCardComplete = false
+                        projectCardComplete = false
+                        requestedMatchId = null
+                        backendError = null
+                        screen = AppScreen.LOGIN
+                        sessionRevision += 1
+                    }
+                },
                 project = project,
                 projectPublished = project.visibility == "published",
                 profileComplete = developerCardComplete || !useBackend,
@@ -647,6 +685,12 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 onChats = openChats,
                 onProfile = openProfile,
                 backendMatches = matchItems,
+                notifications = notifications,
+                onReadNotification = { id -> coroutineScope.launch {
+                    runCatching { cardsApi?.readNotification(id) }.onSuccess { updated ->
+                        if (updated != null) notifications = notifications.map { if (it.id == id) updated else it }
+                    }.onFailure { backendError = it.toUserMessage() }
+                } },
                 errorMessage = backendError,
                 onRetry = { matchReloadKey += 1 },
                 onOpenMatchChat = { id -> requestedMatchId = id; screen = AppScreen.CHATS },
