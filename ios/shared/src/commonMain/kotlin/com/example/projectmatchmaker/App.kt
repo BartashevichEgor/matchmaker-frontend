@@ -517,13 +517,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                                     val roleId = ensureRole(cardsApi, draft.role)
                                     ensureSkills(cardsApi, draft.skills)
                                     val ids = resolveSkillIds(draft.skills, skillCatalog)
-                                    val saved = cardsApi.updateProfile(ProfileUpdateDto(
-                                        firstName = draft.firstName.trim(), lastName = draft.lastName.trim(),
-                                        bio = draft.about, githubUrl = draft.github.takeIf(String::isNotBlank),
-                                        experience = draft.experience, roleId = roleId, visibility = "published",
-                                        workFormat = draft.workFormat,
-                                        skills = ids.map { SkillLevelDto(it, 3) },
-                                    ))
+                                    val saved = cardsApi.updateProfile(draft.toUpdateDto(roleId, ids))
                                     if (draft.photoBase64.isNotBlank() && (photoDirty || !saved.hasPhoto)) {
                                         cardsApi.uploadProfileAvatar(Base64.decode(draft.photoBase64))
                                     } else if (draft.photoBase64.isBlank() && photoDirty && saved.hasPhoto) {

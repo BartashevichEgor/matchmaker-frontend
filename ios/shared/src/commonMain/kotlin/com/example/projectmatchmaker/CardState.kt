@@ -13,6 +13,8 @@ internal fun ProfileReadDto.toProfile(roles: List<CatalogItemDto>, skills: List<
     skills = this.skills.mapNotNull { skill -> skills.firstOrNull { it.id == skill.skillId }?.name },
     experience = experience,
     workFormat = workFormat,
+    interests = interests,
+    skillLevels = this.skills.associate { it.skillId to it.level },
     github = githubUrl.orEmpty(),
     backendUserId = userId,
     backendProfileId = id,
@@ -23,6 +25,13 @@ internal fun ProfileData.isReadyForMainApp(): Boolean =
         lastName.trim().length >= 2 &&
         role.isNotBlank() && about.isNotBlank() &&
         skills.isNotEmpty()
+
+internal fun ProfileData.toUpdateDto(resolvedRoleId: Int, skillIds: List<Int>) = ProfileUpdateDto(
+    firstName = firstName.trim(), lastName = lastName.trim(), bio = about,
+    githubUrl = github.takeIf(String::isNotBlank), experience = experience, interests = interests,
+    roleId = resolvedRoleId, visibility = "published", workFormat = workFormat,
+    skills = skillIds.map { SkillLevelDto(it, skillLevels[it] ?: 3) },
+)
 
 internal fun String?.toCatalogWorkFormat(): String? = when (this?.trim()?.lowercase()) {
     "remote", "remotely", "удаленно", "удалённо" -> "Удалённо"
@@ -62,6 +71,11 @@ internal fun ProjectDto.toProject(roles: List<CatalogItemDto>, skills: List<Cata
     published = status == "open",
     visible = status != "blocked",
     visibility = visibility,
+    kind = kind,
+    websiteUrl = websiteUrl,
+    logoUrl = logoUrl,
+    skillWeights = this.skills.associate { it.skillId to it.weight },
+    otherRoleIds = roleIds.drop(1),
 )
 
 internal fun ProjectData.toWriteDto(
@@ -71,8 +85,11 @@ internal fun ProjectData.toWriteDto(
 ) = ProjectWriteDto(
     title = title.trim(),
     description = description.trim(),
-    skills = resolveSkillIds(parseSkills(this.skills), skills).map { ProjectSkillDto(it, 3) },
-    roleIds = if (role.isBlank()) emptyList() else listOf(requireRoleId(role, roles)),
+    skills = resolveSkillIds(parseSkills(this.skills), skills).map { ProjectSkillDto(it, skillWeights[it] ?: 3) },
+    roleIds = ((if (role.isBlank()) emptyList() else listOf(requireRoleId(role, roles))) + otherRoleIds).distinct(),
+    kind = kind,
+    websiteUrl = websiteUrl,
+    logoUrl = logoUrl,
     workFormat = when (workFormat) {
         "Гибридный" -> "hybrid"
         "В офисе" -> "onsite"

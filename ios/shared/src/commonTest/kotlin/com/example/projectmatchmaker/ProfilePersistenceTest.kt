@@ -40,4 +40,25 @@ class ProfilePersistenceTest {
         assertNull(projectFormError(project, emptyList(), true))
         assertEquals(listOf(42), project.toWriteDto(listOf(CatalogItemDto(42, "Сервис-дизайнер")), emptyList()).roleIds)
     }
+    @Test fun editingProfilePreservesServerInterestsAndExistingSkillLevels() {
+        val source = ProfileReadDto(1, 2, "user", "Мария", "Волкова", "Дизайнер", experience = "Проекты",
+            interests = "Доступные интерфейсы", roleId = 4, skills = listOf(SkillLevelDto(7, 5)), workFormat = "hybrid")
+        val restored = source.toProfile(listOf(CatalogItemDto(4, "UI/UX")), listOf(CatalogItemDto(7, "Figma")), "a@example.com")
+        val update = restored.copy(about = "Новое описание").toUpdateDto(4, listOf(7, 8))
+        assertEquals(source.interests, update.interests)
+        assertEquals(listOf(SkillLevelDto(7, 5), SkillLevelDto(8, 3)), update.skills)
+        assertEquals("hybrid", update.workFormat)
+    }
+    @Test fun editingProjectPreservesCompanyLinksWeightsAndAdditionalRoles() {
+        val source = ProjectDto(1, 2, "DesignLab", "Учебный проект", "open", createdAt = "now", roleIds = listOf(4, 5),
+            skills = listOf(ProjectSkillDto(7, 5)), kind = "company", websiteUrl = "https://example.com", logoUrl = "https://example.com/logo.png")
+        val roles = listOf(CatalogItemDto(4, "UI/UX"), CatalogItemDto(5, "Backend"))
+        val skills = listOf(CatalogItemDto(7, "Figma"))
+        val update = source.toProject(roles, skills).copy(title = "Новое название").toWriteDto(roles, skills)
+        assertEquals("company", update.kind)
+        assertEquals(source.websiteUrl, update.websiteUrl)
+        assertEquals(source.logoUrl, update.logoUrl)
+        assertEquals(source.skills, update.skills)
+        assertEquals(source.roleIds, update.roleIds)
+    }
 }

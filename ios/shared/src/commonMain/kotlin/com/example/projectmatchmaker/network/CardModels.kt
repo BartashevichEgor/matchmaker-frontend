@@ -45,6 +45,8 @@ data class ProjectWriteDto(
     @SerialName("work_format") val workFormat: String = "remote",
     val commitment: String = "flexible",
     val visibility: String = "draft",
+    @SerialName("website_url") val websiteUrl: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
 )
 
 @Serializable
@@ -105,6 +107,9 @@ data class ProjectDto(
     val commitment: String = "flexible",
     val skills: List<ProjectSkillDto> = emptyList(),
     @SerialName("role_ids") val roleIds: List<Int> = emptyList(),
+    val kind: String = "project",
+    @SerialName("website_url") val websiteUrl: String? = null,
+    @SerialName("logo_url") val logoUrl: String? = null,
 )
 
 @Serializable
