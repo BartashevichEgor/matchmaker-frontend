@@ -33,6 +33,7 @@ import kotlin.io.encoding.Base64
 private const val DEFAULT_USE_BACKEND = true
 
 private enum class AppScreen {
+    RESTORING,
     LOGIN,
     REGISTER,
     VERIFY_EMAIL,
@@ -57,7 +58,8 @@ private enum class AppScreen {
  */
 @Composable
 fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
-    var screen by remember { mutableStateOf(AppScreen.LOGIN) }
+    var screen by remember { mutableStateOf(if (useBackend && !TokenStorage.getToken().isNullOrBlank()) AppScreen.RESTORING else AppScreen.LOGIN) }
+    var restoreRevision by remember { mutableStateOf(0) }
     var profile by remember { mutableStateOf(ProfileStorage.load() ?: ProfileData()) }
     var project by remember { mutableStateOf(ProjectData()) }
     var isSavingProfile by remember { mutableStateOf(false) }
@@ -104,7 +106,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         api = chatApi,
         token = TokenStorage.getToken(),
         active = useBackend && authRepository?.hasSavedSession() == true && screen !in setOf(
-            AppScreen.LOGIN, AppScreen.REGISTER, AppScreen.VERIFY_EMAIL, AppScreen.FORGOT_PASSWORD, AppScreen.RESET_PASSWORD,
+            AppScreen.RESTORING, AppScreen.LOGIN, AppScreen.REGISTER, AppScreen.VERIFY_EMAIL, AppScreen.FORGOT_PASSWORD, AppScreen.RESET_PASSWORD,
         ),
         onUnauthorized = {
             coroutineScope.launch {
@@ -237,7 +239,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         projectSaveError = null
     }
 
-    androidx.compose.runtime.LaunchedEffect(useBackend) {
+    androidx.compose.runtime.LaunchedEffect(useBackend, restoreRevision) {
         if (useBackend && cardsApi != null && authRepository?.hasSavedSession() == true) {
             runCatching { loadAccount(profile.email) }
                 .onSuccess { routeAfterRestore() }
@@ -352,10 +354,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
         coroutineScope.launch {
             try {
                 val editing = screen == AppScreen.MANAGE_PROJECT
-                val draftToSave = project.copy(
-                    visibility = targetVisibility,
-                    published = if (editing) project.published else targetVisibility == "published",
-                )
+                val draftToSave = project.forSaving(targetVisibility, editing)
                 if (useBackend && cardsApi != null) {
                     if (authRepository?.hasSavedSession() != true) {
                         error("Войдите в аккаунт, чтобы сохранить проект.")
@@ -398,6 +397,11 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     CompositionLocalProvider(LocalUiLanguage provides profile.uiLanguage) {
     MaterialTheme {
         when (screen) {
+            AppScreen.RESTORING -> SessionRestoringScreen(
+                error = backendError,
+                onRetry = { backendError = null; restoreRevision += 1 },
+                onLogin = { authRepository?.logout(); screen = AppScreen.LOGIN },
+            )
             AppScreen.LOGIN -> LoginScreen(
                 onLogin = { email, password ->
                     val result = authRepository?.login(email, password) ?: Result.success(Unit)

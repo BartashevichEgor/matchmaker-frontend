@@ -34,6 +34,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -466,12 +467,21 @@ fun ChatsScreen(
                                 keyboardActions = KeyboardActions(onSend = { sendMessage(conversation) }),
                                 placeholder = { Text("Напишите сообщение…", color = MutedTextColor, fontSize = 13.sp) },
                                 shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = PrimaryButtonColor,
+                                    unfocusedBorderColor = BorderColor,
+                                    focusedContainerColor = InputBgColor,
+                                    unfocusedContainerColor = InputBgColor,
+                                    focusedTextColor = TextDarkColor,
+                                    unfocusedTextColor = TextDarkColor,
+                                    cursorColor = PrimaryButtonColor,
+                                ),
                             )
                             Spacer(Modifier.width(6.dp))
                             IconButton(
                                 enabled = draft.isNotBlank() && !sending && (api != null || conversation.id.startsWith("demo:")),
                                 onClick = { sendMessage(conversation) },
-                                modifier = Modifier.size(48.dp).background(PrimaryButtonColor, CircleShape),
+                                modifier = Modifier.size(48.dp).background(if (draft.isNotBlank() && !sending) PrimaryButtonColor else PrimaryButtonColor.copy(alpha = .45f), CircleShape),
                             ) { Text("→", color = CardBgColor, fontSize = 20.sp) }
                         }
                     }
@@ -668,10 +678,10 @@ private fun ConversationRow(conversation: ChatConversationDto, currentUserId: In
 @Composable
 private fun MessageBubble(text: String, timestamp: String, isMine: Boolean) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start) {
-        Column(Modifier.fillMaxWidth(.88f).clip(RoundedCornerShape(14.dp)).background(if (isMine) PanelBgColor else InputBgColor).padding(12.dp)) {
-            Text(text, color = TextDarkColor, fontSize = 14.sp, lineHeight = 20.sp)
+        Column(Modifier.fillMaxWidth(.88f).clip(RoundedCornerShape(14.dp)).background(if (isMine) PrimaryButtonColor else InputBgColor).padding(12.dp)) {
+            Text(text, color = if (isMine) CardBgColor else TextDarkColor, fontSize = 14.sp, lineHeight = 20.sp)
             if (timestamp.isNotBlank()) {
-                Text(timestamp.substringAfter('T').take(5), color = MutedTextColor, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 3.dp))
+                Text(timestamp.substringAfter('T').take(5), color = if (isMine) CardBgColor.copy(alpha = .8f) else MutedTextColor, fontSize = 11.sp, modifier = Modifier.align(Alignment.End).padding(top = 3.dp))
             }
         }
     }

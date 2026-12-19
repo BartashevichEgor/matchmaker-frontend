@@ -83,6 +83,18 @@ class CardStateTest {
         assertTrue(projectFormError(valid.copy(role = ""), roles, publish = true).orEmpty().contains("специализацию"))
         assertTrue(projectFormError(valid.copy(skills = "x".repeat(81)), roles, publish = true).orEmpty().contains("80"))
     }
+    @Test fun publishingSavedDraftStartsRecruitment() {
+        val draft = ProjectData(id = 1, visibility = "draft", published = false)
+        assertTrue(draft.forSaving("published", editing = true).published)
+        assertTrue(ProjectData().forSaving("published", editing = false).published)
+        assertFalse(ProjectData().forSaving("draft", editing = false).published)
+    }
+    @Test fun savingPublishedClosedProjectDoesNotReopenRecruitment() {
+        val closed = ProjectData(id = 1, visibility = "published", published = false)
+        assertFalse(closed.forSaving("published", editing = true).published)
+        assertFalse(closed.copy(visibility = "hidden").forSaving("published", editing = true).published)
+        assertTrue(closed.copy(published = true).forSaving("hidden", editing = true).published)
+    }
     @Test fun filtersCombineRoleSkillAndSearch() {
         fun matches(role: String, skill: String, query: String) = catalogMatches("Frontend", listOf("Kotlin"), listOf("Учебная команда", "Kotlin"), role, skill, query)
         assertTrue(matches("Frontend", "kotlin", " команда "))

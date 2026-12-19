@@ -89,6 +89,13 @@ internal fun ProjectData.toWriteDto(
 internal fun parseSkills(value: String): List<String> = value.split(',').map(String::trim)
     .filter(String::isNotBlank).distinctBy { it.lowercase() }
 
+/** Publishing a draft starts recruitment; saving a closed published card keeps it closed. */
+internal fun ProjectData.forSaving(targetVisibility: String, editing: Boolean): ProjectData = copy(
+    visibility = targetVisibility,
+    published = if (targetVisibility == "published" && (!editing || visibility == "draft")) true
+        else if (editing) published else false,
+)
+
 /** Same field limits as the backend ProjectInput schema. */
 internal fun projectFormError(project: ProjectData, roles: List<CatalogItemDto>, publish: Boolean): String? {
     val titleLength = project.title.trim().length
