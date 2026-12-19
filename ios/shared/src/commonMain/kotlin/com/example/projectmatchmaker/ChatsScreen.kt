@@ -135,10 +135,10 @@ fun ChatsScreen(
     var conversations by remember { mutableStateOf(emptyList<ChatConversationDto>()) }
     var nextCursor by remember { mutableStateOf<String?>(null) }
     var loadingOlder by remember { mutableStateOf(false) }
-    var messages by remember { mutableStateOf(emptyList<ChatMessageDto>()) }
     var selected by remember { mutableStateOf<ChatConversationDto?>(null) }
+    var messages by remember(selected?.id) { mutableStateOf(emptyList<ChatMessageDto>()) }
     var pendingSend by remember { mutableStateOf<Triple<String, String, String>?>(null) }
-    var draft by remember { mutableStateOf("") }
+    var draft by remember(selected?.id) { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -224,12 +224,14 @@ fun ChatsScreen(
             try {
                 connection = "Подключаемся…"
                 chatApi.listen(conversation.matchId, token, onConnected = { connection = "В сети" }) { incoming ->
-                    messages = mergeMessages(messages, incoming)
+                    messages = mergeMessages(messages, incoming, selected?.id)
                     conversations = conversations.map {
                         if (it.id == conversation.id) it.copy(lastMessage = incoming) else it
                     }
-                    connection = "В сети"
-                    runCatching { chatApi.markRead(conversation.id) }
+                    if (selected?.id == conversation.id) {
+                        connection = "В сети"
+                        runCatching { chatApi.markRead(conversation.id) }
+                    }
                 }
                 connection = "Соединение закрыто · переподключаемся…"
             } catch (failure: Throwable) {
@@ -295,15 +297,17 @@ fun ChatsScreen(
         scope.launch {
             runCatching { chatApi.sendMessage(conversation.id, request.third, body) }
                 .onSuccess { sent ->
-                    messages = mergeMessages(messages, sent)
+                    messages = mergeMessages(messages, sent, selected?.id)
                     conversations = conversations.map { if (it.id == conversation.id) it.copy(lastMessage = sent) else it }
-                    draft = ""
-                    pendingSend = null
-                    error = null
+                    if (pendingSend?.third == request.third) pendingSend = null
+                    if (selected?.id == conversation.id) {
+                        draft = clearAcknowledgedDraft(draft, body)
+                        error = null
+                    }
                 }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) throw it
-                    error = it.toChatMessage("Не удалось отправить сообщение")
+                    if (selected?.id == conversation.id) error = it.toChatMessage("Не удалось отправить сообщение")
                     if ((it as? ApiException)?.statusCode == 401) onSessionUnauthorized()
                 }
             sending = false
@@ -626,11 +630,14 @@ private fun BroadcastSummary(title: String, description: String) {
     }
 }
 
-internal fun mergeMessages(current: List<ChatMessageDto>, incoming: ChatMessageDto): List<ChatMessageDto> =
-    if (current.any { it.id == incoming.id || (it.senderUserId == incoming.senderUserId && it.clientMessageId == incoming.clientMessageId) }) current
+internal fun mergeMessages(current: List<ChatMessageDto>, incoming: ChatMessageDto, conversationId: String? = incoming.conversationId): List<ChatMessageDto> =
+    if (incoming.conversationId != conversationId || current.any { it.id == incoming.id || (it.senderUserId == incoming.senderUserId && it.clientMessageId == incoming.clientMessageId) }) current
     else (current + incoming).sortedBy(ChatMessageDto::createdAt)
 
+internal fun clearAcknowledgedDraft(current: String, sentBody: String): String = if (current.trim() == sentBody) "" else current
+
 private fun Throwable.toChatMessage(fallback: String): String {
+    if (this is kotlinx.coroutines.CancellationException) throw this
     val details = message.orEmpty()
     return if (details.contains("unexpected end of stream", ignoreCase = true) ||
         details.contains("eofexception", ignoreCase = true) ||

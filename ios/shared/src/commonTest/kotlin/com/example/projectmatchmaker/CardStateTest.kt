@@ -112,6 +112,16 @@ class CardStateTest {
         assertEquals(1, mergeMessages(listOf(message), message.copy(id = "2")).size)
         assertEquals(2, mergeMessages(listOf(message), message.copy(id = "3", senderUserId = 4)).size)
     }
+    @Test fun delayedReplyCannotAppearInAnotherConversation() {
+        val active = ChatMessageDto("1", "match:2", 4, "active", "Чат 2", "now")
+        val oldReply = active.copy(id = "2", conversationId = "match:1", clientMessageId = "old")
+        assertEquals(listOf(active), mergeMessages(listOf(active), oldReply, "match:2"))
+        assertEquals(listOf(active), mergeMessages(listOf(active), oldReply, null))
+    }
+    @Test fun acknowledgementDoesNotEraseTheNextTypedMessage() {
+        assertEquals("", clearAcknowledgedDraft(" Привет ", "Привет"))
+        assertEquals("Следующий вопрос", clearAcknowledgedDraft("Следующий вопрос", "Привет"))
+    }
     @Test fun onboardingAndMatchDecodeBackendContract() {
         val onboarding = Json.decodeFromString<OnboardingReadDto>("""{"mode":"project","profile":{"exists":true,"complete":true},"project":{"exists":true,"complete":true},"next_setup":"none","can_create_project":false}""")
         assertFalse(onboarding.canCreateProject)
