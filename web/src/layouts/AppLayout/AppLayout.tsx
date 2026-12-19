@@ -14,14 +14,15 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { path: '/feed', label: 'Feed', displayLabel: 'Каталог', icon: 'feed', exact: true },
   { path: '/matches', label: 'Matches', displayLabel: 'Мэтчи', icon: 'matches', exact: true },
+  { path: '/chats', label: 'Chats', displayLabel: 'Чаты', icon: 'chats', exact: true },
   { path: '/notifications', label: 'Notifications', displayLabel: 'Уведомления', icon: 'notifications', exact: true },
   { path: '/profile', label: 'Profile', displayLabel: 'Профиль', icon: 'profile' },
-  { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'projects', exact: true },
+  { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'favorites', exact: true },
 ];
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS;
 
-type SidebarIconName = 'feed' | 'projects' | 'profile' | 'matches' | 'notifications' | 'logout' | 'menu';
+type SidebarIconName = 'feed' | 'projects' | 'favorites' | 'profile' | 'matches' | 'chats' | 'notifications' | 'logout' | 'menu';
 
 function SidebarIcon({ name }: { name: SidebarIconName }) {
   const commonProps = {
@@ -33,6 +34,7 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
     strokeLinecap: 'round' as const,
     strokeLinejoin: 'round' as const,
     'aria-hidden': true,
+    focusable: false,
   };
 
   switch (name) {
@@ -50,6 +52,12 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
           <path d="M5 9h14" />
         </svg>
       );
+    case 'favorites':
+      return (
+        <svg {...commonProps}>
+          <path d="M7 3.75h10A1.75 1.75 0 0 1 18.75 5.5v15L12 16.25l-6.75 4.25v-15A1.75 1.75 0 0 1 7 3.75Z" />
+        </svg>
+      );
     case 'profile':
       return (
         <svg {...commonProps}>
@@ -61,6 +69,13 @@ function SidebarIcon({ name }: { name: SidebarIconName }) {
       return (
         <svg {...commonProps}>
           <path d="M20.25 8.5c0 5.25-8.25 10-8.25 10S3.75 13.75 3.75 8.5A4.25 4.25 0 0 1 12 6.8a4.25 4.25 0 0 1 8.25 1.7Z" />
+        </svg>
+      );
+    case 'chats':
+      return (
+        <svg {...commonProps}>
+          <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.8-3.2A7.5 7.5 0 1 1 20 11.5Z" />
+          <path d="M8.5 11.5h.01M12.5 11.5h.01M16.5 11.5h.01" />
         </svg>
       );
     case 'notifications':
@@ -220,7 +235,7 @@ export function AppLayout() {
           >
             <SidebarIcon name={item.icon} />
             <span>{item.displayLabel}</span>
-            {item.path === '/notifications' && unreadCount > 0 ? <span className="notification-badge" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span> : null}
+            {item.path === '/notifications' && unreadCount > 0 ? <span className="notification-badge notification-badge--dot" aria-hidden="true" /> : null}
           </Link>
         ))}
       </nav>

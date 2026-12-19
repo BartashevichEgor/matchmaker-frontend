@@ -1,18 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { getProfile, getRoles, getSkills, type CatalogItem, type Profile } from '../../shared/lib/api/cards-api';
-import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
+import { getProfile, getRole, getRoles, getSkills, type CatalogItem, type Profile } from '../../shared/lib/api/cards-api';
+import { OwnerProfileHeader } from '../../entities/profile/ui/OwnerProfileHeader';
 import { safeGitHubUrl } from '../../shared/lib/safe-url';
 import { getOwnProfilePhoto } from '../../shared/lib/api/profile-photo-api';
-
-function BookmarkIcon() {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 24 24" className="profile-bookmark-icon">
-      <path d="M7 4.75A1.75 1.75 0 0 1 8.75 3h6.5A1.75 1.75 0 0 1 17 4.75V21l-5-3-5 3V4.75Z" />
-    </svg>
-  );
-}
 
 export function ProfilePage() {
   const { user, logout } = useAuth();
@@ -26,8 +18,13 @@ export function ProfilePage() {
   useEffect(() => () => { if (photoUrl) URL.revokeObjectURL(photoUrl); }, [photoUrl]);
   useEffect(() => {
     const controller = new AbortController();
-    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(([card, roleList, skillList]) => {
-      setProfile(card); setRoles(roleList); setSkillsCatalog(skillList);
+    Promise.all([getProfile(controller.signal), getRoles(controller.signal), getSkills(controller.signal)]).then(async ([card, roleList, skillList]) => {
+      let allRoles = roleList;
+      if (card.role_id && !roleList.some((role) => role.id === card.role_id)) {
+        try { allRoles = [...roleList, await getRole(card.role_id, controller.signal)]; }
+        catch { /* Older profiles remain readable if their role was removed from the catalog. */ }
+      }
+      setProfile(card); setRoles(allRoles); setSkillsCatalog(skillList);
       if (card.has_photo) getOwnProfilePhoto().then((blob) => {
         if (!controller.signal.aborted) setPhotoUrl(URL.createObjectURL(blob));
       }).catch(() => undefined);
@@ -55,33 +52,13 @@ export function ProfilePage() {
 
   if (loadError) return <section role="alert"><p>{loadError}</p><button className="button button-primary" onClick={() => { setLoadError(''); setRetry((value) => value + 1); }}>Повторить</button></section>;
   if (!profile) return <p role="status">Загружаем профиль…</p>;
-  const profileName = [profile.first_name, profile.last_name].filter(Boolean).join(' ') || `@${profile.username}`;
-  const role = roles.find((item) => item.id === profile.role_id)?.name ?? 'Роль не указана';
   const githubUrl = safeGitHubUrl(profile.github_url);
 
   return (
     <section className="profile-page" aria-labelledby="profile-title">
       <h1 id="profile-title">Мой профиль</h1>
       <article className="profile-card">
-        <div className="profile-card__identity">
-          <ProfileAvatar name={profileName} src={photoUrl} className="profile-card__avatar" />
-          <div>
-            <h2>{profileName}</h2>
-            <p className="profile-card__username">@{user?.username ?? profile.username}</p>
-            <p className="profile-card__role">{role}</p>
-          </div>
-        </div>
-
-        <Link className="profile-favorite" to="/favorites">
-          <BookmarkIcon />
-          <span><strong>Избранное</strong><small>Сохранённые анкеты и проекты</small></span>
-        </Link>
-        <nav className="profile-card__actions" aria-label="Действия с профилем">
-          <Link className="button button-secondary profile-card__edit" to="/profile/create?step=1">
-            Редактировать профиль
-          </Link>
-          <Link className="button button-primary profile-card__project" to="/projects">Мой проект</Link>
-        </nav>
+        <OwnerProfileHeader profile={{ ...profile, username: user?.username ?? profile.username }} roles={roles} activeMode="profile" photoUrl={photoUrl ?? null} />
 
         <div className="profile-details">
           <section>

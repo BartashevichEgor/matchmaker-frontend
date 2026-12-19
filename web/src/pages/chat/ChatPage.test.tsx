@@ -12,6 +12,8 @@ const chat = vi.hoisted(() => {
     ChatClientError: class ChatClientError extends Error { constructor(public status: number, message: string) { super(message); } },
   };
 });
+const auth = vi.hoisted(() => ({ useAuth: vi.fn(() => ({ user: { id: '3' } })) }));
+vi.mock('../../app/providers/AuthProvider', () => ({ useAuth: auth.useAuth }));
 vi.mock('../../shared/lib/api/chat-client', () => ({
   ...chat,
   connectChatSocket: (...args: any[]) => {
@@ -50,7 +52,7 @@ describe('ChatPage', () => {
     chat.markRead.mockResolvedValue({ conversation_id: 'match:42', unread_count: 0 });
   });
 
-  it('does not open a socket when the match is not in the authorized conversation list', async () => {
+  it('keeps direct conversation access authorized', async () => {
     chat.listConversations.mockResolvedValue([]);
     renderChat();
 
@@ -65,8 +67,21 @@ describe('ChatPage', () => {
     renderChat();
 
     expect(await screen.findByText('Сообщений пока нет. Напишите первое сообщение команде.')).toBeInTheDocument();
-    expect(screen.getByText('Чат по мэтчу')).toBeInTheDocument();
+    expect(screen.queryByText('Чат по мэтчу')).not.toBeInTheDocument();
     expect(screen.queryByText('Групповой чат')).not.toBeInTheDocument();
+  });
+
+  it('aligns messages by the authenticated user ID', async () => {
+    chat.listMessages.mockResolvedValue({ messages: [
+      { ...message, body: 'Моё сообщение', sender_user_id: 3 },
+      { ...message, id: '11', client_message_id: 'old-2', body: 'Сообщение собеседника', sender_user_id: 4 },
+    ], next_cursor: null, unread_count: 0 });
+    renderChat();
+
+    const mine = await screen.findByText('Моё сообщение');
+    const theirs = screen.getByText('Сообщение собеседника');
+    expect(mine.closest('article')).toHaveClass('chat-message--mine');
+    expect(theirs.closest('article')).not.toHaveClass('chat-message--mine');
   });
 
   it('recovers from a conversation-list failure with retry', async () => {
@@ -87,17 +102,22 @@ describe('ChatPage', () => {
     await waitFor(() => expect(chat.connectChatSocket).toHaveBeenCalledWith(42, expect.any(Function), expect.any(Function), expect.any(Function)));
     expect(chat.listMessages).toHaveBeenCalledWith('match:42', undefined, 50, expect.any(AbortSignal));
     expect(chat.markRead).toHaveBeenCalledWith('match:42', expect.any(AbortSignal));
-    expect(screen.getByText('Непрочитанных: 0')).toBeInTheDocument();
+    expect(screen.queryByText(/Непрочитанных/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Подключено')).not.toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: 'Сообщение' }), 'Привет!');
     await user.click(screen.getByRole('button', { name: 'Отправить' }));
     expect(chat.connection.send).toHaveBeenCalledWith(expect.any(String), 'Привет!');
     expect(await screen.findByText('Привет!')).toBeInTheDocument();
+    expect(screen.getByText('Привет!').closest('article')).toHaveClass('chat-message--mine');
     expect(screen.getByText('Ожидает подтверждения')).toBeInTheDocument();
 
     const statusChanged = chat.connectChatSocket.mock.calls[0]?.[2];
     act(() => statusChanged?.('disconnected'));
+    expect(screen.getByText('Нет соединения')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Переподключить' })).toBeInTheDocument();
     act(() => statusChanged?.('connected'));
+    expect(screen.queryByText('Подключено')).not.toBeInTheDocument();
     expect(chat.connection.send).toHaveBeenCalledTimes(2);
     expect(chat.connection.send.mock.calls[1]).toEqual(chat.connection.send.mock.calls[0]);
 

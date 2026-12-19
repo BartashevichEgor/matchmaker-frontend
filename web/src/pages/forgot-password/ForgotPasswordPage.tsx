@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { AuthPageLayout } from '../../layouts/AuthPageLayout/AuthPageLayout';
+import { emailSchema, normalizeEmail } from '../../shared/lib/auth/auth-schemas';
 
 export function ForgotPasswordPage() {
   const { requestPasswordReset } = useAuth();
@@ -13,9 +14,14 @@ export function ForgotPasswordPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    const validatedEmail = emailSchema.safeParse(email);
+    if (!validatedEmail.success) {
+      setError(validatedEmail.error.issues[0]?.message ?? 'Введите корректный email.');
+      return;
+    }
     setIsSubmitting(true);
     try {
-      await requestPasswordReset(email);
+      await requestPasswordReset(normalizeEmail(validatedEmail.data));
       setNotice(true);
     } catch {
       setError('Не удалось отправить запрос. Проверьте соединение и попробуйте ещё раз.');
@@ -26,12 +32,17 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthPageLayout>
-      <form className="auth-form" onSubmit={(event) => void handleSubmit(event)}>
+      <form className="auth-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="auth-form__header">
           <h1>Сброс пароля</h1>
           <p>Укажите e-mail, связанный с аккаунтом.</p>
         </div>
-        {notice ? <p role="status" className="auth-form__notice">Если аккаунт существует, мы отправили инструкции по сбросу пароля.</p> : null}
+        {notice ? (
+          <div role="status" className="auth-form__notice">
+            <p>Если для этого адреса требуется сброс пароля, мы отправили письмо с кодом.</p>
+            <Link className="button button-primary" to="/reset-password" state={{ email: normalizeEmail(email) }}>Ввести код</Link>
+          </div>
+        ) : null}
         {error ? <p role="alert" className="auth-form__form-error">{error}</p> : null}
         <div className="auth-form__field">
           <label htmlFor="reset-request-email">E-mail</label>

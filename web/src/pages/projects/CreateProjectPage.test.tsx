@@ -11,7 +11,12 @@ function stubProjectApi(mine: unknown, createStatus = 201) {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/auth/web/refresh')) return json({ access_token: 'token', csrf_token: 'csrf' });
     if (url.pathname.endsWith('/projects/mine')) return json(mine);
-    if (url.pathname.endsWith('/roles')) return json([{ id: 1, name: 'Designer' }, { id: 2, name: 'Developer' }]);
+    if (url.pathname.endsWith('/roles')) {
+      if (_init?.method === 'POST') return json({ id: 99, name: 'QA Companion' });
+      const roles = [{ id: 1, name: 'Designer' }, { id: 2, name: 'Developer' }];
+      const query = url.searchParams.get('q')?.toLocaleLowerCase();
+      return json(query ? roles.filter((role) => role.name.toLocaleLowerCase().includes(query)) : roles);
+    }
     if (url.pathname.endsWith('/skills')) {
       if (_init?.method === 'POST') return json({ id: 99, name: 'Rust' });
       const skills = [{ id: 2, name: 'Figma' }, { id: 3, name: 'React' }, { id: 999, name: 'Legacy Skill' }];
@@ -29,6 +34,12 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+async function selectSoughtRole(user: ReturnType<typeof userEvent.setup>, name: string) {
+  const picker = screen.getByRole('combobox', { name: 'Ищем роли' });
+  await user.type(picker, name);
+  await user.click(await screen.findByRole('option', { name }));
+}
+
 describe('CreateProjectPage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -38,6 +49,68 @@ describe('CreateProjectPage', () => {
     expect(await screen.findByRole('heading', { name: 'Карточка проекта уже создана' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Сохранить проект' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Редактировать' })).toHaveAttribute('href', '/projects/create?edit=1');
+  });
+
+  it('selects multiple sought roles and keeps spacing on the save action', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubProjectApi(null);
+    render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
+
+    await user.type(await screen.findByLabelText('Название *'), 'New project');
+    await user.type(screen.getByLabelText('Описание *'), 'A project that has enough details.');
+    await selectSoughtRole(user, 'Designer');
+    await selectSoughtRole(user, 'Developer');
+    expect(screen.getByText('Designer')).toBeInTheDocument();
+    expect(screen.getByText('Developer')).toBeInTheDocument();
+
+    const saveButton = screen.getByRole('button', { name: 'Сохранить проект' });
+    expect(saveButton).toHaveClass('create-project-submit');
+    await user.click(saveButton);
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects') && init?.method === 'POST');
+      expect(JSON.parse(String(request?.[1]?.body)).role_ids).toEqual([1, 2]);
+    });
+  });
+
+  it('creates a custom team role and saves its canonical role ID', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubProjectApi(null);
+    render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
+
+    await user.type(await screen.findByLabelText('Название *'), 'QA project');
+    await user.type(screen.getByLabelText('Описание *'), 'A project that needs QA specialists.');
+    const picker = screen.getByRole('combobox', { name: 'Ищем роли' });
+    await user.type(picker, 'QA Companion');
+    await user.click(await screen.findByRole('option', { name: '＋ Добавить «QA Companion»' }));
+    await user.click(screen.getByRole('button', { name: 'Сохранить проект' }));
+
+    await waitFor(() => {
+      const createRoleRequest = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/roles') && init?.method === 'POST');
+      const saveProjectRequest = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects') && init?.method === 'POST');
+      expect(JSON.parse(String(createRoleRequest?.[1]?.body))).toEqual({ name: 'QA Companion' });
+      expect(JSON.parse(String(saveProjectRequest?.[1]?.body)).role_ids).toEqual([99]);
+    });
+  });
+
+  it('selects multiple sought roles and keeps spacing on the save action', async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubProjectApi(null);
+    render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
+
+    await user.type(await screen.findByLabelText('Название *'), 'New project');
+    await user.type(screen.getByLabelText('Описание *'), 'A project that has enough details.');
+    await selectSoughtRole(user, 'Designer');
+    await selectSoughtRole(user, 'Developer');
+    expect(screen.getByText('Designer')).toBeInTheDocument();
+    expect(screen.getByText('Developer')).toBeInTheDocument();
+
+    const saveButton = screen.getByRole('button', { name: 'Сохранить проект' });
+    expect(saveButton).toHaveClass('create-project-submit');
+    await user.click(saveButton);
+    await waitFor(() => {
+      const request = fetchMock.mock.calls.find(([input, init]) => new URL(String(input)).pathname.endsWith('/projects') && init?.method === 'POST');
+      expect(JSON.parse(String(request?.[1]?.body)).role_ids).toEqual([1, 2]);
+    });
   });
 
   it('retries project form loading after a temporary API failure', async () => {
@@ -71,8 +144,7 @@ describe('CreateProjectPage', () => {
     render(<MemoryRouter><CreateProjectPage /></MemoryRouter>);
     await user.type(await screen.findByLabelText('Название *'), 'New project');
     await user.type(screen.getByLabelText('Описание *'), 'A project that has enough details.');
-    await user.click(screen.getByRole('button', { name: 'Ищем роли' }));
-    await user.click(screen.getByLabelText('Designer'));
+    await selectSoughtRole(user, 'Designer');
     await user.click(screen.getByRole('button', { name: 'Сохранить проект' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('У аккаунта уже есть карточка проекта');
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/projects'), expect.objectContaining({ method: 'POST' })));
@@ -124,10 +196,8 @@ describe('CreateProjectPage', () => {
 
     await user.type(await screen.findByLabelText('Название *'), 'Rust project');
     await user.type(screen.getByLabelText('Описание *'), 'A project that needs Rust developers.');
-    const rolesAccordion = screen.getByRole('button', { name: 'Ищем роли' });
-    await user.click(rolesAccordion);
-    await user.click(screen.getByLabelText('Designer'));
-    await user.click(screen.getByLabelText('Developer'));
+    await selectSoughtRole(user, 'Designer');
+    await selectSoughtRole(user, 'Developer');
 
     const workFormatAccordion = screen.getByRole('button', { name: 'Формат работы' });
     workFormatAccordion.focus();

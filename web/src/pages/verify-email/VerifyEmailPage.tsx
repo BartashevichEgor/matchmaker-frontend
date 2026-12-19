@@ -1,60 +1,48 @@
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { type FormEvent, useEffect, useState } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider';
-import { AuthError } from '../../shared/lib/auth/auth-types';
 import { AuthPageLayout } from '../../layouts/AuthPageLayout/AuthPageLayout';
+import { emailSchema, normalizeEmail } from '../../shared/lib/auth/auth-schemas';
+
+type VerificationState = { email?: unknown; mode?: unknown };
 
 export function VerifyEmailPage() {
-  const { user, isInitialized, authError, clearAuthError, verifyEmail, verifyEmailLink, resendVerification } = useAuth();
-  const [searchParams] = useSearchParams();
+  const { user, isInitialized, authError, clearAuthError, verifyEmail, resendVerification } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const linkParams = new URLSearchParams(location.hash.slice(1));
-  const [email] = useState(() => searchParams.get('email') ?? linkParams.get('email') ?? '');
-  const mode = searchParams.get('mode') === 'project' ? 'project' : 'developer';
-  const linkToken = linkParams.get('token');
+  const routeState = location.state as VerificationState | null;
+  const stateEmail = typeof routeState?.email === 'string' ? emailSchema.safeParse(routeState.email) : null;
+  const [email, setEmail] = useState(() => stateEmail?.success ? normalizeEmail(stateEmail.data) : '');
+  const mode = routeState?.mode === 'project' ? 'project' : 'developer';
   const [code, setCode] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const linkStarted = useRef(false);
 
   useEffect(() => {
-    if (!searchParams.has('token')) return;
-    const cleanedSearch = new URLSearchParams(location.search);
-    cleanedSearch.delete('token');
-    const query = cleanedSearch.toString();
-    navigate(`${location.pathname}${query ? `?${query}` : ''}`, { replace: true });
-  }, [location.pathname, location.search, navigate, searchParams]);
-
-  useEffect(() => {
-    if (!email || !linkToken || linkStarted.current) return;
-    linkStarted.current = true;
-    const cleanedSearch = new URLSearchParams(location.search);
-    cleanedSearch.delete('token');
-    cleanedSearch.delete('email');
-    const query = cleanedSearch.toString();
-    navigate(`${location.pathname}${query ? `?${query}` : ''}`, { replace: true });
-    void verifyEmailLink(email, linkToken)
-      .then(() => navigate('/login', { replace: true }))
-      .catch((error: unknown) => {
-        if (error instanceof AuthError && error.code === 'verification_link_invalid') {
-          setLocalError(error.message);
-          return;
-        }
-        setLocalError('Не удалось проверить ссылку. Проверьте соединение или запросите новое письмо.');
-      });
-  }, [email, linkToken, location.hash, location.pathname, location.search, mode, navigate, verifyEmailLink]);
+    // Older email templates may still link with query/hash values. Strip them without
+    // reading or submitting any email or token from the URL.
+    if (location.search || location.hash) {
+      navigate(location.pathname, { replace: true, state: location.state });
+    }
+  }, [location.hash, location.pathname, location.search, location.state, navigate]);
 
   if (isInitialized && user) return <Navigate to="/feed" replace />;
+
+  const getValidatedEmail = () => {
+    const result = emailSchema.safeParse(email);
+    if (!result.success) {
+      setLocalError(result.error.issues[0]?.message ?? 'Введите корректный email.');
+      return null;
+    }
+    return normalizeEmail(result.data);
+  };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     clearAuthError();
-    if (!email) {
-      setLocalError('Не указан e-mail. Зарегистрируйтесь ещё раз.');
-      return;
-    }
+    const validatedEmail = getValidatedEmail();
+    if (!validatedEmail) return;
     if (!/^\d{6}$/.test(code)) {
       setLocalError('Введите шестизначный код из письма.');
       return;
@@ -62,8 +50,8 @@ export function VerifyEmailPage() {
     setLocalError(null);
     setIsSubmitting(true);
     try {
-      await verifyEmail(email, code);
-      navigate(`/login?mode=${mode}`, { replace: true });
+      await verifyEmail(validatedEmail, code);
+      navigate('/login', { replace: true, state: { mode } });
     } catch {
       // AuthProvider exposes the safe API error below.
     } finally {
@@ -72,16 +60,14 @@ export function VerifyEmailPage() {
   };
 
   const handleResend = async () => {
-    if (!email) {
-      setLocalError('Не указан e-mail. Зарегистрируйтесь ещё раз.');
-      return;
-    }
     clearAuthError();
     setLocalError(null);
     setNotice(null);
+    const validatedEmail = getValidatedEmail();
+    if (!validatedEmail) return;
     setIsSubmitting(true);
     try {
-      await resendVerification(email);
+      await resendVerification(validatedEmail);
       setNotice('Если для этого адреса требуется подтверждение, новое письмо уже отправлено.');
     } catch {
       // AuthProvider maps service errors to a safe message.
@@ -92,19 +78,24 @@ export function VerifyEmailPage() {
 
   return (
     <AuthPageLayout>
-      <form className="auth-form" onSubmit={handleSubmit} noValidate>
+      <form className="auth-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="auth-form__header">
           <h1>Подтвердите e-mail</h1>
-          <p>Введите код из письма, отправленного на {email || 'ваш e-mail'}.</p>
+          <p>{email ? `Введите код из письма, отправленного на ${email}.` : 'Введите e-mail и код из письма.'}</p>
         </div>
         {localError || authError ? <p role="alert" className="auth-form__form-error">{localError ?? authError}</p> : null}
         {notice ? <p role="status" className="auth-form__notice">{notice}</p> : null}
-        {linkToken ? <p role="status">Проверяем ссылку из письма…</p> : null}
+        {!email ? (
+          <div className="auth-form__field">
+            <label htmlFor="verification-email">E-mail</label>
+            <input id="verification-email" type="email" autoComplete="email" maxLength={254} required value={email} onChange={(event) => setEmail(event.target.value)} />
+          </div>
+        ) : null}
         <div className="auth-form__field">
           <label htmlFor="verification-code">Код подтверждения</label>
-          <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="123456" />
+          <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" />
         </div>
-        <button className="button button-primary auth-form__submit" type="submit" disabled={isSubmitting}>
+        <button className="button button-primary auth-form__submit" type="submit" disabled={isSubmitting || !email.trim()}>
           {isSubmitting ? 'Проверка...' : 'Подтвердить e-mail'}
         </button>
         <button className="auth-form__resend" type="button" onClick={() => void handleResend()} disabled={isSubmitting}>

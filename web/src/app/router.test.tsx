@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { AppRouter } from './router';
 import { MockAuthProvider } from '../test/MockAuthProvider';
@@ -25,7 +25,7 @@ describe('AppRouter', () => {
     });
   });
 
-  it('renders the home page on /', async () => {
+  it('routes anonymous root to login after auth initialization', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <MockAuthProvider>
@@ -34,7 +34,14 @@ describe('AppRouter', () => {
       </MemoryRouter>,
     );
 
-    await waitFor(() => expect(screen.getByText(/Подбор проектов и людей для совместной работы/i)).toBeInTheDocument());
+    expect(screen.getByRole('main', { name: 'Загрузка приложения' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Вход' })).toBeInTheDocument());
+  });
+
+  it('routes authenticated root to the catalog after auth initialization', async () => {
+    setAuthenticatedUser();
+    render(<MemoryRouter initialEntries={['/']}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Найти проект' })).toBeInTheDocument());
   });
 
   it('renders the login page on /login', async () => {
@@ -100,6 +107,19 @@ describe('AppRouter', () => {
     expect(screen.getByRole('link', { name: 'Matchmaker' })).toHaveAttribute('href', '/feed');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Чат: Команда' })).toBeInTheDocument());
     expect(screen.getByRole('textbox', { name: 'Сообщение' })).toBeInTheDocument();
+  });
+
+  it('protects the chats inbox and renders it for an authenticated user', async () => {
+    setAuthenticatedUser();
+    render(<MemoryRouter initialEntries={['/chats']}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Чаты' })).toBeInTheDocument());
+    expect(screen.getByRole('navigation', { name: 'Основная навигация' })).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Основная навигация' })).getByRole('link', { name: 'Chats' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('redirects anonymous users away from the chats inbox', async () => {
+    render(<MemoryRouter initialEntries={['/chats']}><MockAuthProvider><AppRouter /></MockAuthProvider></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Вход' })).toBeInTheDocument();
   });
 
   it.each([

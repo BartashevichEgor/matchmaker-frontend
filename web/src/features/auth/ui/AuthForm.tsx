@@ -94,7 +94,7 @@ export function AuthForm({
   const passwordId = useId();
   const confirmPasswordId = useId();
   const [username, setUsername] = useState('');
-  const [modeChoice, setModeChoice] = useState<'developer' | 'project'>('developer');
+  const [modeChoice, setModeChoice] = useState<'developer' | 'project' | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -136,6 +136,7 @@ export function AuthForm({
     clearExternalError();
 
     if (mode === 'register') {
+      if (!modeChoice) return;
       const validationResult = registerFormSchema.safeParse({ username, email, password, confirmPassword, mode: modeChoice });
 
       if (!validationResult.success) {
@@ -315,7 +316,7 @@ export function AuthForm({
         </div>
       ) : null}
 
-      <button className="button button-primary auth-form__submit" type="submit" disabled={isSubmitting}>
+      <button className="button button-primary auth-form__submit" type="submit" disabled={isSubmitting || (mode === 'register' && !modeChoice)}>
         {isSubmitting ? 'Отправка...' : submitLabel}
       </button>
 

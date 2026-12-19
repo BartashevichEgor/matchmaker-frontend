@@ -40,6 +40,13 @@ function pageParams(offset = 0, limit = 20) {
 }
 
 export function getRoles(signal?: AbortSignal) { return apiRequest<CatalogItem[]>('/roles?offset=0&limit=100', { signal }); }
+export function getRole(roleId: number, signal?: AbortSignal) { return apiRequest<CatalogItem>(`/roles/${roleId}`, { signal }); }
+export function searchRoles(query: string, signal?: AbortSignal) {
+  return apiRequest<CatalogItem[]>(`/roles?${queryString({ q: query.trim(), offset: 0, limit: 100 })}`, { signal });
+}
+export function createRole(name: string, signal?: AbortSignal) {
+  return apiRequest<CatalogItem>('/roles', { method: 'POST', body: JSON.stringify({ name: name.trim() }), signal });
+}
 export function getSkills(signal?: AbortSignal) { return apiRequest<CatalogItem[]>('/skills?offset=0&limit=100', { signal }); }
 export function searchSkills(query: string, signal?: AbortSignal) {
   return apiRequest<CatalogItem[]>(`/skills?${queryString({ q: query.trim(), offset: 0, limit: 100 })}`, { signal });

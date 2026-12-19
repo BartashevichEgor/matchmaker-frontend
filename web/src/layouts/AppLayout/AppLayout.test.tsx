@@ -38,10 +38,10 @@ describe('AppLayout', () => {
 
   function renderAppLayout(childElement: React.ReactElement) {
     return render(
-      <MemoryRouter initialEntries={['/protected']}>
+      <MemoryRouter initialEntries={['/feed']}>
         <MockAuthProvider>
           <Routes>
-            <Route path="/protected" element={<AppLayout />}>
+            <Route path="/feed" element={<AppLayout />}>
               <Route index element={childElement} />
             </Route>
             <Route path="/login" element={<div>Login Page</div>} />
@@ -62,7 +62,14 @@ describe('AppLayout', () => {
     expect(within(sidebarNavigation).getByRole('link', { name: 'Feed' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
     expect(within(sidebarNavigation).getByRole('link', { name: 'Matches' })).toBeInTheDocument();
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Notifications' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Chats' })).toHaveAttribute('href', '/chats');
+    const notificationsLink = within(sidebarNavigation).getByRole('link', { name: 'Notifications' });
+    expect(notificationsLink).toBeInTheDocument();
+    expect(notificationsLink.querySelectorAll('.sidebar-icon path')).toHaveLength(2);
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Favorites' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Favorites' }).querySelector('svg path'))
+      .toHaveAttribute('d', 'M7 3.75h10A1.75 1.75 0 0 1 18.75 5.5v15L12 16.25l-6.75 4.25v-15A1.75 1.75 0 0 1 7 3.75Z');
   });
 
   it('shows the unread count in the notifications navigation', async () => {
@@ -71,6 +78,19 @@ describe('AppLayout', () => {
 
     const sidebar = screen.getByRole('navigation', { name: 'Основная навигация' });
     expect(await within(sidebar).findByRole('link', { name: 'Notifications, 4 непрочитанных' })).toBeInTheDocument();
+    const mobileNavigation = screen.getByRole('navigation', { name: 'Мобильная навигация' });
+    const mobileNotifications = await within(mobileNavigation).findByRole('link', { name: 'Уведомления, 4 непрочитанных' });
+    expect(mobileNotifications.querySelector('.notification-badge')).toHaveClass('notification-badge--dot');
+    expect(mobileNotifications.querySelector('.notification-badge')).toBeEmptyDOMElement();
+  });
+
+  it('does not render a notification badge when there are no unread notifications', async () => {
+    notificationApi.getUnreadCount.mockResolvedValue({ unread_count: 0 });
+    renderAppLayout(<div data-testid="child-content">Child content</div>);
+
+    const mobileNavigation = screen.getByRole('navigation', { name: 'Мобильная навигация' });
+    const notifications = await within(mobileNavigation).findByRole('link', { name: 'Уведомления' });
+    expect(notifications.querySelector('.notification-badge')).toBeNull();
   });
 
   it('renders logout button when user is authenticated', async () => {

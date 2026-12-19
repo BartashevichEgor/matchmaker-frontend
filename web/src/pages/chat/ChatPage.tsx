@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useAuth } from '../../app/providers/AuthProvider';
 import {
   ChatClientError,
   connectChatSocket,
@@ -29,6 +30,9 @@ function mergeMessage(messages: DisplayMessage[], message: ChatMessage): Display
 }
 
 export function ChatPage() {
+  const { user } = useAuth();
+  const currentUserId = Number(user?.id);
+  const hasCurrentUserId = Number.isSafeInteger(currentUserId) && currentUserId > 0;
   const { matchId = '' } = useParams();
   const navigate = useNavigate();
   const [conversation, setConversation] = useState<ChatConversation | null>(null);
@@ -40,7 +44,6 @@ export function ChatPage() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [unreadCount, setUnreadCount] = useState(0);
   const connection = useRef<ChatSocketConnection | null>(null);
   const conversationRef = useRef<ChatConversation | null>(null);
   const pending = useRef(new Map<string, string>());
@@ -53,14 +56,10 @@ export function ChatPage() {
       if (currentConversation && document.visibilityState === 'visible') {
         const id = Number(event.message.id);
         const readSent = connection.current?.markRead(Number.isSafeInteger(id) ? id : undefined);
-        if (!readSent) void markRead(currentConversation.id).then((result) => setUnreadCount(result.unread_count)).catch((reason) => {
+        if (!readSent) void markRead(currentConversation.id).catch((reason) => {
           if (reason instanceof ChatClientError && reason.status === 401) navigate('/login', { replace: true });
         });
-      } else if (currentConversation) {
-        void listMessages(currentConversation.id, undefined, 1).then((page) => setUnreadCount(page.unread_count)).catch(() => undefined);
       }
-    } else if (event.type === 'read') {
-      setUnreadCount(event.unread_count);
     } else if (event.type === 'error') {
       if (event.code === 'forbidden') {
         setState('forbidden');
@@ -113,11 +112,9 @@ export function ChatPage() {
         conversationRef.current = authorizedConversation;
         setMessages(page.messages);
         setCursor(page.next_cursor);
-        setUnreadCount(page.unread_count);
         setState('ready');
         try {
-          const read = await markRead(authorizedConversation.id, controller.signal);
-          if (active) setUnreadCount(read.unread_count);
+          await markRead(authorizedConversation.id, controller.signal);
         } catch (reason) {
           if (reason instanceof ChatClientError && reason.status === 401) {
             navigate('/login', { replace: true });
@@ -137,7 +134,7 @@ export function ChatPage() {
           if (nextStatus === 'connected') {
             if (document.visibilityState === 'visible' && !connection.current?.markRead()) {
               const currentConversation = conversationRef.current;
-              if (currentConversation) void markRead(currentConversation.id).then((result) => setUnreadCount(result.unread_count)).catch(() => undefined);
+              if (currentConversation) void markRead(currentConversation.id).catch(() => undefined);
             }
             for (const [clientMessageId, body] of pending.current) connection.current?.send(clientMessageId, body);
           }
@@ -177,7 +174,7 @@ export function ChatPage() {
     if (!conversation) return;
     const onVisibilityChange = () => {
       if (document.visibilityState !== 'visible') return;
-      if (!connection.current?.markRead()) void markRead(conversation.id).then((result) => setUnreadCount(result.unread_count)).catch((reason) => {
+      if (!connection.current?.markRead()) void markRead(conversation.id).catch((reason) => {
         if (reason instanceof ChatClientError && reason.status === 401) navigate('/login', { replace: true });
       });
     };
@@ -214,7 +211,7 @@ export function ChatPage() {
     }
     const pendingMessage: DisplayMessage = {
       id: `pending:${clientMessageId}`, conversation_id: conversation.id,
-      sender_user_id: -1, client_message_id: clientMessageId, body, created_at: new Date().toISOString(), delivery: 'pending',
+      sender_user_id: hasCurrentUserId ? currentUserId : -1, client_message_id: clientMessageId, body, created_at: new Date().toISOString(), delivery: 'pending',
     };
     pending.current.set(clientMessageId, body);
     setMessages((current) => mergeMessage(current, pendingMessage));
@@ -230,22 +227,18 @@ export function ChatPage() {
     <section className="chat-page" aria-label="Чат мэтча">
       <div className="chat-page__header">
         <div>
-          <p className="section-badge">Чат по мэтчу</p>
           <h1>Чат: {conversation?.project.title ?? `мэтч #${matchId}`}</h1>
         </div>
         <div>
-          <span className={`chat-page__status ${status === 'connected' ? 'chat-page__status--online' : ''}`} role="status">
-            {status === 'connected' ? 'Подключено' : status === 'connecting' ? 'Подключение…' : 'Нет соединения'}
-          </span>
+          {status !== 'connected' ? <span className="chat-page__status" role="status">{status === 'connecting' ? 'Подключение…' : 'Нет соединения'}</span> : null}
           {status === 'disconnected' ? <button className="button button-secondary" type="button" onClick={() => connection.current?.reconnect()}>Переподключить</button> : null}
         </div>
       </div>
       {error ? <p className="chat-page__error" role="alert">{error}</p> : null}
-      <p className="chat-page__unread" aria-live="polite">Непрочитанных: {unreadCount}</p>
       {cursor ? <button className="button button-secondary" type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? 'Загрузка…' : 'Загрузить предыдущие сообщения'}</button> : null}
       <div className="chat-page__messages" aria-live="polite" aria-relevant="additions text">
         {messages.length ? messages.map((message) => (
-          <article className="chat-message" key={message.id}>
+          <article className={`chat-message${hasCurrentUserId && message.sender_user_id === currentUserId ? ' chat-message--mine' : ''}`} key={message.id}>
             <p>{message.body}</p>
             <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
             {message.delivery === 'pending' ? <><span>Ожидает подтверждения</span><button type="button" disabled={status !== 'connected'} onClick={() => connection.current?.send(message.client_message_id, message.body)}>Повторить отправку</button></> : null}

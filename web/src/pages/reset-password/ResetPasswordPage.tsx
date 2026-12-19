@@ -1,12 +1,16 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { AuthPageLayout } from '../../layouts/AuthPageLayout/AuthPageLayout';
+import { emailSchema, normalizeEmail } from '../../shared/lib/auth/auth-schemas';
 
 export function ResetPasswordPage() {
   const { resetPassword } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('');
+  const location = useLocation();
+  const stateEmail = (location.state as { email?: unknown } | null)?.email;
+  const parsedStateEmail = typeof stateEmail === 'string' ? emailSchema.safeParse(stateEmail) : null;
+  const [email, setEmail] = useState(parsedStateEmail?.success ? normalizeEmail(parsedStateEmail.data) : '');
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [passwordConfirm, setPasswordConfirm] = useState('');

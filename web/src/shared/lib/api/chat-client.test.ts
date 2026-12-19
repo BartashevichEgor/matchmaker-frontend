@@ -40,6 +40,23 @@ describe('chat client', () => {
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer access-token');
   });
 
+  it('resolves an empty chat base URL from the origin root on nested routes', async () => {
+    const fetchMock = vi.mocked(fetch).mockResolvedValue(new Response(JSON.stringify({ messages: [], next_cursor: null, unread_count: 0 }), { status: 200 }));
+    vi.stubEnv('VITE_CHAT_API_URL', '');
+    vi.resetModules();
+    window.history.pushState({}, '', '/chat/42');
+
+    try {
+      const { listMessages } = await import('./chat-client');
+      await listMessages('match:42');
+      expect(fetchMock.mock.calls[0]?.[0]).toBe('http://localhost/chat/conversations/match%3A42/messages?limit=50');
+    } finally {
+      window.history.replaceState({}, '', '/');
+      vi.unstubAllEnvs();
+      vi.resetModules();
+    }
+  });
+
   it('refreshes a rejected bearer token once before retrying REST', async () => {
     const fetchMock = vi.mocked(fetch)
       .mockResolvedValueOnce(new Response('', { status: 401 }))

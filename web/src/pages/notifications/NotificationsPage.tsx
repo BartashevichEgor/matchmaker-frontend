@@ -112,7 +112,7 @@ export function NotificationsPage() {
         </div>
         <div className="notification-card__actions">
           {notification.type === 'match_created' && typeof notification.payload.match_id === 'number' ? <Link className="button button-primary" to={`/chat/${notification.payload.match_id}`}>Открыть чат</Link> : notification.type === 'project_joined' ? <Link className="button button-primary" to="/projects">Мой проект</Link> : null}
-          {!notification.read_at ? <button className="button button-secondary" type="button" disabled={busyId !== null || markAllBusy} onClick={() => void markRead(notification)}>{busyId === notification.id ? 'Отмечаем…' : 'Прочитано'}</button> : <span>Прочитано</span>}
+          {!notification.read_at ? <button className="button button-secondary" type="button" disabled={busyId !== null || markAllBusy} onClick={() => void markRead(notification)}>{busyId === notification.id ? 'Отмечаем…' : 'Отметить прочитанным'}</button> : null}
         </div>
       </li>)}
     </ul>
