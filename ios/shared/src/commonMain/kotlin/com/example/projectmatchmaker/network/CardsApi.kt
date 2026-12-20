@@ -51,6 +51,11 @@ class CardsApi(
     }
     private val client = if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
 
+    suspend fun isLocalBackend(): Boolean {
+        val health = client.get("${baseUrl.trimEnd('/')}/health").checked().bodyAsText()
+        return json.parseToJsonElement(health).jsonObject["environment"]?.jsonPrimitive?.contentOrNull == "local"
+    }
+
     init {
         client.plugin(HttpSend).intercept { request ->
             val response = execute(request)
@@ -251,6 +256,15 @@ class CardsApi(
             parameter("offset", offset)
             parameter("limit", limit)
         }.checked().body()
+
+    suspend fun allMatches(): List<MatchDto> {
+        val result = mutableListOf<MatchDto>()
+        do {
+            val page = matches(offset = result.size, limit = 100)
+            result += page
+        } while (page.size == 100)
+        return result.distinctBy { it.id }
+    }
 
     suspend fun joinProject(matchId: Int) {
         client.post("$apiUrl/matches/$matchId/join") { authorize() }.checked()

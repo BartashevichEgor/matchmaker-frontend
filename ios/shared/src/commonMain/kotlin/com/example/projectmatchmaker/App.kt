@@ -81,6 +81,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     var joiningMatchId by remember { mutableStateOf<Int?>(null) }
     var notifications by remember { mutableStateOf(emptyList<com.example.projectmatchmaker.network.NotificationDto>()) }
     var matchItems by remember { mutableStateOf<List<MatchDto>?>(null) }
+    var incomingExamples by remember { mutableStateOf(emptyList<IncomingExample>()) }
+    var respondingToExample by remember { mutableStateOf<String?>(null) }
+    var acceptedIncomingMatchId by remember { mutableStateOf<Int?>(null) }
     var demoChatRequest by remember { mutableStateOf(0) }
     var requestedDemoChatId by remember { mutableStateOf("demo:codegarden") }
     var demoChatMessages by remember { mutableStateOf(emptyMap<String, List<ChatMessageDto>>()) }
@@ -326,7 +329,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
             }
             if (screen == AppScreen.MATCHES) {
                 backendError = null
-                runCatching { cardsApi.matches() }.onSuccess { matchItems = it }.onFailure { backendError = it.toUserMessage() }
+                runCatching { if (cardsApi.isLocalBackend()) loadIncomingExamples() else emptyList() }
+                    .onSuccess { incomingExamples = it }.onFailure { incomingExamples = emptyList() }
+                runCatching { cardsApi.allMatches() }.onSuccess { matchItems = it }.onFailure { backendError = it.toUserMessage() }
                 runCatching { cardsApi.notifications() }.onSuccess { notifications = it }.onFailure { backendError = it.toUserMessage() }
             }
             if (screen == AppScreen.FAVORITES) runCatching { refreshFavorites(cardsApi) }
@@ -573,6 +578,9 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                         favorites = emptySet()
                         matchItems = null
                         notifications = emptyList()
+                        incomingExamples = emptyList()
+                        acceptedIncomingMatchId = null
+                        respondingToExample = null
                         catalogProjects = emptyList()
                         catalogPeople = emptyList()
                         ownedProjectId = null
@@ -694,6 +702,35 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 onOpenMatchChat = { id -> requestedMatchId = id; screen = AppScreen.CHATS },
                 backendEnabled = useBackend && authRepository?.hasSavedSession() == true,
                 currentUserId = profile.backendUserId,
+                incomingExamples = pendingIncomingExamples(incomingExamples, profile.backendUserId, profile.username,
+                    profile.registrationMode == "project", ownedProjectId, matchItems),
+                respondingTo = respondingToExample,
+                acceptedIncomingMatchId = acceptedIncomingMatchId,
+                onRespondToExample = { example ->
+                    if (respondingToExample == null && cardsApi != null) {
+                        val userId = profile.backendUserId
+                        val ownerProjectId = ownedProjectId
+                        respondingToExample = example.key
+                        backendError = null
+                        coroutineScope.launch {
+                            try {
+                                val match = acceptIncomingExample(cardsApi, example, userId, ownerProjectId)
+                                if (profile.backendUserId == userId && authRepository?.hasSavedSession() == true) {
+                                    matchItems = matchItems.orEmpty().filterNot { it.id == match.id } + match
+                                    acceptedIncomingMatchId = match.id
+                                    backendError = null
+                                    catalogReloadKey += 1
+                                }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (error: Exception) {
+                                if (profile.backendUserId == userId) backendError = error.toUserMessage()
+                            } finally {
+                                if (respondingToExample == example.key) respondingToExample = null
+                            }
+                        }
+                    }
+                },
                 incomingLikeAccepted = incomingLikeAccepted,
                 incomingLikeDismissed = incomingLikeDismissed,
                 onAcceptIncomingLike = { incomingLikeAccepted = true; incomingLikeDismissed = false },
@@ -707,7 +744,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                         coroutineScope.launch {
                             try {
                                 checkNotNull(cardsApi).joinProject(id)
-                                matchItems = cardsApi.matches()
+                                matchItems = cardsApi.allMatches()
                                 backendError = null
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                 throw cancelled

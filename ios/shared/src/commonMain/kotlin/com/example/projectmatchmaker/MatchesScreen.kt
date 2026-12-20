@@ -20,6 +20,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,10 @@ fun MatchesScreen(
     onRetry: () -> Unit = {},
     onOpenMatchChat: (Int) -> Unit = { onChats() },
     currentUserId: Int? = null,
+    incomingExamples: List<IncomingExample> = emptyList(),
+    respondingTo: String? = null,
+    onRespondToExample: (IncomingExample) -> Unit = {},
+    acceptedIncomingMatchId: Int? = null,
     incomingLikeAccepted: Boolean = false,
     incomingLikeDismissed: Boolean = false,
     onAcceptIncomingLike: () -> Unit = {},
@@ -59,7 +64,10 @@ fun MatchesScreen(
     onJoinProject: (Int) -> Unit = {},
 ) {
     val hasIncoming = !backendEnabled && !incomingLikeAccepted && !incomingLikeDismissed
-    var mutual by remember { mutableStateOf(backendEnabled || !hasIncoming) }
+    var mutual by remember(currentUserId) { mutableStateOf(!backendEnabled && !hasIncoming) }
+    LaunchedEffect(acceptedIncomingMatchId) {
+        if (acceptedIncomingMatchId != null) mutual = true
+    }
     var showIncomingDetails by remember { mutableStateOf(false) }
     ScreenFrame(MainDestination.MATCHES, onCatalog, onProfile, {}, onChats) {
         PageCard {
@@ -78,12 +86,12 @@ fun MatchesScreen(
                 }
                 PageTitle("Мэтчи")
                 Text(
-                    if (mutual) "С кем у вас взаимный интерес." else if (backendEnabled) "Новые мэтчи и события ваших команд." else "Кто проявил интерес к вашей анкете.",
+                    if (mutual) "С кем у вас взаимный интерес." else "Кто проявил интерес к вашей анкете.",
                     color = MutedTextColor,
                     fontSize = 13.sp,
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp).height(44.dp).background(ChipBgColor, RoundedCornerShape(12.dp)).padding(4.dp)) {
-                    MatchTab(if (backendEnabled) "Уведомления (${notifications.count { it.readAt == null }})" else if (hasIncoming) "Отклики (1)" else "Отклики", !mutual, Modifier.weight(1f)) { mutual = false }
+                    MatchTab(if (backendEnabled) "Уведомления (${notifications.count { it.readAt == null } + incomingExamples.size})" else if (hasIncoming) "Отклики (1)" else "Отклики", !mutual, Modifier.weight(1f)) { mutual = false }
                     MatchTab("Взаимные", mutual, Modifier.weight(1f)) { mutual = true }
                 }
                 errorMessage?.let {
@@ -99,7 +107,13 @@ fun MatchesScreen(
                 ) {
                     if (!mutual) {
                         if (backendEnabled) {
-                            if (notifications.isEmpty()) item { Text("Пока нет уведомлений", color = MutedTextColor) }
+                            if (incomingExamples.isNotEmpty()) item {
+                                Text("Тестовые входящие отклики", color = MutedTextColor, fontSize = 12.sp)
+                            }
+                            items(incomingExamples, key = { "incoming-${it.key}" }) { example ->
+                                IncomingExampleCard(example, respondingTo, onRespondToExample)
+                            }
+                            if (notifications.isEmpty() && incomingExamples.isEmpty()) item { Text("Пока нет уведомлений", color = MutedTextColor) }
                             items(notifications, key = { "notification-${it.id}" }) { notification ->
                                 Surface(Modifier.fillMaxWidth(), color = if (notification.readAt == null) ChipBgColor else PanelBgColor, shape = RoundedCornerShape(14.dp)) {
                                     Column(Modifier.padding(14.dp)) {
@@ -144,6 +158,26 @@ fun MatchesScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun IncomingExampleCard(example: IncomingExample, respondingTo: String?, onRespond: (IncomingExample) -> Unit) {
+    Surface(Modifier.fillMaxWidth(), color = PanelBgColor, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.padding(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val initials = example.title.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1) }
+                ProfileAvatar("", initials, Modifier, 44.dp)
+                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                    Text(example.title, color = TextDarkColor, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    Text(example.subtitle, color = MutedTextColor, fontSize = 13.sp)
+                }
+            }
+            Text(example.description, color = TextDarkColor, fontSize = 14.sp, modifier = Modifier.padding(vertical = 10.dp))
+            Text(if (example.isProjectInvitation) "Команда заинтересовалась вашей анкетой." else "Специалист заинтересовался проектом ${example.projectTitle}.", color = MutedTextColor, fontSize = 12.sp)
+            PrimaryButton(if (respondingTo == example.key) "Отправляем ответ…" else "Ответить взаимностью",
+                { onRespond(example) }, modifier = Modifier.padding(top = 12.dp), enabled = respondingTo == null)
         }
     }
 }

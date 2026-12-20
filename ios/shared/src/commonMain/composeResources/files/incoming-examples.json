@@ -1,0 +1,167 @@
+[
+  {
+    "recipientId": 19,
+    "recipientUsername": "video_showcase_5564c3",
+    "projectId": 8,
+    "candidateId": 19,
+    "projectOwnerId": 22,
+    "projectTitle": "StudyBuddy",
+    "title": "StudyBuddy",
+    "subtitle": "Команда проекта",
+    "description": "StudyBuddy: команда создаёт полезный учебный сервис. Ищем участника для совместной работы над приложением."
+  },
+  {
+    "recipientId": 19,
+    "recipientUsername": "video_showcase_5564c3",
+    "projectId": 9,
+    "candidateId": 19,
+    "projectOwnerId": 26,
+    "projectTitle": "HealthHub",
+    "title": "HealthHub",
+    "subtitle": "Команда проекта",
+    "description": "HealthHub: команда создаёт полезный учебный сервис. Ищем участника для совместной работы над приложением."
+  },
+  {
+    "recipientId": 19,
+    "recipientUsername": "video_showcase_5564c3",
+    "projectId": 10,
+    "candidateId": 19,
+    "projectOwnerId": 27,
+    "projectTitle": "TravelMate",
+    "title": "TravelMate",
+    "subtitle": "Команда проекта",
+    "description": "TravelMate: команда создаёт полезный учебный сервис. Ищем участника для совместной работы над приложением."
+  },
+  {
+    "recipientId": 19,
+    "recipientUsername": "video_showcase_5564c3",
+    "projectId": 5,
+    "candidateId": 25,
+    "projectOwnerId": 19,
+    "projectTitle": "DesignLab",
+    "title": "Даниил Орлов",
+    "subtitle": "Android-разработчик",
+    "description": "Android-разработчик. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 20,
+    "recipientUsername": "video_teamflow_a9d51a",
+    "projectId": 6,
+    "candidateId": 23,
+    "projectOwnerId": 20,
+    "projectTitle": "TeamFlow",
+    "title": "Елена Смирнова",
+    "subtitle": "UI/UX",
+    "description": "UI/UX. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 20,
+    "recipientUsername": "video_teamflow_a9d51a",
+    "projectId": 6,
+    "candidateId": 24,
+    "projectOwnerId": 20,
+    "projectTitle": "TeamFlow",
+    "title": "Алексей Ковалёв",
+    "subtitle": "Backend",
+    "description": "Backend. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 20,
+    "recipientUsername": "video_teamflow_a9d51a",
+    "projectId": 6,
+    "candidateId": 25,
+    "projectOwnerId": 20,
+    "projectTitle": "TeamFlow",
+    "title": "Даниил Орлов",
+    "subtitle": "Android-разработчик",
+    "description": "Android-разработчик. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 4,
+    "recipientUsername": "alina",
+    "projectId": 11,
+    "candidateId": 4,
+    "projectOwnerId": 28,
+    "projectTitle": "CreativeLab",
+    "title": "CreativeLab",
+    "subtitle": "Команда проекта",
+    "description": "CreativeLab: команда создаёт полезный учебный сервис. Ищем участника для совместной работы над приложением."
+  },
+  {
+    "recipientId": 4,
+    "recipientUsername": "alina",
+    "projectId": 12,
+    "candidateId": 4,
+    "projectOwnerId": 29,
+    "projectTitle": "DataBridge",
+    "title": "DataBridge",
+    "subtitle": "Команда проекта",
+    "description": "DataBridge: команда создаёт полезный учебный сервис. Ищем участника для совместной работы над приложением."
+  },
+  {
+    "recipientId": 4,
+    "recipientUsername": "alina",
+    "projectId": 13,
+    "candidateId": 4,
+    "projectOwnerId": 30,
+    "projectTitle": "AppForge",
+    "title": "AppForge",
+    "subtitle": "Команда проекта",
+    "description": "AppForge: команда создаёт полезный учебный сервис. Ищем участника для совместной работы над приложением."
+  },
+  {
+    "recipientId": 4,
+    "recipientUsername": "alina",
+    "projectId": 3,
+    "candidateId": 28,
+    "projectOwnerId": 4,
+    "projectTitle": "TeamFlow",
+    "title": "Анастасия Белова",
+    "subtitle": "UI/UX",
+    "description": "UI/UX. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 4,
+    "recipientUsername": "alina",
+    "projectId": 3,
+    "candidateId": 29,
+    "projectOwnerId": 4,
+    "projectTitle": "TeamFlow",
+    "title": "Михаил Соколов",
+    "subtitle": "Backend",
+    "description": "Backend. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 4,
+    "recipientUsername": "alina",
+    "projectId": 3,
+    "candidateId": 30,
+    "projectOwnerId": 4,
+    "projectTitle": "TeamFlow",
+    "title": "Виктория Морозова",
+    "subtitle": "Android-разработчик",
+    "description": "Android-разработчик. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 19,
+    "recipientUsername": "video_showcase_5564c3",
+    "projectId": 5,
+    "candidateId": 28,
+    "projectOwnerId": 19,
+    "projectTitle": "DesignLab",
+    "title": "Анастасия Белова",
+    "subtitle": "UI/UX",
+    "description": "UI/UX. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  },
+  {
+    "recipientId": 19,
+    "recipientUsername": "video_showcase_5564c3",
+    "projectId": 5,
+    "candidateId": 29,
+    "projectOwnerId": 19,
+    "projectTitle": "DesignLab",
+    "title": "Михаил Соколов",
+    "subtitle": "Backend",
+    "description": "Backend. Участвую в учебных и продуктовых проектах, открыта к сотрудничеству."
+  }
+]

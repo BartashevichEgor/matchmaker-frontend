@@ -62,6 +62,9 @@ def main():
         ("designer", "Елена", "Смирнова", "developer", "UI/UX", ["Figma"], "remote"),
         ("backend", "Алексей", "Ковалёв", "developer", "Backend", ["Python", "SQL"], "hybrid"),
         ("android", "Даниил", "Орлов", "developer", "Android-разработчик", ["Kotlin", "Compose"], "remote"),
+        ("creativelab", "Анастасия", "Белова", "developer", "UI/UX", ["Figma"], "remote"),
+        ("databridge", "Михаил", "Соколов", "developer", "Backend", ["Python", "SQL"], "hybrid"),
+        ("appforge", "Виктория", "Морозова", "developer", "Android-разработчик", ["Kotlin", "Compose"], "remote"),
     ]
     state = json.loads(args.state.read_text(encoding="utf-8")) if args.state.exists() else {"accounts": {}, "version": 1}
     accounts = state["accounts"]
@@ -123,8 +126,8 @@ def main():
             body = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="avatar.png"\r\nContent-Type: image/png\r\n\r\n'.encode() + png_avatar() + f"\r\n--{boundary}--\r\n".encode())
             request("PUT", API + "/profiles/me/avatar", token=token, raw=body, content_type=f"multipart/form-data; boundary={boundary}")
             assert request("GET", API + "/profiles/me/avatar", token=token)
-        if mode == "project" or label == "showcase":
-            title = {"teamflow": "TeamFlow", "ecotrack": "EcoTrack", "studybuddy": "StudyBuddy", "showcase": "DesignLab", "healthhub": "HealthHub", "travelmate": "TravelMate"}[label]
+        if mode == "project" or label in ("showcase", "creativelab", "databridge", "appforge"):
+            title = {"teamflow": "TeamFlow", "ecotrack": "EcoTrack", "studybuddy": "StudyBuddy", "showcase": "DesignLab", "healthhub": "HealthHub", "travelmate": "TravelMate", "creativelab": "CreativeLab", "databridge": "DataBridge", "appforge": "AppForge"}[label]
             payload = dict(title=title, description=f"{title}: команда создаёт полезный учебный сервис. Ищем участника для совместной работы над приложением.",
                 role_ids=[role_id], skills=[dict(skill_id=i, weight=3) for i in skill_ids], work_format=fmt, commitment="part_time", visibility="draft")
             owned = request("GET", API + "/projects?mine=true", token=token)
@@ -156,7 +159,7 @@ def main():
     request("PUT", API + f"/favorites/project/{accounts['studybuddy']['project_id']}", token=sessions["showcase"]["access_token"])
     request("PUT", API + f"/favorites/profile/{accounts['android']['user_id']}", token=sessions["showcase"]["access_token"])
     save()
-    print("PASS: 9 verified local accounts, 6 published projects, 4 mutual matches, real two-way chats, avatars and favorites. Existing accounts preserved.")
+    print(f"PASS: {len(definitions)} verified local accounts, 9 published projects, 4 mutual matches, real two-way chats, avatars and favorites. Existing accounts preserved.")
     print(f"Private account sheet: {args.state.resolve()}")
 
 
