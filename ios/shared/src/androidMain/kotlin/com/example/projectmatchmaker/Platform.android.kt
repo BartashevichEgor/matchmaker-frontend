@@ -12,3 +12,9 @@ actual fun getPlatform(): Platform = AndroidPlatform()
 internal actual fun SettingsBackHandler(onBack: () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
 }
+
+@androidx.compose.runtime.Composable
+internal actual fun SettingsDialogWindow() {
+    val window = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+    androidx.compose.runtime.SideEffect { window?.setDimAmount(0f) }
+}

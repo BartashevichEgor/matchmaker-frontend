@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -16,6 +17,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,18 +96,23 @@ fun SettingsScreen(
     if (confirmLogout) {
         Dialog(onDismissRequest = { if (!isLoggingOut) confirmLogout = false },
             properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnBackPress = !isLoggingOut, dismissOnClickOutside = !isLoggingOut)) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 36.dp), contentAlignment = Alignment.Center) {
-                Surface(Modifier.widthIn(max = 318.dp).fillMaxWidth().heightIn(min = 188.dp),
-                    color = InputBgColor, shape = RoundedCornerShape(18.dp)) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(if (en) "Sign out?" else "Выйти из аккаунта?", color = TextDarkColor,
-                            fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
-                        Text(if (en) "To return, you will need to sign in again." else "Чтобы вернуться, нужно войти снова.",
-                            color = SettingsDetailColor, fontSize = 14.sp, lineHeight = 19.sp)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            SettingsButton(if (en) "Cancel" else "Отмена", { confirmLogout = false }, Modifier.weight(1f), enabled = !isLoggingOut)
-                            SettingsButton(if (isLoggingOut) { if (en) "Signing out…" else "Выходим…" } else if (en) "Sign out" else "Выйти",
-                                onLogout, Modifier.weight(1f), primary = true, enabled = !isLoggingOut)
+            SettingsDialogWindow()
+            Box(Modifier.fillMaxSize().background(Color(0x6B26090C)).pointerInput(isLoggingOut) {
+                detectTapGestures { if (!isLoggingOut) confirmLogout = false }
+            }, contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 36.dp), contentAlignment = Alignment.Center) {
+                    Surface(Modifier.widthIn(max = 318.dp).fillMaxWidth().heightIn(min = 188.dp).pointerInput(Unit) { detectTapGestures {} },
+                        color = InputBgColor, shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text(if (en) "Sign out?" else "Выйти из аккаунта?", color = TextDarkColor,
+                                fontSize = 22.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
+                            Text(if (en) "To return, you will need to sign in again." else "Чтобы вернуться, нужно войти снова.",
+                                color = SettingsDetailColor, fontSize = 14.sp, lineHeight = 19.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                SettingsButton(if (en) "Cancel" else "Отмена", { confirmLogout = false }, Modifier.weight(1f), enabled = !isLoggingOut)
+                                SettingsButton(if (isLoggingOut) { if (en) "Signing out…" else "Выходим…" } else if (en) "Sign out" else "Выйти",
+                                    onLogout, Modifier.weight(1f), primary = true, enabled = !isLoggingOut)
+                            }
                         }
                     }
                 }
@@ -160,3 +167,7 @@ private fun SettingsButton(text: String, onClick: () -> Unit, modifier: Modifier
 
 @Composable
 internal expect fun SettingsBackHandler(onBack: () -> Unit)
+
+/** Use the design's burgundy scrim rather than adding the platform's black dim layer. */
+@Composable
+internal expect fun SettingsDialogWindow()
