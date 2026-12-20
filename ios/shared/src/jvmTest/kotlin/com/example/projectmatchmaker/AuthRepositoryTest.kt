@@ -10,6 +10,39 @@ import kotlin.test.*
 class AuthRepositoryTest {
     private val tokens = """{"access_token":"fresh","refresh_token":"new-refresh","expires_in":900}"""
 
+    @Test fun signingOutRevokesServerSessionAndClearsBothLocalTokens() = runBlocking<Unit> {
+        TokenStorage.saveToken("old")
+        TokenStorage.saveRefreshToken("old-refresh")
+        var requests = 0
+        val repository = AuthRepository(AuthApi("http://localhost", MockEngine { request ->
+            requests++
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("/api/v1/auth/mobile/logout", request.url.encodedPath)
+            assertTrue(request.body.toByteArray().decodeToString().contains("old-refresh"))
+            respond("""{"message":"Signed out"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }))
+        try {
+            assertTrue(repository.logoutFromServer().isSuccess)
+            assertEquals(1, requests)
+            assertFalse(repository.hasSavedSession())
+            assertNull(TokenStorage.getRefreshToken())
+        } finally { repository.close(); TokenStorage.clearToken() }
+    }
+
+    @Test fun unavailableServerCannotPreventLocalSignOut() = runBlocking<Unit> {
+        TokenStorage.saveToken("old")
+        TokenStorage.saveRefreshToken("old-refresh")
+        val repository = AuthRepository(AuthApi("http://localhost", MockEngine {
+            respond("{}", HttpStatusCode.ServiceUnavailable)
+        }))
+        try {
+            assertTrue(repository.logoutFromServer().isFailure)
+            assertNull(TokenStorage.getToken())
+            assertNull(TokenStorage.getRefreshToken())
+            assertFalse(repository.hasSavedSession())
+        } finally { repository.close(); TokenStorage.clearToken() }
+    }
+
     @Test fun simultaneousUnauthorizedRequestsRotateOnce() = runBlocking<Unit> {
         TokenStorage.saveToken("old")
         TokenStorage.saveRefreshToken("old-refresh")

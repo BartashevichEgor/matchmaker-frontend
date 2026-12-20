@@ -1,6 +1,7 @@
 package com.example.projectmatchmaker
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,6 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jetbrains.compose.resources.painterResource
+import projectmatchmaker.shared.generated.resources.Res
+import projectmatchmaker.shared.generated.resources.icon_settings
 
 @Composable
 fun ProfileScreen(
@@ -36,8 +40,7 @@ fun ProfileScreen(
     onMatches: () -> Unit,
     onChats: () -> Unit,
     onModeChange: (String) -> Unit = {},
-    onLanguageChange: (String) -> Unit = {},
-    onLogout: () -> Unit = {},
+    onSettings: () -> Unit = {},
     project: ProjectData = ProjectData(),
     projectPublished: Boolean = false,
     profileComplete: Boolean = true,
@@ -53,7 +56,15 @@ fun ProfileScreen(
                 phonePadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             ) {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    PageTitle(if (en) "My profile" else "Мой профиль")
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { PageTitle(if (en) "My profile" else "Мой профиль") }
+                        Surface(Modifier.size(44.dp).clickable(onClick = onSettings), color = InputBgColor,
+                            shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, BorderColor)) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(painterResource(Res.drawable.icon_settings), if (en) "Open settings" else "Открыть настройки", Modifier.size(20.dp))
+                            }
+                        }
+                    }
                     errorMessage?.let { Text(it, color = ErrorColor, fontSize = 12.sp) }
 
                     Row(
@@ -225,15 +236,6 @@ fun ProfileScreen(
                             modifier = Modifier.padding(12.dp),
                         )
                     }
-                    Text(if (en) "Settings" else "Настройки", color = TextDarkColor,
-                        fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
-                    Text(if (en) "Language" else "Язык", color = TextDarkColor, fontSize = 12.sp)
-                    Row(Modifier.fillMaxWidth().height(38.dp).padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ProfileModeButton("Русский", !en, Modifier.weight(1f)) { onLanguageChange("ru") }
-                        ProfileModeButton("English", en, Modifier.weight(1f)) { onLanguageChange("en") }
-                    }
-                    SecondaryButton(if (en) "Sign out" else "Выйти из аккаунта", onLogout, Modifier.padding(top = 16.dp, bottom = 12.dp))
                 }
             }
         }

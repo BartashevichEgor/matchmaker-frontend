@@ -46,6 +46,7 @@ private enum class AppScreen {
     MANAGE_PROJECT,
     RESET_PASSWORD,
     PROFILE,
+    SETTINGS,
     FAVORITES,
     CATALOG,
     MATCHES,
@@ -63,6 +64,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     var profile by remember { mutableStateOf(ProfileStorage.load() ?: ProfileData()) }
     var project by remember { mutableStateOf(ProjectData()) }
     var isSavingProfile by remember { mutableStateOf(false) }
+    var isLoggingOut by remember { mutableStateOf(false) }
     var photoDirty by remember { mutableStateOf(false) }
     var profileSaveError by remember { mutableStateOf<String?>(null) }
     var projectDirty by remember { mutableStateOf(false) }
@@ -568,34 +570,62 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 onManageProject = { screen = AppScreen.MANAGE_PROJECT },
                 hasProject = project.title.isNotBlank() || ownedProjectId != null,
                 onModeChange = { mode -> profile = profile.copy(registrationMode = mode) },
-                onLanguageChange = { language -> profile = profile.copy(uiLanguage = language) },
-                onLogout = {
-                    coroutineScope.launch {
-                        authRepository?.logoutFromServer()
-                        authRepository?.logout()
-                        profile = ProfileData()
-                        project = ProjectData()
-                        favorites = emptySet()
-                        matchItems = null
-                        notifications = emptyList()
-                        incomingExamples = emptyList()
-                        acceptedIncomingMatchId = null
-                        respondingToExample = null
-                        catalogProjects = emptyList()
-                        catalogPeople = emptyList()
-                        ownedProjectId = null
-                        developerCardComplete = false
-                        projectCardComplete = false
-                        requestedMatchId = null
-                        backendError = null
-                        screen = AppScreen.LOGIN
-                        sessionRevision += 1
-                    }
-                },
+                onSettings = { screen = AppScreen.SETTINGS },
                 project = project,
                 projectPublished = project.visibility == "published",
                 profileComplete = developerCardComplete || !useBackend,
                 errorMessage = backendError,
+                onCatalog = openCatalog,
+                onMatches = openMatches,
+                onChats = openChats,
+            )
+
+            AppScreen.SETTINGS -> SettingsScreen(
+                language = profile.uiLanguage,
+                onLanguageChange = { language ->
+                    profile = profile.copy(uiLanguage = language)
+                    ProfileStorage.save(profile)
+                },
+                isLoggingOut = isLoggingOut,
+                onLogout = {
+                    if (!isLoggingOut) {
+                        isLoggingOut = true
+                        coroutineScope.launch {
+                            ProfileStorage.save(profile)
+                            try {
+                                authRepository?.logoutFromServer()
+                            } finally {
+                                authRepository?.logout()
+                                profile = ProfileData()
+                                project = ProjectData()
+                                projectDirty = false
+                                photoDirty = false
+                                favorites = emptySet()
+                                matchItems = null
+                                notifications = emptyList()
+                                incomingExamples = emptyList()
+                                acceptedIncomingMatchId = null
+                                respondingToExample = null
+                                catalogProjects = emptyList()
+                                catalogPeople = emptyList()
+                                ownedProjectId = null
+                                developerCardComplete = false
+                                projectCardComplete = false
+                                requestedMatchId = null
+                                demoChatMessages = emptyMap()
+                                incomingLikeAccepted = false
+                                incomingLikeDismissed = false
+                                profileSaveError = null
+                                projectSaveError = null
+                                backendError = null
+                                screen = AppScreen.LOGIN
+                                sessionRevision += 1
+                                isLoggingOut = false
+                            }
+                        }
+                    }
+                },
+                onBack = openProfile,
                 onCatalog = openCatalog,
                 onMatches = openMatches,
                 onChats = openChats,
