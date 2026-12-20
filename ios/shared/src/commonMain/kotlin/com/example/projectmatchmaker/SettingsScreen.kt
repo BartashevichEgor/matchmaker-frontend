@@ -50,7 +50,7 @@ fun SettingsScreen(
             if (choosingLanguage) choosingLanguage = false else onBack()
         }
     }
-    SettingsBackHandler {
+    PlatformBackHandler {
         if (confirmLogout) {
             if (!isLoggingOut) confirmLogout = false
         } else back()
@@ -164,9 +164,6 @@ private fun SettingsButton(text: String, onClick: () -> Unit, modifier: Modifier
         }
     }
 }
-
-@Composable
-internal expect fun SettingsBackHandler(onBack: () -> Unit)
 
 /** Use the design's burgundy scrim rather than adding the platform's black dim layer. */
 @Composable

@@ -9,8 +9,8 @@ class AndroidPlatform : Platform {
 actual fun getPlatform(): Platform = AndroidPlatform()
 
 @androidx.compose.runtime.Composable
-internal actual fun SettingsBackHandler(onBack: () -> Unit) {
-    androidx.activity.compose.BackHandler(onBack = onBack)
+internal actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(enabled = enabled, onBack = onBack)
 }
 
 @androidx.compose.runtime.Composable

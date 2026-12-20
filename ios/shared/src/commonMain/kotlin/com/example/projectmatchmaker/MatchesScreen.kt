@@ -60,8 +60,6 @@ fun MatchesScreen(
     onDismissIncomingLike: () -> Unit = {},
     onOpenIncomingChat: () -> Unit = onChats,
     onOpenDemoChat: (String) -> Unit = { onChats() },
-    joiningMatchId: Int? = null,
-    onJoinProject: (Int) -> Unit = {},
 ) {
     val hasIncoming = !backendEnabled && !incomingLikeAccepted && !incomingLikeDismissed
     var mutual by remember(currentUserId) { mutableStateOf(!backendEnabled && !hasIncoming) }
@@ -147,8 +145,7 @@ fun MatchesScreen(
                             }
                         }
                         items(backendMatches.orEmpty(), key = { "backend-${it.id}" }) { match ->
-                            BackendMatchCard(match, currentUserId, joiningMatchId == match.id,
-                                onJoin = { onJoinProject(match.id) },
+                            BackendMatchCard(match, currentUserId,
                                 onOpenChat = { onOpenMatchChat(match.id) })
                         }
                         if (!backendEnabled) {
@@ -210,7 +207,7 @@ private fun IncomingLikeCard(onAccept: () -> Unit, onDismiss: () -> Unit, onDeta
 }
 
 @Composable
-private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, isJoining: Boolean, onJoin: () -> Unit, onOpenChat: () -> Unit) {
+private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, onOpenChat: () -> Unit) {
     Surface(Modifier.fillMaxWidth(), color = PanelBgColor, shape = RoundedCornerShape(16.dp)) {
         Column(Modifier.padding(14.dp)) {
             Text(match.project?.title ?: "Проект #${match.projectId}", color = TextDarkColor, fontSize = 17.sp, fontWeight = FontWeight.Bold)
@@ -218,13 +215,6 @@ private fun BackendMatchCard(match: MatchDto, currentUserId: Int?, isJoining: Bo
             val context = if (match.project?.ownerId == currentUserId) "Мэтч со специалистом: $candidate" else "Команда и проект: ${match.project?.title ?: "#${match.projectId}"}"
             Text(context, color = MutedTextColor, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             PrimaryButton("Открыть чат", onOpenChat)
-            if (match.candidateId == currentUserId) {
-                if (match.candidateJoined) {
-                    Text("Вы в команде проекта", color = TextDarkColor, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
-                } else if (match.candidateCanJoin) {
-                    SecondaryButton(if (isJoining) "Вступаем…" else "Вступить в проект", onJoin, Modifier.padding(top = 8.dp), enabled = !isJoining)
-                }
-            }
         }
     }
 }

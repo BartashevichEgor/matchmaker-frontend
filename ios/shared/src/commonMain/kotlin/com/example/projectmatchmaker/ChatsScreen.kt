@@ -127,6 +127,7 @@ fun ChatsScreen(
     onlineBroadcast: OnlineBroadcastState? = null,
     initialDemoChatRequest: Int = 0,
     initialMatchId: Int? = null,
+    onMatchChatRequestHandled: (Int) -> Unit = {},
     initialDemoChatId: String = DEMO_CONVERSATION_ID,
     demoMessages: Map<String, List<ChatMessageDto>> = emptyMap(),
     onDemoMessagesChange: (String, List<ChatMessageDto>) -> Unit = { _, _ -> },
@@ -140,6 +141,11 @@ fun ChatsScreen(
     var pendingSend by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var draft by remember(selected?.id) { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
+    var listLoading by remember { mutableStateOf(false) }
+    var listError by remember { mutableStateOf<String?>(null) }
+    var openingMatch by remember { mutableStateOf(false) }
+    var openingError by remember { mutableStateOf<String?>(null) }
+    val matchRequest = remember { MatchChatRequest(initialMatchId) }
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var connection by remember { mutableStateOf("Подключаемся…") }
@@ -151,6 +157,26 @@ fun ChatsScreen(
     fun sampleMessages(id: String) = demoMessages[id] ?: sampleChatSeeds[id].orEmpty()
     val scope = rememberCoroutineScope()
     val messageListState = rememberLazyListState()
+
+    LaunchedEffect(initialMatchId) {
+        val previous = matchRequest.pendingId
+        matchRequest.update(initialMatchId)
+        if (matchRequest.pendingId != null && matchRequest.pendingId != previous) {
+            selected = null
+            error = null
+        }
+    }
+
+    fun backToChats() {
+        selected = null
+        error = null
+        reload += 1
+    }
+
+    PlatformBackHandler(enabled = selected != null || matchRequest.pendingId != null) {
+        if (selected != null) backToChats()
+        else matchRequest.pendingId?.let { matchRequest.complete(it); onMatchChatRequestHandled(it); onMatches() }
+    }
 
     fun openDemoChat(conversation: ChatConversationDto = demoConversation) {
         val sample = sampleMessages(conversation.id)
@@ -165,24 +191,50 @@ fun ChatsScreen(
         if (initialDemoChatRequest > 0) openDemoChat(demoConversationList.firstOrNull { it.id == initialDemoChatId } ?: demoConversation)
     }
 
-    LaunchedEffect(api, accessToken, reload, initialMatchId) {
+    LaunchedEffect(api, accessToken, reload, matchRequest.pendingId) {
+        if (matchRequest.pendingId != null) return@LaunchedEffect
         if (api == null || accessToken.isNullOrBlank()) {
             conversations = if (api == null) emptyList() else conversations
-            error = if (api == null) "Чат-сервис не подключён." else "Войдите в аккаунт, чтобы открыть чаты."
+            listError = if (api == null) "Чат-сервис не подключён." else "Войдите в аккаунт, чтобы открыть чаты."
             return@LaunchedEffect
         }
-        loading = true
-        error = null
+        listLoading = true
+        listError = null
         runCatching { api.conversations() }
             .onSuccess {
                 conversations = it.sortedByDescending { chat -> chat.lastMessage?.createdAt ?: chat.createdAt }
-                if (initialMatchId != null) selected = conversations.firstOrNull { chat -> chat.matchId == initialMatchId }
             }
             .onFailure {
-                error = it.toChatMessage("Не удалось загрузить список чатов")
+                listError = it.toChatMessage("Не удалось загрузить список чатов")
                 if ((it as? ApiException)?.statusCode == 401) onSessionUnauthorized()
             }
-        loading = false
+        listLoading = false
+    }
+
+    LaunchedEffect(api, accessToken, matchRequest.pendingId, reload) {
+        val matchId = matchRequest.pendingId ?: return@LaunchedEffect
+        openingError = null
+        if (api == null || accessToken.isNullOrBlank()) {
+            openingError = "Войдите в аккаунт, чтобы открыть переписку."
+            return@LaunchedEffect
+        }
+        openingMatch = true
+        try {
+            val conversation = api.conversationForMatch(matchId)
+            if (matchRequest.complete(matchId)) {
+                selected = conversation
+                conversations = (conversations.filterNot { it.id == conversation.id } + conversation)
+                onMatchChatRequestHandled(matchId)
+            }
+        } catch (failure: Throwable) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            if (matchRequest.pendingId == matchId) {
+                openingError = failure.toChatMessage("Не удалось открыть переписку")
+                if ((failure as? ApiException)?.statusCode == 401) onSessionUnauthorized()
+            }
+        } finally {
+            if (matchRequest.pendingId == matchId || matchRequest.pendingId == null) openingMatch = false
+        }
     }
 
     LaunchedEffect(api, accessToken, selected?.id, reload) {
@@ -340,6 +392,19 @@ fun ChatsScreen(
                             }
                         },
                     )
+                } else if (selected == null && matchRequest.pendingId != null) {
+                    Column(Modifier.widthIn(max = 760.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        PageTitle("Переписка по мэтчу")
+                        if (openingMatch) Text("Открываем нужный чат…", color = MutedTextColor)
+                        openingError?.let {
+                            Text(it, color = ErrorColor, fontSize = 13.sp)
+                            PrimaryButton("Повторить", { reload += 1 })
+                        }
+                        SecondaryButton("‹  К мэтчам", {
+                            matchRequest.pendingId?.let { matchRequest.complete(it); onMatchChatRequestHandled(it) }
+                            onMatches()
+                        })
+                    }
                 } else if (selected == null) {
                     Column(Modifier.widthIn(max = 760.dp).fillMaxWidth()) {
                         PageTitle("Чаты")
@@ -359,9 +424,9 @@ fun ChatsScreen(
                         val matchingChats = conversations.filter { peerName(it, currentUserId).name.contains(query, ignoreCase = true) }
                         val matchingExamples = (if (api == null) demoConversationList else emptyList()).filter { peerName(it, demoPeerUserId(it)).name.contains(query, ignoreCase = true) }
                         when {
-                            loading && conversations.isEmpty() -> Text("Загружаем чаты…", color = MutedTextColor, modifier = Modifier.padding(vertical = 20.dp))
-                            error != null -> {
-                                Text(error.orEmpty(), color = ErrorColor, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+                            listLoading && conversations.isEmpty() -> Text("Загружаем чаты…", color = MutedTextColor, modifier = Modifier.padding(vertical = 20.dp))
+                            listError != null -> {
+                                Text(listError.orEmpty(), color = ErrorColor, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
                                 PrimaryButton("Повторить", onClick = { reload += 1 })
                                 if (api == null) Text("Пока сервис недоступен, можно открыть пример и попробовать интерфейс.", color = MutedTextColor, fontSize = 12.sp, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
                                 matchingExamples.forEach { sample ->
@@ -392,11 +457,7 @@ fun ChatsScreen(
                 } else {
                     val conversation = selected!!
                     Column(Modifier.fillMaxHeight().widthIn(max = 820.dp).fillMaxWidth()) {
-                        SecondaryButton("‹  Назад к чатам", {
-                                selected = null
-                                error = null
-                                if (!conversation.id.startsWith("demo:")) reload += 1
-                            }, Modifier.width(190.dp).padding(bottom = 14.dp))
+                        SecondaryButton("‹  Назад к чатам", ::backToChats, Modifier.width(190.dp).padding(bottom = 14.dp))
                         Surface(color = PanelBgColor, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 val peer = peerName(conversation, if (conversation.id.startsWith("demo:")) demoPeerUserId(conversation) else currentUserId)

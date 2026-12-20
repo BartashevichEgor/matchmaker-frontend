@@ -80,7 +80,6 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     var catalogReloadKey by remember { mutableStateOf(0) }
     var sessionRevision by remember { mutableStateOf(0) }
     var matchReloadKey by remember { mutableStateOf(0) }
-    var joiningMatchId by remember { mutableStateOf<Int?>(null) }
     var notifications by remember { mutableStateOf(emptyList<com.example.projectmatchmaker.network.NotificationDto>()) }
     var matchItems by remember { mutableStateOf<List<MatchDto>?>(null) }
     var incomingExamples by remember { mutableStateOf(emptyList<IncomingExample>()) }
@@ -767,25 +766,6 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 onDismissIncomingLike = { incomingLikeDismissed = true },
                 onOpenIncomingChat = { openDemoChat("demo:codegarden") },
                 onOpenDemoChat = { demoId -> openDemoChat("demo:$demoId") },
-                joiningMatchId = joiningMatchId,
-                onJoinProject = { id ->
-                    if (joiningMatchId == null) {
-                        joiningMatchId = id
-                        coroutineScope.launch {
-                            try {
-                                checkNotNull(cardsApi).joinProject(id)
-                                matchItems = cardsApi.allMatches()
-                                backendError = null
-                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                throw cancelled
-                            } catch (error: Exception) {
-                                backendError = error.toUserMessage()
-                            } finally {
-                                joiningMatchId = null
-                            }
-                        }
-                    }
-                },
             )
             AppScreen.CHATS -> ChatsScreen(
                 onCatalog = openCatalog,
@@ -797,6 +777,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 onlineBroadcast = onlineBroadcast,
                 initialDemoChatRequest = demoChatRequest,
                 initialMatchId = requestedMatchId,
+                onMatchChatRequestHandled = { id -> if (requestedMatchId == id) requestedMatchId = null },
                 initialDemoChatId = requestedDemoChatId,
                 demoMessages = demoChatMessages,
                 onDemoMessagesChange = { id, messages -> demoChatMessages = demoChatMessages + (id to messages) },

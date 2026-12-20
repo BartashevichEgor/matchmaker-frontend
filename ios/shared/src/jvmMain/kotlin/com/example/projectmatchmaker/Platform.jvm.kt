@@ -7,7 +7,7 @@ class JVMPlatform: Platform {
 actual fun getPlatform(): Platform = JVMPlatform()
 
 @androidx.compose.runtime.Composable
-internal actual fun SettingsBackHandler(onBack: () -> Unit) = Unit
+internal actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) = Unit
 
 @androidx.compose.runtime.Composable
 internal actual fun SettingsDialogWindow() = Unit

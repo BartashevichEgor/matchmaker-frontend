@@ -123,6 +123,7 @@ class ChatApi(
     private val accessToken: () -> String? = { null },
     engine: HttpClientEngine? = null,
 ) {
+    private val coreApiUrl = "${apiBaseUrl.trimEnd('/')}/api/v1"
     private val baseUrl = apiBaseUrl.trimEnd('/').replace(Regex(":8000$"), ":3000")
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; encodeDefaults = true }
     private val configure: HttpClientConfig<*>.() -> Unit = {
@@ -139,6 +140,19 @@ class ChatApi(
 
     suspend fun conversations(): List<ChatConversationDto> =
         client.get("$baseUrl/chat/conversations") { authorize() }.checked().body()
+
+    /** Resolve exactly the requested match without waiting for the full conversation list.
+     * The message endpoint creates its conversation after checking the same match access.
+     */
+    suspend fun conversationForMatch(matchId: Int): ChatConversationDto {
+        require(matchId > 0) { "Некорректный мэтч." }
+        val match: MatchDto = client.get("$coreApiUrl/matches/$matchId/chat-access") { authorize() }.checked().body()
+        check(match.id == matchId && match.roomKey.isNotBlank()) { "Не удалось определить нужную переписку." }
+        val project = checkNotNull(match.project) { "Не удалось загрузить проект мэтча." }
+        val candidate = checkNotNull(match.candidate) { "Не удалось загрузить участника мэтча." }
+        check(project.id == match.projectId && candidate.userId == match.candidateId) { "Данные участников мэтча не совпадают." }
+        return ChatConversationDto(match.roomKey, match.id, match.createdAt, project, candidate)
+    }
 
     suspend fun messages(conversationId: String, cursor: String? = null): ChatMessagesPageDto =
         client.get("$baseUrl/chat/conversations/${conversationId.encodePathSegment()}/messages") {
