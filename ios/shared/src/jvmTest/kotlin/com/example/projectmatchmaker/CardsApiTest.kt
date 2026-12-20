@@ -10,7 +10,25 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
 class CardsApiTest {
-    @Test fun membershipUsesAuthenticatedMatchEndpoint() = runBlocking {
+    @Test fun customRoleUsesNewAuthenticatedBackendContract() = runBlocking<Unit> {
+        val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
+            assertEquals("/api/v1/roles", request.url.encodedPath)
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("Bearer token", request.headers[HttpHeaders.Authorization])
+            respond("""{"id":42,"name":"Сервис-дизайнер"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        try { assertEquals(42, api.createRole("Сервис-дизайнер").id) } finally { api.close() }
+    }
+
+    @Test fun notificationsUseReadEndpointAndPreserveEventPayload() = runBlocking<Unit> {
+        val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
+            assertEquals("/api/v1/notifications/7/read", request.url.encodedPath)
+            assertEquals(HttpMethod.Patch, request.method)
+            respond("""{"id":7,"type":"match_created","payload":{"match_id":42,"project_title":"TeamFlow"},"created_at":"now","read_at":"now"}""", headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        })
+        try { assertNotNull(api.readNotification(7).readAt) } finally { api.close() }
+    }
+    @Test fun membershipUsesAuthenticatedMatchEndpoint() = runBlocking<Unit> {
         val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
             assertEquals("/api/v1/matches/42/join", request.url.encodedPath)
             assertEquals(HttpMethod.Post, request.method)
@@ -25,7 +43,7 @@ class CardsApiTest {
         assertTrue(body.contains("\"skills\":[{\"skill_id\":42,\"level\":3}]"))
     }
 
-    @Test fun avatarUsesAuthenticatedMultipartEndpoint() = runBlocking {
+    @Test fun avatarUsesAuthenticatedMultipartEndpoint() = runBlocking<Unit> {
         val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
             assertEquals("/api/v1/profiles/me/avatar", request.url.encodedPath)
             assertEquals(HttpMethod.Put, request.method)
@@ -36,7 +54,7 @@ class CardsApiTest {
         try { api.uploadProfileAvatar(byteArrayOf(1, 2, 3)) } finally { api.close() }
     }
 
-    @Test fun customSkillUsesAuthenticatedCatalogEndpoint() = runBlocking {
+    @Test fun customSkillUsesAuthenticatedCatalogEndpoint() = runBlocking<Unit> {
         val api = CardsApi("http://localhost", { "token" }, engine = MockEngine { request ->
             assertEquals("/api/v1/skills", request.url.encodedPath)
             assertEquals(HttpMethod.Post, request.method)
@@ -45,7 +63,7 @@ class CardsApiTest {
         })
         try { assertEquals(42, api.createSkill(" Kotlin ").id) } finally { api.close() }
     }
-    @Test fun swipeDirectionUsesProfileForProjectAndOwnedProjectForCandidate() = runBlocking {
+    @Test fun swipeDirectionUsesProfileForProjectAndOwnedProjectForCandidate() = runBlocking<Unit> {
         val paths = mutableListOf<String>()
         val engine = MockEngine { request ->
             paths += request.url.encodedPath
@@ -61,7 +79,7 @@ class CardsApiTest {
         } finally { api.close() }
     }
 
-    @Test fun expiredTokenRefreshesAndRetriesOnce() = runBlocking {
+    @Test fun expiredTokenRefreshesAndRetriesOnce() = runBlocking<Unit> {
         var token = "expired"
         var refreshes = 0
         var calls = 0
@@ -77,7 +95,7 @@ class CardsApiTest {
         try { api.matches(); assertEquals(2, calls); assertEquals(1, refreshes) } finally { api.close() }
     }
 
-    @Test fun persistentUnauthorizedDoesNotLoop() = runBlocking {
+    @Test fun persistentUnauthorizedDoesNotLoop() = runBlocking<Unit> {
         var calls = 0
         val api = CardsApi("http://localhost", { "token" }, { true }, MockEngine {
             calls++; respond("{}", HttpStatusCode.Unauthorized)
@@ -89,7 +107,7 @@ class CardsApiTest {
         } finally { api.close() }
     }
 
-    @Test fun rolesBeyondFirstPageRemainSelectable() = runBlocking {
+    @Test fun rolesBeyondFirstPageRemainSelectable() = runBlocking<Unit> {
         val api = CardsApi("http://localhost", engine = MockEngine { request ->
             val offset = request.url.parameters["offset"]!!.toInt()
             val body = if (offset == 0) (1..100).joinToString(",", "[", "]") { """{"id":$it,"name":"Role $it"}""" }

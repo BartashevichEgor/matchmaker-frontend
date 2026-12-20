@@ -1,6 +1,8 @@
 package com.example.projectmatchmaker.network
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.post
@@ -18,6 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 
 class AuthApi(
     private val baseUrl: String = platformApiBaseUrl(),
+    engine: HttpClientEngine? = null,
 ) {
     private val apiUrl = "${baseUrl.trimEnd('/')}/api/v1"
 
@@ -26,12 +29,14 @@ class AuthApi(
         isLenient = true
     }
 
-    private val client = HttpClient {
+    private val configure: HttpClientConfig<*>.() -> Unit = {
         expectSuccess = false
         install(ContentNegotiation) {
             json(json)
         }
     }
+
+    private val client = if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
 
     suspend fun login(email: String, password: String): TokenResponse {
         val response = client.post("$apiUrl/auth/login") {
@@ -117,8 +122,11 @@ class AuthApi(
         return response.body()
     }
 
-    suspend fun logout(accessToken: String): MessageResponse {
-        val response = client.post("$apiUrl/auth/logout") { bearerAuth(accessToken) }
+    suspend fun logout(refreshToken: String): MessageResponse {
+        val response = client.post("$apiUrl/auth/mobile/logout") {
+            contentType(ContentType.Application.Json)
+            setBody(RefreshTokenRequest(refreshToken))
+        }
         if (!response.status.isSuccess()) throw ApiException(readError(response.bodyAsText(), response.status.value))
         return response.body()
     }

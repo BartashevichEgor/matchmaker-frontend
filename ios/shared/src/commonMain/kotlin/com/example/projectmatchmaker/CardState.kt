@@ -12,6 +12,9 @@ internal fun ProfileReadDto.toProfile(roles: List<CatalogItemDto>, skills: List<
     about = bio,
     skills = this.skills.mapNotNull { skill -> skills.firstOrNull { it.id == skill.skillId }?.name },
     experience = experience,
+    workFormat = workFormat,
+    interests = interests,
+    skillLevels = this.skills.associate { it.skillId to it.level },
     github = githubUrl.orEmpty(),
     backendUserId = userId,
     backendProfileId = id,
@@ -22,6 +25,13 @@ internal fun ProfileData.isReadyForMainApp(): Boolean =
         lastName.trim().length >= 2 &&
         role.isNotBlank() && about.isNotBlank() &&
         skills.isNotEmpty()
+
+internal fun ProfileData.toUpdateDto(resolvedRoleId: Int, skillIds: List<Int>) = ProfileUpdateDto(
+    firstName = firstName.trim(), lastName = lastName.trim(), bio = about,
+    githubUrl = github.takeIf(String::isNotBlank), experience = experience, interests = interests,
+    roleId = resolvedRoleId, visibility = "published", workFormat = workFormat,
+    skills = skillIds.map { SkillLevelDto(it, skillLevels[it] ?: 3) },
+)
 
 internal fun String?.toCatalogWorkFormat(): String? = when (this?.trim()?.lowercase()) {
     "remote", "remotely", "удаленно", "удалённо" -> "Удалённо"
@@ -61,6 +71,11 @@ internal fun ProjectDto.toProject(roles: List<CatalogItemDto>, skills: List<Cata
     published = status == "open",
     visible = status != "blocked",
     visibility = visibility,
+    kind = kind,
+    websiteUrl = websiteUrl,
+    logoUrl = logoUrl,
+    skillWeights = this.skills.associate { it.skillId to it.weight },
+    otherRoleIds = roleIds.drop(1),
 )
 
 internal fun ProjectData.toWriteDto(
@@ -70,8 +85,11 @@ internal fun ProjectData.toWriteDto(
 ) = ProjectWriteDto(
     title = title.trim(),
     description = description.trim(),
-    skills = resolveSkillIds(parseSkills(this.skills), skills).map { ProjectSkillDto(it, 3) },
-    roleIds = if (role.isBlank()) emptyList() else listOf(requireRoleId(role, roles)),
+    skills = resolveSkillIds(parseSkills(this.skills), skills).map { ProjectSkillDto(it, skillWeights[it] ?: 3) },
+    roleIds = ((if (role.isBlank()) emptyList() else listOf(requireRoleId(role, roles))) + otherRoleIds).distinct(),
+    kind = kind,
+    websiteUrl = websiteUrl,
+    logoUrl = logoUrl,
     workFormat = when (workFormat) {
         "Гибридный" -> "hybrid"
         "В офисе" -> "onsite"
@@ -88,6 +106,13 @@ internal fun ProjectData.toWriteDto(
 internal fun parseSkills(value: String): List<String> = value.split(',').map(String::trim)
     .filter(String::isNotBlank).distinctBy { it.lowercase() }
 
+/** Publishing a draft starts recruitment; saving a closed published card keeps it closed. */
+internal fun ProjectData.forSaving(targetVisibility: String, editing: Boolean): ProjectData = copy(
+    visibility = targetVisibility,
+    published = if (targetVisibility == "published" && (!editing || visibility == "draft")) true
+        else if (editing) published else false,
+)
+
 /** Same field limits as the backend ProjectInput schema. */
 internal fun projectFormError(project: ProjectData, roles: List<CatalogItemDto>, publish: Boolean): String? {
     val titleLength = project.title.trim().length
@@ -100,8 +125,7 @@ internal fun projectFormError(project: ProjectData, roles: List<CatalogItemDto>,
         descriptionLength > 10_000 -> "Описание не должно превышать 10 000 символов."
         skills.size > 100 -> "Можно указать не больше 100 навыков."
         skills.any { it.length > 80 } -> "Каждый навык должен содержать не больше 80 символов."
-        project.role.isNotBlank() && resolveRoleId(project.role, roles) == null ->
-            "Этой специализации нет на сервере. Выберите другую из списка."
+        project.role.trim().length > 80 -> "Название специализации не должно превышать 80 символов."
         publish && project.role.isBlank() -> "Для публикации выберите специализацию."
         project.workFormat.isNotBlank() && project.workFormat !in listOf("Удалённо", "Гибридный", "В офисе") ->
             "Выберите формат работы из списка."

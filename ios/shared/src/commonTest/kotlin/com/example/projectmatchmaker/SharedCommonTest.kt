@@ -2,11 +2,13 @@ package com.example.projectmatchmaker
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 
 class SharedCommonTest {
-
-    @Test
-    fun example() {
-        assertEquals(3, 1 + 2)
+    @Test fun incompleteProfileCannotEnterTheReadyFlow() {
+        assertFalse(ProfileData(firstName = "Мария", lastName = "Волкова", role = "UI/UX", about = "Дизайнер").isReadyForMainApp())
+    }
+    @Test fun projectRegistrationContinuesMissingProject() {
+        assertEquals(SetupDestination.PROJECT_FORM, setupDestination("project", hasSavedProfile = true, hasSavedProject = false))
     }
 }

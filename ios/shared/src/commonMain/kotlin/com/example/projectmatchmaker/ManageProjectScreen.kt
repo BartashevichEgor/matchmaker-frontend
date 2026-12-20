@@ -59,7 +59,7 @@ fun ManageProjectScreen(
                     FormLabel("Описание")
                     FormField(project.description, { onProjectChange(project.copy(description = it)) }, "Сервис для командной работы")
                     FormLabel("Кого ищете")
-                    ProjectSelectField(project.role, "Выберите специализацию", (teamRoleGroups.flatMap { it.second.map(TeamRole::title) } + roles.map { it.name }).distinct().filter { resolveRoleId(it, roles) != null }) { onProjectChange(project.copy(role = it)) }
+                    ProjectSelectField(project.role, "Выберите специализацию", (teamRoleGroups.flatMap { it.second.map(TeamRole::title) } + roles.map { it.name }).distinctBy { it.lowercase() }) { onProjectChange(project.copy(role = it)) }
                     FormLabel("Навыки")
                     ProjectSkillsField(project.skills) { onProjectChange(project.copy(skills = it)) }
                     FormLabel("Формат работы")

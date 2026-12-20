@@ -11,4 +11,9 @@ data class ProjectData(
     val published: Boolean = false,
     val visible: Boolean = true,
     val visibility: String = "draft",
+    val kind: String = "project",
+    val websiteUrl: String? = null,
+    val logoUrl: String? = null,
+    val skillWeights: Map<Int, Int> = emptyMap(),
+    val otherRoleIds: List<Int> = emptyList(),
 )

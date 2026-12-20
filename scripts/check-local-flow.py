@@ -39,7 +39,7 @@ def account(label, mode):
     for mail in (args.backend / 'core-api/.local/outbox').glob('*.txt'):
         text = mail.read_text(encoding='utf-8')
         if text.startswith(f'To: {email}\n'):
-            code = re.search(r'Code: (\d{6})', text).group(1)
+            code = re.search(r'(?:Код подтверждения|Code): (\d{6})', text).group(1)
             break
     assert code, 'Verification message was not written to the local outbox'
     request('POST', base + '/auth/verify-email', dict(email=email, code=code))

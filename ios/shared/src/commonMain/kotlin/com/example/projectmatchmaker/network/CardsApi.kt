@@ -51,6 +51,11 @@ class CardsApi(
     }
     private val client = if (engine == null) HttpClient(configure) else HttpClient(engine, configure)
 
+    suspend fun isLocalBackend(): Boolean {
+        val health = client.get("${baseUrl.trimEnd('/')}/health").checked().bodyAsText()
+        return json.parseToJsonElement(health).jsonObject["environment"]?.jsonPrimitive?.contentOrNull == "local"
+    }
+
     init {
         client.plugin(HttpSend).intercept { request ->
             val response = execute(request)
@@ -71,6 +76,12 @@ class CardsApi(
         setBody(CreateSkillDto(name.trim()))
     }.checked().body()
 
+    suspend fun createRole(name: String): CatalogItemDto = client.post("$apiUrl/roles") {
+        authorize()
+        contentType(ContentType.Application.Json)
+        setBody(CreateSkillDto(name.trim()))
+    }.checked().body()
+
     private suspend fun allCatalogItems(page: suspend (Int) -> List<CatalogItemDto>): List<CatalogItemDto> {
         val result = mutableListOf<CatalogItemDto>()
         var offset = 0
@@ -84,6 +95,20 @@ class CardsApi(
 
     suspend fun myProfile(): ProfileReadDto =
         client.get("$apiUrl/profiles/me") { authorize() }.checked().body()
+
+    suspend fun notifications(): List<NotificationDto> {
+        val result = mutableListOf<NotificationDto>()
+        do {
+            val page: List<NotificationDto> = client.get("$apiUrl/notifications") {
+                authorize(); parameter("offset", result.size); parameter("limit", 100)
+            }.checked().body()
+            result += page
+        } while (page.size == 100)
+        return result
+    }
+
+    suspend fun readNotification(id: Int): NotificationDto =
+        client.patch("$apiUrl/notifications/$id/read") { authorize() }.checked().body()
 
     suspend fun myProfileAvatar(): ByteArray =
         client.get("$apiUrl/profiles/me/avatar") { authorize() }.checked().body()
@@ -231,6 +256,15 @@ class CardsApi(
             parameter("offset", offset)
             parameter("limit", limit)
         }.checked().body()
+
+    suspend fun allMatches(): List<MatchDto> {
+        val result = mutableListOf<MatchDto>()
+        do {
+            val page = matches(offset = result.size, limit = 100)
+            result += page
+        } while (page.size == 100)
+        return result.distinctBy { it.id }
+    }
 
     suspend fun joinProject(matchId: Int) {
         client.post("$apiUrl/matches/$matchId/join") { authorize() }.checked()
