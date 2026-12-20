@@ -125,18 +125,18 @@ fun ChatsScreen(
     accessToken: String? = null,
     currentUserId: Int? = null,
     onlineBroadcast: OnlineBroadcastState? = null,
-    initialDemoChatRequest: Int = 0,
     initialMatchId: Int? = null,
     onMatchChatRequestHandled: (Int) -> Unit = {},
-    initialDemoChatId: String = DEMO_CONVERSATION_ID,
+    initialDemoChatId: String? = null,
+    onDemoChatRequestHandled: (String) -> Unit = {},
     demoMessages: Map<String, List<ChatMessageDto>> = emptyMap(),
     onDemoMessagesChange: (String, List<ChatMessageDto>) -> Unit = { _, _ -> },
     onSessionUnauthorized: () -> Unit = {},
 ) {
     var conversations by remember { mutableStateOf(emptyList<ChatConversationDto>()) }
-    var nextCursor by remember { mutableStateOf<String?>(null) }
-    var loadingOlder by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<ChatConversationDto?>(null) }
+    var nextCursor by remember(selected?.id) { mutableStateOf<String?>(null) }
+    var loadingOlder by remember(selected?.id) { mutableStateOf(false) }
     var messages by remember(selected?.id) { mutableStateOf(emptyList<ChatMessageDto>()) }
     var pendingSend by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var draft by remember(selected?.id) { mutableStateOf("") }
@@ -187,8 +187,10 @@ fun ChatsScreen(
         draft = ""
     }
 
-    LaunchedEffect(initialDemoChatRequest) {
-        if (initialDemoChatRequest > 0) openDemoChat(demoConversationList.firstOrNull { it.id == initialDemoChatId } ?: demoConversation)
+    LaunchedEffect(initialDemoChatId) {
+        val id = initialDemoChatId ?: return@LaunchedEffect
+        demoConversationList.firstOrNull { it.id == id }?.let { openDemoChat(it) }
+        onDemoChatRequestHandled(id)
     }
 
     LaunchedEffect(api, accessToken, reload, matchRequest.pendingId) {
@@ -205,6 +207,7 @@ fun ChatsScreen(
                 conversations = it.sortedByDescending { chat -> chat.lastMessage?.createdAt ?: chat.createdAt }
             }
             .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
                 listError = it.toChatMessage("Не удалось загрузить список чатов")
                 if ((it as? ApiException)?.statusCode == 401) onSessionUnauthorized()
             }
@@ -260,6 +263,7 @@ fun ChatsScreen(
                 conversations = conversations.map { if (it.id == conversation.id) it.copy(unreadCount = 0) else it }
             }
             .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
                 error = it.toChatMessage("Не удалось загрузить переписку")
                 if ((it as? ApiException)?.statusCode == 401) onSessionUnauthorized()
             }
@@ -304,6 +308,7 @@ fun ChatsScreen(
             delay(5_000)
             try {
                 conversations = chatApi.conversations().sortedByDescending { it.lastMessage?.createdAt ?: it.createdAt }
+                listError = null
                 selected?.takeUnless { it.id.startsWith("demo:") }?.let { chat ->
                     val page = chatApi.messages(chat.id)
                     messages = (messages + page.messages).distinctBy { it.id }.sortedBy { it.createdAt }
@@ -493,11 +498,12 @@ fun ChatsScreen(
                                         loadingOlder = true
                                         try {
                                             val page = checkNotNull(api).messages(conversation.id, nextCursor)
+                                            if (selected?.id != conversation.id) return@launch
                                             messages = (page.messages + messages).distinctBy { it.id }.sortedBy { it.createdAt }
                                             nextCursor = page.nextCursor
                                         } catch (failure: Throwable) {
                                             if (failure is kotlinx.coroutines.CancellationException) throw failure
-                                            error = failure.toChatMessage("Не удалось загрузить историю")
+                                            if (selected?.id == conversation.id) error = failure.toChatMessage("Не удалось загрузить историю")
                                         } finally { loadingOlder = false }
                                     }
                                 }, enabled = !loadingOlder)

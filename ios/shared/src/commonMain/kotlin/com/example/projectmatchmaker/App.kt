@@ -85,8 +85,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
     var incomingExamples by remember { mutableStateOf(emptyList<IncomingExample>()) }
     var respondingToExample by remember { mutableStateOf<String?>(null) }
     var acceptedIncomingMatchId by remember { mutableStateOf<Int?>(null) }
-    var demoChatRequest by remember { mutableStateOf(0) }
-    var requestedDemoChatId by remember { mutableStateOf("demo:codegarden") }
+    var requestedDemoChatId by remember { mutableStateOf<String?>(null) }
     var demoChatMessages by remember { mutableStateOf(emptyMap<String, List<ChatMessageDto>>()) }
     var incomingLikeAccepted by remember { mutableStateOf(false) }
     var incomingLikeDismissed by remember { mutableStateOf(false) }
@@ -348,8 +347,12 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
 
     val openCatalog = { screen = AppScreen.CATALOG }
     val openMatches = { screen = AppScreen.MATCHES }
-    val openChats = { requestedMatchId = null; screen = AppScreen.CHATS }
-    val openDemoChat = { conversationId: String -> requestedDemoChatId = conversationId; demoChatRequest += 1; screen = AppScreen.CHATS }
+    val openChats = { requestedMatchId = null; requestedDemoChatId = null; screen = AppScreen.CHATS }
+    val openDemoChat = { conversationId: String ->
+        requestedMatchId = null
+        requestedDemoChatId = conversationId
+        screen = AppScreen.CHATS
+    }
     val openProfile = {
         screen = if (profileIsReady || ownedProjectId != null) AppScreen.PROFILE else AppScreen.CREATE_PROFILE
     }
@@ -611,6 +614,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                                 developerCardComplete = false
                                 projectCardComplete = false
                                 requestedMatchId = null
+                                requestedDemoChatId = null
                                 demoChatMessages = emptyMap()
                                 incomingLikeAccepted = false
                                 incomingLikeDismissed = false
@@ -728,7 +732,7 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 } },
                 errorMessage = backendError,
                 onRetry = { matchReloadKey += 1 },
-                onOpenMatchChat = { id -> requestedMatchId = id; screen = AppScreen.CHATS },
+                onOpenMatchChat = { id -> requestedDemoChatId = null; requestedMatchId = id; screen = AppScreen.CHATS },
                 backendEnabled = useBackend && authRepository?.hasSavedSession() == true,
                 currentUserId = profile.backendUserId,
                 incomingExamples = pendingIncomingExamples(incomingExamples, profile.backendUserId, profile.username,
@@ -775,10 +779,10 @@ fun App(useBackend: Boolean = DEFAULT_USE_BACKEND) {
                 accessToken = TokenStorage.getToken(),
                 currentUserId = profile.backendUserId,
                 onlineBroadcast = onlineBroadcast,
-                initialDemoChatRequest = demoChatRequest,
                 initialMatchId = requestedMatchId,
                 onMatchChatRequestHandled = { id -> if (requestedMatchId == id) requestedMatchId = null },
                 initialDemoChatId = requestedDemoChatId,
+                onDemoChatRequestHandled = { id -> if (requestedDemoChatId == id) requestedDemoChatId = null },
                 demoMessages = demoChatMessages,
                 onDemoMessagesChange = { id, messages -> demoChatMessages = demoChatMessages + (id to messages) },
                 onSessionUnauthorized = {
