@@ -63,6 +63,27 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 Если устройств несколько, добавляйте `-s emulator-5554` или другой идентификатор из `adb devices`.
 Удалять приложение или очищать его данные для обычного запуска не нужно.
 
+## Если редактор подчёркивает существующие классы красным
+
+Сначала проверьте сборку из папки `ios`:
+
+```powershell
+.\gradlew.bat :shared:compileAndroidMain :androidApp:assembleDebug
+```
+
+Если сборка успешна, а Android Studio пишет `Unresolved reference` даже для классов
+из этого же проекта, восстановите модель IDE:
+
+1. Оставьте открытым мобильный Gradle-проект `matchmaker-frontend/ios`.
+   Закройте отдельное окно родительской папки `matchmaker-frontend`, если она открыта
+   как обычный Java-проект без Gradle.
+2. Выполните **File → Sync Project with Gradle Files** и дождитесь завершения.
+3. Если подсветка осталась: **File → Repair IDE → Rescan Project Indexes → Reopen Project**.
+
+При состоянии эмулятора `offline` используйте **Cold Boot Now**, а не повторный запуск
+из сохранённого Quick Boot snapshot. Холодная загрузка сохраняет установленные приложения
+и их данные; **Wipe Data** для этого не требуется.
+
 ## Тестовые данные
 
 В проверенных ветках GitHub готового дампа не обнаружено. Скрипт создаёт отдельные
