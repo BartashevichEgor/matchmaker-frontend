@@ -46,7 +46,8 @@
 Из корня репозитория (Node.js 24+):
 
 ```powershell
-node scripts/check-live-chat.mjs "$env:USERPROFILE\Documents\Codex\2026-12-19\video-accounts.json"
+$accounts = Read-Host 'Абсолютный путь к JSON, использованному при подготовке демо-аккаунтов'
+node scripts/check-live-chat.mjs "$accounts"
 ```
 
 Это интеграционная проверка работающих API и WebSocket: доставка двум участникам,

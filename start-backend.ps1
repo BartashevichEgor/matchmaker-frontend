@@ -1,11 +1,22 @@
 param(
     [string]$BackendPath = (Join-Path (Split-Path $PSScriptRoot -Parent) 'matchmaker-backend'),
-    [string]$RuntimePath = (Join-Path $env:USERPROFILE 'Documents\Codex\matchmaker-runtime'),
+    [string]$RuntimePath = $env:MATCHMAKER_RUNTIME,
     [switch]$Restart,
     [switch]$SkipAndroid
 )
 $ErrorActionPreference = 'Stop'
 $BackendPath = (Resolve-Path -LiteralPath $BackendPath).Path
+if (!$RuntimePath) {
+    $runtimeFile = Join-Path $PSScriptRoot 'runtime-path.local'
+    $RuntimePath = if (Test-Path -LiteralPath $runtimeFile -PathType Leaf) {
+        (Get-Content -LiteralPath $runtimeFile -Raw).Trim()
+    } else {
+        Join-Path $env:LOCALAPPDATA 'Matchmaker\runtime'
+    }
+}
+if (!(Test-Path -LiteralPath $RuntimePath -PathType Container)) {
+    throw 'Runtime directory not found. Pass -RuntimePath pointing to the prepared Node.js and PostgreSQL folder. See ios/docs/local-start.md.'
+}
 $RuntimePath = (Resolve-Path -LiteralPath $RuntimePath).Path
 
 function Test-Health([string]$Url) {

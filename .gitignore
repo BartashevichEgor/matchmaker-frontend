@@ -1,8 +1,8 @@
 *.iml
 .kotlin
 .gradle
-.gradle-codex/
-**/.gradle-local/
+.gradle-*/
+/runtime-path.local
 **/build/
 xcuserdata
 !src/**/build/
