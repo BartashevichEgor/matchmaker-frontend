@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index';
 import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type ResetPasswordInput, type User, type WebSession } from './auth-types';
 import { credentialsSchema, normalizeEmail, normalizeUsername, registerInputSchema } from './auth-schemas';
 
@@ -19,7 +20,7 @@ function getStorage(): Storage {
   try {
     return window.localStorage;
   } catch (error) {
-    throw new AuthError('storage_unavailable', 'Локальное хранилище недоступно', error);
+    throw new AuthError('storage_unavailable', tr('local_storage_is_unavailable'), error);
   }
 }
 
@@ -31,7 +32,7 @@ function runStorageOperation<T>(operation: (storage: Storage) => T): T {
       throw error;
     }
 
-    throw new AuthError('storage_unavailable', 'Локальное хранилище недоступно', error);
+    throw new AuthError('storage_unavailable', tr('local_storage_is_unavailable'), error);
   }
 }
 
@@ -160,7 +161,7 @@ function validateCredentials(input: CredentialsInput): CredentialsInput {
   const parsed = credentialsSchema.safeParse(normalizeCredentials(input));
 
   if (!parsed.success) {
-    throw new AuthError('validation_error', parsed.error.issues[0]?.message ?? 'Некорректные данные');
+    throw new AuthError('validation_error', parsed.error.issues[0]?.message ?? tr('invalid_data'));
   }
 
   return parsed.data;
@@ -170,7 +171,7 @@ function validateRegisterInput(input: RegisterInput): RegisterInput {
   const parsed = registerInputSchema.safeParse(normalizeRegisterInput(input));
 
   if (!parsed.success) {
-    throw new AuthError('validation_error', parsed.error.issues[0]?.message ?? 'Некорректные данные');
+    throw new AuthError('validation_error', parsed.error.issues[0]?.message ?? tr('invalid_data'));
   }
 
   return parsed.data;
@@ -181,7 +182,7 @@ function createUserRecord(input: RegisterInput): StoredUser {
   const users = readUsers();
 
   if (users.some((user) => user.email === validatedInput.email)) {
-    throw new AuthError('duplicate_email', 'Пользователь с таким email уже существует');
+    throw new AuthError('duplicate_email', tr('duplicate_email_short'));
   }
 
   const user: StoredUser = {
@@ -205,7 +206,7 @@ function authenticateUser(input: CredentialsInput): StoredUser {
   const matchedUser = users.find((user) => user.email === validatedInput.email);
 
   if (!matchedUser || matchedUser.password !== validatedInput.password) {
-    throw new AuthError('invalid_credentials', 'Неверный email или пароль');
+    throw new AuthError('invalid_credentials', tr('invalid_credentials_short'));
   }
 
   writeSession({ userId: matchedUser.id });

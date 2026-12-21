@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
@@ -12,6 +13,7 @@ import { deleteProfilePhoto, getOwnProfilePhoto, uploadProfilePhoto } from '../.
 import { ProfilePhotoCropper } from '../../features/profile-photo/ui/ProfilePhotoCropper';
 
 export function CreateProfilePage() {
+  useLocale();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [step, setStep] = useState(searchParams.get('step') === '2' ? 2 : 1);
@@ -49,7 +51,7 @@ export function CreateProfilePage() {
   useEffect(() => () => { if (photoUrlRef.current) URL.revokeObjectURL(photoUrlRef.current); }, []);
 
   useEffect(() => {
-    if (step === 1 && formError.startsWith('Заполните обязательное поле «О себе»')) aboutRef.current?.focus();
+    if (step === 1 && formError.startsWith(tr('fill_in_the_required_about_field'))) aboutRef.current?.focus();
   }, [formError, step]);
 
   useEffect(() => {
@@ -70,14 +72,14 @@ export function CreateProfilePage() {
       setPreservedSkillLevels(profile.skills.filter((item) => !knownSkillIds.has(item.skill_id)));
       if (profile.has_photo) getOwnProfilePhoto().then((blob) => {
         if (!controller.signal.aborted) updatePhotoUrl(URL.createObjectURL(blob));
-      }).catch(() => { if (!controller.signal.aborted) setPhotoError('Не удалось загрузить фото профиля.'); });
+      }).catch(() => { if (!controller.signal.aborted) setPhotoError(tr('could_not_load_the_profile_photo')); });
       setWorkFormat(profile.work_format); setInterests(profile.interests);
       setBirthDate(profile.birth_date ?? '');
       updateDraft('firstName', profile.first_name); updateDraft('lastName', profile.last_name);
       updateDraft('about', profile.bio); updateDraft('experience', profile.experience);
       updateDraft('github', profile.github_url ?? ''); updateDraft('role', allRoleItems.find((item) => item.id === profile.role_id)?.name ?? '');
       setFormState('ready');
-    }).catch((error: unknown) => { if (!controller.signal.aborted) { setFormError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); setFormState('error'); } });
+    }).catch((error: unknown) => { if (!controller.signal.aborted) { setFormError(error instanceof Error ? error.message : tr('could_not_load_the_profile')); setFormState('error'); } });
     return () => controller.abort();
   }, [retry]);
 
@@ -85,10 +87,10 @@ export function CreateProfilePage() {
     if (!file) return;
     setPhotoError('');
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setPhotoError('Выберите изображение JPEG, PNG или WebP.'); return;
+      setPhotoError(tr('choose_a_jpeg_png_or_webp_image')); return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setPhotoError('Размер файла должен быть не больше 5 МБ.'); return;
+      setPhotoError(tr('the_file_must_be_at_most_5_mb')); return;
     }
     setPendingPhoto(file);
   };
@@ -102,7 +104,7 @@ export function CreateProfilePage() {
       setPendingPhoto(undefined);
       return true;
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Не удалось загрузить фото.';
+      const message = error instanceof Error ? error.message : tr('could_not_load_the_photo');
       setPhotoError(message);
       throw new Error(message);
     } finally { setPhotoBusy(false); }
@@ -111,7 +113,7 @@ export function CreateProfilePage() {
   const handlePhotoDelete = async () => {
     setPhotoBusy(true); setPhotoError('');
     try { await deleteProfilePhoto(); updatePhotoUrl(undefined); }
-    catch (error) { setPhotoError(error instanceof Error ? error.message : 'Не удалось удалить фото.'); }
+    catch (error) { setPhotoError(error instanceof Error ? error.message : tr('could_not_delete_the_photo')); }
     finally { setPhotoBusy(false); }
   };
 
@@ -120,13 +122,13 @@ export function CreateProfilePage() {
     if (!draft.firstName.trim() || !draft.lastName.trim() || !draft.about.trim() || !role) {
       setStep(1);
       setFormError(!draft.about.trim()
-        ? 'Заполните обязательное поле «О себе», чтобы продолжить.'
-        : 'Заполните имя, фамилию и роль, чтобы продолжить.');
+        ? tr('fill_in_the_required_about_field_to_continue')
+        : tr('enter_your_first_name_last_name_and_role_to_continue'));
       if (!draft.about.trim()) aboutRef.current?.focus();
       return;
     }
     if (!(selectedSkills.length + preservedSkillLevels.length)) {
-      setFormError('Выберите хотя бы один навык из каталога.'); return;
+      setFormError(tr('select_at_least_one_skill_from_the_catalog')); return;
     }
     setFormState('saving'); setFormError('');
     try {
@@ -134,17 +136,17 @@ export function CreateProfilePage() {
       navigate('/profile');
     } catch (error) {
       setFormState('ready');
-      setFormError(error instanceof ApiClientError && error.status === 409 ? 'Профиль конфликтует с текущими данными. Обновите страницу.' : error instanceof Error ? error.message : 'Не удалось сохранить профиль.');
+      setFormError(error instanceof ApiClientError && error.status === 409 ? tr('the_profile_conflicts_with_current_data_refresh_the_page') : error instanceof Error ? error.message : tr('could_not_save_the_profile'));
     }
   };
 
   const continueToSkills = () => {
     const role = roles.find((item) => item.name === draft.role);
     if (!draft.firstName.trim() || !draft.lastName.trim() || !role) {
-      setFormError('Заполните имя, фамилию и роль, чтобы продолжить.'); return;
+      setFormError(tr('enter_your_first_name_last_name_and_role_to_continue')); return;
     }
     if (!draft.about.trim()) {
-      setFormError('Заполните обязательное поле «О себе», чтобы продолжить.');
+      setFormError(tr('fill_in_the_required_about_field_to_continue'));
       aboutRef.current?.focus();
       return;
     }
@@ -152,26 +154,26 @@ export function CreateProfilePage() {
     setStep(2);
   };
 
-  if (formState === 'loading') return <p role="status">Загружаем профиль…</p>;
-  if (formState === 'error') return <section role="alert"><p>{formError}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>Повторить</button></section>;
+  if (formState === 'loading') return <p role="status">{tr('loading_profile')}</p>;
+  if (formState === 'error') return <section role="alert"><p>{localizeMessage(formError)}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>{tr('retry')}</button></section>;
 
   return (
     <section className="create-profile-page" aria-labelledby="create-profile-title">
       <form className="create-profile-form" onSubmit={(event) => event.preventDefault()}>
-        <h1 id="create-profile-title">Создание профиля</h1>
-        <p className="create-profile-form__step">Шаг {step} из 2 · {step === 1 ? 'Основное' : 'Навыки и образование'}</p>
+        <h1 id="create-profile-title">{tr('create_profile')}</h1>
+        <p className="create-profile-form__step">{tr('step')} {step} {tr('of_2')} {step === 1 ? tr('basic_information') : tr('skills_and_education')}</p>
         <div className="create-profile-form__progress"><span className={step === 2 ? 'is-complete' : ''} /></div>
 
         {step === 1 ? (
           <div className="create-profile-form__body">
             <div className="create-profile-name-grid">
               <label className="create-profile-field">
-                <span>Имя *</span>
-                <input placeholder="Ваше имя" value={draft.firstName} onChange={(event) => updateDraft('firstName', event.target.value)} />
+                <span>{tr('first_name')}</span>
+                <input placeholder={tr('your_first_name')} value={draft.firstName} onChange={(event) => updateDraft('firstName', event.target.value)} />
               </label>
               <label className="create-profile-field">
-                <span>Фамилия *</span>
-                <input placeholder="Ваша фамилия" value={draft.lastName} onChange={(event) => updateDraft('lastName', event.target.value)} />
+                <span>{tr('last_name')}</span>
+                <input placeholder={tr('your_last_name')} value={draft.lastName} onChange={(event) => updateDraft('lastName', event.target.value)} />
               </label>
             </div>
 
@@ -179,82 +181,82 @@ export function CreateProfilePage() {
               const role = items[0];
               if (role) setRoles((current) => current.some((item) => item.id === role.id) ? current : [...current, role]);
               updateDraft('role', role?.name ?? '');
-            }} multiple={false} label="Роль в команде *" allowCreate /></div>
+            }} multiple={false} label={tr('team_role')} allowCreate /></div>
             <label className="create-profile-field create-profile-photo-about">
-              <span>О себе *</span>
-              <textarea ref={aboutRef} aria-required="true" placeholder="Расскажите о себе и своих проектах" value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
+              <span>{tr('about_required')}</span>
+              <textarea ref={aboutRef} aria-required="true" placeholder={tr('tell_us_about_yourself_and_your_projects')} value={draft.about} onChange={(event) => updateDraft('about', event.target.value)} />
             </label>
 
             <Accordion
               className="create-profile-accordion"
-              title="Фото профиля (необязательно)"
+              title={tr('profile_photo_optional')}
               open={photoOpen}
               onToggle={() => setPhotoOpen((open) => !open)}
             >
               <div className="create-profile-photo">
-                <ProfileAvatar name={displayName || 'Ваш профиль'} src={photoUrl} className="create-profile-photo__avatar" />
+                <ProfileAvatar name={displayName || tr('your_profile')} src={photoUrl} className="create-profile-photo__avatar" />
                 <span>
-                  <strong>{photoUrl ? 'Фото профиля' : 'Добавьте фото профиля'}</strong>
-                  <small>JPEG, PNG или WebP · до 5 МБ</small>
+                  <strong>{photoUrl ? tr('profile_photo') : tr('add_a_profile_photo')}</strong>
+                  <small>{tr('jpeg_png_or_webp_up_to_5_mb')}</small>
                   <label className="button button-secondary create-profile-photo__button">
-                    {photoBusy ? 'Обрабатываем…' : photoUrl ? 'Заменить фото' : 'Загрузить фото'}
-                    <input aria-label="Загрузить фото профиля" type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy} onChange={(event) => { void handlePhotoChange(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+                    {photoBusy ? tr('processing') : photoUrl ? tr('replace_photo') : tr('upload_photo')}
+                    <input aria-label={tr('upload_profile_photo')} type="file" accept="image/jpeg,image/png,image/webp" disabled={photoBusy} onChange={(event) => { void handlePhotoChange(event.target.files?.[0]); event.currentTarget.value = ''; }} />
                   </label>
-                  {photoUrl ? <button className="create-profile-photo__remove" type="button" disabled={photoBusy} onClick={() => void handlePhotoDelete()}>Удалить фото</button> : null}
+                  {photoUrl ? <button className="create-profile-photo__remove" type="button" disabled={photoBusy} onClick={() => void handlePhotoDelete()}>{tr('delete_photo')}</button> : null}
                 </span>
               </div>
-              {photoError ? <p role="alert">{photoError}</p> : null}
+              {photoError ? <p role="alert">{localizeMessage(photoError)}</p> : null}
             </Accordion>
 
-            {pendingPhoto ? <ProfilePhotoCropper file={pendingPhoto} name={displayName || 'Ваш профиль'} onCancel={() => setPendingPhoto(undefined)} onConfirm={handlePhotoConfirm} /> : null}
+            {pendingPhoto ? <ProfilePhotoCropper file={pendingPhoto} name={displayName || tr('your_profile')} onCancel={() => setPendingPhoto(undefined)} onConfirm={handlePhotoConfirm} /> : null}
 
-            {formError ? <p role="alert">{formError}</p> : null}
-            <small className="create-profile-required">* Обязательные поля</small>
+            {formError ? <p role="alert">{localizeMessage(formError)}</p> : null}
+            <small className="create-profile-required">{tr('required_fields')}</small>
             <button className="button button-primary create-profile-submit" type="button" onClick={continueToSkills}>
-              Далее: навыки и образование
+              {tr('next_skills_and_education')}
             </button>
           </div>
         ) : (
           <div className="create-profile-form__body">
             <div className="create-profile-field">
-              <span>Навыки *</span>
-              <SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label="Поиск и добавление навыков" allowCreate />
-              {preservedSkillLevels.length ? <small>Ранее сохранённые навыки также будут сохранены.</small> : null}
+              <span>{tr('skills_required')}</span>
+              <SkillPicker value={selectedSkills} onChange={updateSelectedSkills} multiple label={tr('search_and_add_skills')} allowCreate />
+              {preservedSkillLevels.length ? <small>{tr('previously_saved_skills_will_also_be_kept')}</small> : null}
             </div>
 
             <label className="create-profile-field">
-              <span>Опыт работы</span>
-              <input placeholder="Учебные и личные проекты" value={draft.experience} onChange={(event) => updateDraft('experience', event.target.value)} />
+              <span>{tr('work_experience')}</span>
+              <input placeholder={tr('academic_and_personal_projects')} value={draft.experience} onChange={(event) => updateDraft('experience', event.target.value)} />
             </label>
             <label className="create-profile-field">
-              <span>Дата рождения</span>
+              <span>{tr('date_of_birth')}</span>
               <input type="date" value={birthDate} onChange={(event) => setBirthDate(event.target.value)} />
             </label>
             <label className="create-profile-field">
-              <span>Интересы</span>
+              <span>{tr('interests')}</span>
               <textarea value={interests} maxLength={2000} onChange={(event) => setInterests(event.target.value)} />
             </label>
             <Accordion
               className="create-profile-accordion"
-              title="Формат работы"
+              title={tr('work_format')}
               open={workFormatOpen}
               onToggle={() => setWorkFormatOpen((open) => !open)}
             >
-              <fieldset className="create-profile-choice-list" aria-label="Формат работы">
-                <legend>Как вам удобно работать?</legend>
-                <label><input type="radio" name="profile-work-format" value="remote" checked={workFormat === 'remote'} onChange={() => setWorkFormat('remote')} /> Удалённо</label>
-                <label><input type="radio" name="profile-work-format" value="hybrid" checked={workFormat === 'hybrid'} onChange={() => setWorkFormat('hybrid')} /> Гибрид</label>
-                <label><input type="radio" name="profile-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> В офисе</label>
+              <fieldset className="create-profile-choice-list" aria-label={tr('work_format')}>
+                <legend>{tr('how_do_you_prefer_to_work')}</legend>
+                <label><input type="radio" name="profile-work-format" value="remote" checked={workFormat === 'remote'} onChange={() => setWorkFormat('remote')} /> {tr('remote')}</label>
+                <label><input type="radio" name="profile-work-format" value="hybrid" checked={workFormat === 'hybrid'} onChange={() => setWorkFormat('hybrid')} /> {tr('hybrid')}</label>
+                <label><input type="radio" name="profile-work-format" value="onsite" checked={workFormat === 'onsite'} onChange={() => setWorkFormat('onsite')} /> {tr('on_site')}</label>
               </fieldset>
             </Accordion>
-            <small className="create-profile-required">Опыт, дата рождения и интересы необязательны.</small>
+            <small className="create-profile-required">{tr('experience_date_of_birth_and_interests_are_optional')}</small>
             <div className="create-profile-actions">
-              <button className="create-profile-back" type="button" onClick={() => setStep(1)}>Назад</button>
+              <button className="create-profile-back" type="button" onClick={() => setStep(1)}>{tr('back')}</button>
               <button className="button button-primary create-profile-submit" type="button" disabled={formState === 'saving'} onClick={() => void saveProfile()}>
-                {formState === 'saving' ? 'Сохраняем…' : 'Сохранить профиль'}
+                {formState === 'saving' ? tr('saving') : tr('save_profile')}
               </button>
             </div>
-            {formError ? <p role="alert">{formError}</p> : null}
+            {formError ? <p role="alert">{localizeMessage(formError)}</p> : null}
           </div>
         )}
       </form>

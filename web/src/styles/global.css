@@ -2430,11 +2430,17 @@ body {
   font-size: 1rem;
 }
 
-.app-sidebar__footer-copy {
+.app-sidebar__bottom {
   position: absolute;
-  bottom: clamp(96px, 20vh, 216px);
+  bottom: clamp(24px, calc(20vh - 64px), 152px);
   left: 48px;
   right: 48px;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+}
+
+.app-sidebar__footer-copy {
   margin: 0;
   color: var(--mm-cream);
   font-size: 1rem;
@@ -2570,7 +2576,7 @@ body {
     left: 24px;
   }
 
-  .app-sidebar__footer-copy {
+  .app-sidebar__bottom {
     left: 32px;
     right: 32px;
   }
@@ -2628,6 +2634,7 @@ body {
   }
 
   .app-sidebar__brand-story,
+  .app-sidebar__bottom,
   .app-sidebar__footer-copy {
     display: none;
   }
@@ -3692,4 +3699,66 @@ body {
   color: var(--mm-cream);
   background: var(--mm-wine-soft);
   font-weight: 700;
+}
+
+.language-selector {
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--mm-wine);
+  border-radius: 10px;
+  color: var(--mm-wine);
+  background: var(--mm-cream);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 750;
+  line-height: 1;
+  cursor: pointer;
+}
+.language-selector:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+.auth-page-layout > .language-selector {
+  position: absolute;
+  z-index: 4;
+  bottom: 24px;
+  left: clamp(24px, 3vw, 48px);
+  border-color: var(--auth-cream);
+  color: var(--auth-cream);
+  background: var(--auth-burgundy);
+}
+.app-header > .language-selector {
+  margin-left: 1rem;
+}
+.app-sidebar__bottom > .language-selector {
+  border-color: var(--mm-cream);
+  color: var(--mm-cream);
+  background: transparent;
+}
+@media (min-width: 1101px) {
+  .app-header > .language-selector { display: none; }
+}
+@media (min-width: 1101px) and (max-width: 1450px) {
+  .app-header { padding-inline: 16px; }
+  .app-header__nav { gap: clamp(8px, 1vw, 18px); }
+  .app-header > .language-selector { margin-left: 0.5rem; }
+}
+@media (max-width: 1100px) {
+  .app-sidebar__bottom > .language-selector { display: none; }
+  .auth-page-layout > .language-selector {
+    right: 22px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: auto;
+  }
+  .auth-page-layout__form { padding-bottom: 80px; }
+  .app-header > .language-selector {
+    margin-left: auto;
+    border-color: var(--mm-cream);
+    color: var(--mm-cream);
+    background: var(--mm-wine);
+  }
 }

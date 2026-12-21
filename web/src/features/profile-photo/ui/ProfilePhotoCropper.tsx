@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../../shared/i18n/index';
 import { useEffect, useRef, useState } from 'react';
 
 export type CropSelection = { x: number; y: number; size: number };
@@ -8,17 +9,17 @@ const MAX_PIXELS = 20_000_000;
 const MAX_OUTPUT_BYTES = 512 * 1024;
 
 function validateImageFile(file: File) {
-  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error('Выберите изображение JPEG, PNG или WebP.');
-  if (file.size > MAX_SOURCE_BYTES) throw new Error('Размер файла должен быть не больше 5 МБ.');
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) throw new Error(tr('choose_a_jpeg_png_or_webp_image'));
+  if (file.size > MAX_SOURCE_BYTES) throw new Error(tr('the_file_must_be_at_most_5_mb'));
 }
 
 async function decodeImage(file: File) {
   validateImageFile(file);
-  if (!('createImageBitmap' in window)) throw new Error('Браузер не поддерживает обработку фото.');
+  if (!('createImageBitmap' in window)) throw new Error(tr('your_browser_does_not_support_photo_editing'));
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   if (bitmap.width * bitmap.height > MAX_PIXELS) {
     bitmap.close();
-    throw new Error('Изображение слишком большое. Выберите фото с разрешением до 20 мегапикселей.');
+    throw new Error(tr('the_image_is_too_large_choose_a_photo_up_to_20_megapixels'));
   }
   return bitmap;
 }
@@ -30,7 +31,7 @@ function boundedOffset(value: number, imageSize: number, scale: number) {
 }
 
 function canvasBlob(canvas: HTMLCanvasElement, quality: number) {
-  return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Не удалось обработать фото. Попробуйте другое изображение.')), 'image/jpeg', quality));
+  return new Promise<Blob>((resolve, reject) => canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error(tr('could_not_process_the_photo_try_another_image'))), 'image/jpeg', quality));
 }
 
 export async function cropProfilePhoto(file: File, selection: CropSelection, sourceBitmap?: ImageBitmap) {
@@ -38,7 +39,7 @@ export async function cropProfilePhoto(file: File, selection: CropSelection, sou
   const bitmap = sourceBitmap ?? await decodeImage(file);
   if (bitmap.width * bitmap.height > MAX_PIXELS) {
     if (!sourceBitmap) bitmap.close();
-    throw new Error('Изображение слишком большое. Выберите фото с разрешением до 20 мегапикселей.');
+    throw new Error(tr('the_image_is_too_large_choose_a_photo_up_to_20_megapixels'));
   }
   try {
     const cropSize = Math.max(1, Math.min(selection.size, bitmap.width, bitmap.height));
@@ -46,7 +47,7 @@ export async function cropProfilePhoto(file: File, selection: CropSelection, sou
     const y = Math.max(0, Math.min(bitmap.height - cropSize, selection.y));
     const canvas = document.createElement('canvas');
     const context = canvas.getContext('2d');
-    if (!context) throw new Error('Браузер не поддерживает обработку фото.');
+    if (!context) throw new Error(tr('your_browser_does_not_support_photo_editing'));
 
     for (let outputSize = 512; ; outputSize = Math.max(128, Math.floor(outputSize * 0.9))) {
       canvas.width = outputSize;
@@ -60,7 +61,7 @@ export async function cropProfilePhoto(file: File, selection: CropSelection, sou
       }
       if (outputSize === 128) break;
     }
-    throw new Error('Не удалось сжать фото до 512 КБ. Выберите другое изображение.');
+    throw new Error(tr('could_not_compress_the_photo_to_512_kb_choose_another_image'));
   } finally {
     if (!sourceBitmap) bitmap.close();
   }
@@ -69,6 +70,7 @@ export async function cropProfilePhoto(file: File, selection: CropSelection, sou
 type Props = { file: File; name: string; onCancel(): void; onConfirm(file: File): Promise<boolean> };
 
 export function ProfilePhotoCropper({ file, name, onCancel, onConfirm }: Props) {
+  useLocale();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const bitmapRef = useRef<ImageBitmap>();
@@ -93,7 +95,7 @@ export function ProfilePhotoCropper({ file, name, onCancel, onConfirm }: Props) 
       if (!active) { bitmap.close(); return; }
       bitmapRef.current = bitmap;
       setImageSize({ width: bitmap.width, height: bitmap.height });
-    }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Не удалось открыть фото.'));
+    }).catch((cause: unknown) => setError(cause instanceof Error ? cause.message : tr('could_not_open_the_photo')));
     return () => { active = false; bitmapRef.current?.close(); bitmapRef.current = undefined; };
   }, [file]);
 
@@ -132,21 +134,21 @@ export function ProfilePhotoCropper({ file, name, onCancel, onConfirm }: Props) 
       const saved = await onConfirm(result);
       if (saved === false) setBusy(false);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Не удалось сохранить фото.');
+      setError(cause instanceof Error ? cause.message : tr('could_not_save_the_photo'));
       setBusy(false);
     }
   };
 
   return (
     <dialog ref={dialogRef} className="profile-photo-cropper" aria-labelledby="profile-photo-crop-title" onCancel={(event) => { event.preventDefault(); if (!busy) onCancel(); }}>
-      <h2 id="profile-photo-crop-title">Настройте фото профиля</h2>
-      <p>Перетащите фото, чтобы выбрать область. Фото будет обрезано по кругу.</p>
-      <canvas ref={canvasRef} className="profile-photo-cropper__canvas" aria-label={`Предпросмотр фото профиля: ${name}`} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y }; }} onPointerMove={move} onPointerUp={() => { dragRef.current = undefined; }} onPointerCancel={() => { dragRef.current = undefined; }} />
-      {imageSize ? <label className="profile-photo-cropper__zoom">Масштаб <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => { setZoom(Number(event.target.value)); setOffset({ x: 0, y: 0 }); }} /></label> : null}
-      {error ? <p role="alert">{error}</p> : null}
+      <h2 id="profile-photo-crop-title">{tr('adjust_your_profile_photo')}</h2>
+      <p>{tr('drag_the_photo_to_select_an_area_it_will_be_cropped_into_a_circle')}</p>
+      <canvas ref={canvasRef} width={VIEW_SIZE} height={VIEW_SIZE} className="profile-photo-cropper__canvas" aria-label={tr('profile_photo_preview', { v0: name })} onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); dragRef.current = { x: event.clientX, y: event.clientY, offsetX: offset.x, offsetY: offset.y }; }} onPointerMove={move} onPointerUp={() => { dragRef.current = undefined; }} onPointerCancel={() => { dragRef.current = undefined; }} />
+      {imageSize ? <label className="profile-photo-cropper__zoom">{tr('zoom')} <input type="range" min="1" max="3" step="0.01" value={zoom} onChange={(event) => { setZoom(Number(event.target.value)); setOffset({ x: 0, y: 0 }); }} /></label> : null}
+      {error ? <p role="alert">{localizeMessage(error)}</p> : null}
       <div className="profile-photo-cropper__actions">
-        <button className="button button-secondary" type="button" onClick={onCancel} disabled={busy}>Отмена</button>
-        <button className="button button-primary" type="button" onClick={() => void confirm()} disabled={!imageSize || busy}>{busy ? 'Сохраняем…' : 'Применить фото'}</button>
+        <button className="button button-secondary" type="button" onClick={onCancel} disabled={busy}>{tr('cancel')}</button>
+        <button className="button button-primary" type="button" onClick={() => void confirm()} disabled={!imageSize || busy}>{busy ? tr('saving') : tr('apply_photo')}</button>
       </div>
     </dialog>
   );

@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
@@ -8,6 +9,7 @@ type ProtectedRouteProps = {
 };
 
 export function ProtectedRoute({ children }: ProtectedRouteProps) {
+  useLocale();
   const { user, isInitialized, authError, authErrorCode, retrySession } = useAuth();
   const location = useLocation();
 
@@ -19,9 +21,9 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
     if (authError && authErrorCode !== 'session_expired' && authErrorCode !== 'session_changed') {
       return (
         <main className="auth-form" role="alert">
-          <p>{authError}</p>
+          <p>{localizeMessage(authError)}</p>
           <button className="button button-primary" type="button" onClick={() => void retrySession()}>
-            Повторить проверку сессии
+            {tr('retry_session_check')}
           </button>
         </main>
       );

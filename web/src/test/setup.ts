@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, vi } from 'vitest';
 
+Object.defineProperty(window.navigator, 'languages', { configurable: true, value: ['ru-RU'] });
+
 const completeOnboarding = {
 	mode: 'developer',
 	profile: { exists: true, complete: true, visibility: 'published' },

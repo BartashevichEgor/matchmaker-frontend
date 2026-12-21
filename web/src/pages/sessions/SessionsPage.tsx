@@ -1,14 +1,16 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider';
 import type { WebSession } from '../../shared/lib/auth/auth-types';
 
-function formatDate(value: string | number | null): string {
-  if (value === null) return 'Пока не использовалась';
+function formatDate(value: string | number | null, locale: string): string {
+  if (value === null) return tr('never_used');
   const date = new Date(typeof value === 'number' ? value * 1000 : value);
-  return Number.isNaN(date.getTime()) ? 'Дата неизвестна' : date.toLocaleString('ru-RU');
+  return Number.isNaN(date.getTime()) ? tr('unknown_date') : date.toLocaleString(locale);
 }
 
 export function SessionsPage() {
+  const locale = useLocale();
   const { getSessions, revokeSession, logoutAll } = useAuth();
   const [sessions, setSessions] = useState<WebSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -21,7 +23,7 @@ export function SessionsPage() {
     void getSessions().then((items) => {
       if (active) setSessions(items);
     }).catch(() => {
-      if (active) setError('Не удалось загрузить список сессий. Попробуйте обновить страницу.');
+      if (active) setError(tr('could_not_load_sessions_try_refreshing_the_page'));
     }).finally(() => {
       if (active) setIsLoading(false);
     });
@@ -35,19 +37,19 @@ export function SessionsPage() {
     try {
       await revokeSession(session.id);
       setSessions(await getSessions());
-      setNotice('Сессия завершена. Если это была текущая сессия, вы вышли из аккаунта.');
+      setNotice(tr('session_ended_if_this_was_your_current_session_you_have_been_logg'));
     } catch {
       try {
         const latest = await getSessions();
         setSessions(latest);
         if (!latest.some((item) => item.id === session.id)) {
-          setNotice('Сессия уже завершена. Список обновлён.');
+          setNotice(tr('session_already_ended_the_list_has_been_refreshed'));
           return;
         }
       } catch {
         // Keep the original action error when the session list cannot be refreshed.
       }
-      setError('Не удалось завершить сессию. Попробуйте ещё раз.');
+      setError(tr('could_not_end_the_session_please_try_again'));
     } finally {
       setBusyId(null);
     }
@@ -60,7 +62,7 @@ export function SessionsPage() {
     try {
       await logoutAll();
     } catch {
-      setError('Не удалось завершить все сессии. Попробуйте ещё раз.');
+      setError(tr('could_not_end_all_sessions_please_try_again'));
     } finally {
       setBusyId(null);
     }
@@ -70,32 +72,32 @@ export function SessionsPage() {
     <section className="sessions-page" aria-labelledby="sessions-title">
       <header className="sessions-page__header">
         <div>
-          <h1 id="sessions-title">Активные сессии</h1>
-          <p>Завершите сессии на устройствах, которыми больше не пользуетесь.</p>
+          <h1 id="sessions-title">{tr('active_sessions')}</h1>
+          <p>{tr('end_sessions_on_devices_you_no_longer_use')}</p>
         </div>
         <button className="button button-secondary" type="button" onClick={() => void handleLogoutAll()} disabled={isLoading || busyId !== null || sessions.length === 0}>
-          {busyId === 'all' ? 'Завершаем...' : 'Завершить все'}
+          {busyId === 'all' ? tr('ending') : tr('end_all')}
         </button>
       </header>
-      {error ? <p role="alert" className="sessions-page__message sessions-page__message--error">{error}</p> : null}
-      {notice ? <p role="status" className="sessions-page__message">{notice}</p> : null}
-      {isLoading ? <p role="status">Загружаем сессии…</p> : null}
-      {!isLoading && !error && sessions.length === 0 ? <p className="sessions-page__empty">Активных сессий нет.</p> : null}
+      {error ? <p role="alert" className="sessions-page__message sessions-page__message--error">{localizeMessage(error)}</p> : null}
+      {notice ? <p role="status" className="sessions-page__message">{localizeMessage(notice)}</p> : null}
+      {isLoading ? <p role="status">{tr('loading_sessions')}</p> : null}
+      {!isLoading && !error && sessions.length === 0 ? <p className="sessions-page__empty">{tr('no_active_sessions')}</p> : null}
       {!isLoading && sessions.length > 0 ? (
         <ul className="sessions-page__list">
           {sessions.map((session, index) => (
             <li className="sessions-page__item" key={session.id}>
               <div>
-                <h2>Устройство {index + 1}</h2>
-                <p>{session.userAgent || 'Браузер не определён'}</p>
+                <h2>{tr('device')} {index + 1}</h2>
+                <p>{session.userAgent || tr('unknown_browser')}</p>
                 <dl>
-                  <div><dt>Создана</dt><dd>{formatDate(session.createdAt)}</dd></div>
-                  <div><dt>Последняя активность</dt><dd>{formatDate(session.lastUsedAt)}</dd></div>
-                  <div><dt>Истекает</dt><dd>{formatDate(session.expiresAt)}</dd></div>
+                  <div><dt>{tr('created')}</dt><dd>{formatDate(session.createdAt, locale)}</dd></div>
+                  <div><dt>{tr('last_active')}</dt><dd>{formatDate(session.lastUsedAt, locale)}</dd></div>
+                  <div><dt>{tr('expires')}</dt><dd>{formatDate(session.expiresAt, locale)}</dd></div>
                 </dl>
               </div>
-              <button className="button button-secondary" type="button" aria-label={`Завершить сессию ${index + 1}`} onClick={() => void handleRevoke(session)} disabled={busyId !== null}>
-                {busyId === session.id ? 'Завершаем...' : 'Завершить'}
+              <button className="button button-secondary" type="button" aria-label={tr('end_session', { v0: (index + 1) })} onClick={() => void handleRevoke(session)} disabled={busyId !== null}>
+                {busyId === session.id ? tr('ending') : tr('end')}
               </button>
             </li>
           ))}

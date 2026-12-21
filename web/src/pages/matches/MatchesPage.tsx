@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ApiClientError } from '../../shared/lib/api-client';
@@ -9,6 +10,7 @@ import { ProfileAvatar } from '../../entities/profile/ui/ProfileAvatar';
 const PAGE_SIZE = 20;
 
 export function MatchesPage() {
+  useLocale();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [matches, setMatches] = useState<MatchRead[]>([]);
@@ -32,7 +34,7 @@ export function MatchesPage() {
           navigate('/login', { replace: true });
           return;
         }
-        setError(reason instanceof ApiClientError ? reason.message : 'Не удалось загрузить мэтчи.');
+        setError(reason instanceof ApiClientError ? reason.message : tr('could_not_load_matches'));
         setState('error');
       }
     });
@@ -40,28 +42,28 @@ export function MatchesPage() {
   }, [navigate, offset, retry]);
 
   return <section className="matches-page" aria-labelledby="matches-title">
-    <h1 id="matches-title">Мэтчи</h1>
-    {state === 'loading' ? <p role="status">Загружаем мэтчи…</p> : null}
-    {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>Повторить</button></div> : null}
-    {state === 'ready' && matches.length === 0 && offset === 0 ? <p>Пока нет взаимных симпатий. Они появятся здесь.</p> : null}
+    <h1 id="matches-title">{tr('matches')}</h1>
+    {state === 'loading' ? <p role="status">{tr('loading_matches')}</p> : null}
+    {state === 'error' ? <div role="alert"><p>{localizeMessage(error)}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>{tr('retry')}</button></div> : null}
+    {state === 'ready' && matches.length === 0 && offset === 0 ? <p>{tr('no_mutual_matches_yet_they_will_appear_here')}</p> : null}
     {matches.map((match) => <article className="match-card" key={match.id}>
       <div className="match-card__main">
         <div className="match-card__project">
-          <span>{match.project.kind === 'company' ? 'Компания' : 'Проект'}</span>
+          <span>{match.project.kind === 'company' ? tr('company') : tr('project')}</span>
           <h2>{match.project.title}</h2>
         </div>
         <div className="match-card__identity">
           <ProfileAvatar name={match.candidate.display_name} src={publicProfilePhotoUrl(match.candidate.avatar_url)} className="match-card__avatar" />
           <div>
-            <p><strong>Специалист:</strong> {match.candidate.display_name}</p>
-            {match.candidate.headline ? <p><strong>Роль специалиста:</strong> {match.candidate.headline}</p> : null}
+            <p><strong>{tr('developer_label')}</strong> {match.candidate.display_name}</p>
+            {match.candidate.headline ? <p><strong>{tr('developer_role')}</strong> {match.candidate.headline}</p> : null}
           </div>
         </div>
-        {match.candidate_joined ? <p className="match-card__membership" role="status">{user && String(match.candidate_id) === user.id ? 'Вы присоединились к проекту.' : 'Кандидат присоединился к проекту.'}</p> : null}
+        {match.candidate_joined ? <p className="match-card__membership" role="status">{user && String(match.candidate_id) === user.id ? tr('you_joined_the_project') : tr('the_candidate_joined_the_project')}</p> : null}
       </div>
-      <div className="match-card__actions"><Link className="button button-primary" to={`/chat/${match.id}`}>Открыть чат</Link></div>
+      <div className="match-card__actions"><Link className="button button-primary" to={`/chat/${match.id}`}>{tr('open_chat')}</Link></div>
     </article>)}
-    {state === 'ready' && offset > 0 ? <button className="button button-secondary" type="button" onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>Назад</button> : null}
-    {state === 'ready' && hasMore ? <button className="button button-primary" type="button" onClick={() => setOffset(offset + PAGE_SIZE)}>Ещё</button> : null}
+    {state === 'ready' && offset > 0 ? <button className="button button-secondary" type="button" onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>{tr('back')}</button> : null}
+    {state === 'ready' && hasMore ? <button className="button button-primary" type="button" onClick={() => setOffset(offset + PAGE_SIZE)}>{tr('more')}</button> : null}
   </section>;
 }

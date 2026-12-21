@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index';
 import { AuthError, type AuthService, type CredentialsInput, type RegisterInput, type ResetPasswordInput, type User, type WebSession } from './auth-types';
 import { normalizeEmail, normalizeUsername, registerInputSchema } from './auth-schemas';
 import { httpRequest } from '../api/http-client';
@@ -61,31 +62,31 @@ function errorFromResponse(path: string, status: number, detail?: string, retryA
     return result;
   };
   if (status === 409) {
-    if (path !== '/auth/register') return error('conflict', 'Запись уже существует или конфликтует с текущими данными.');
+    if (path !== '/auth/register') return error('conflict', tr('the_record_already_exists_or_conflicts_with_current_data'));
     const usernameConflict = detail?.toLowerCase().includes('username');
     return error(
       usernameConflict ? 'duplicate_username' : 'duplicate_email',
-      usernameConflict ? 'Это имя пользователя уже занято.' : 'Пользователь с таким email уже существует.',
+      usernameConflict ? tr('this_username_is_already_taken') : tr('a_user_with_this_email_already_exists'),
     );
   }
   if (status === 400 && path === '/auth/verify-email-link') {
-    return error('verification_link_invalid', 'Ссылка недействительна или срок её действия истёк. Запросите новое письмо.');
+    return error('verification_link_invalid', tr('the_link_is_invalid_or_expired_request_a_new_email'));
   }
   if (status === 400 && path === '/auth/verify-email') {
-    return error('verification_code_invalid', 'Код неверен, уже использован или срок его действия истёк. Проверьте письмо или запросите новый код.');
+    return error('verification_code_invalid', tr('the_code_is_invalid_already_used_or_expired_check_your_email_or_r'));
   }
-  if (status === 403 && path === '/auth/web/login') return error('email_unverified', 'Сначала подтвердите e-mail');
-  if (status === 403) return error('forbidden', 'Не удалось подтвердить запрос. Проверьте сессию и повторите.');
-  if (status === 404) return error('not_found', 'Запрошенные данные не найдены.');
-  if (status === 429) return error('rate_limited', 'Слишком много запросов. Попробуйте позже.');
-  if (status >= 500) return error('network_error', 'Сервер временно недоступен. Попробуйте ещё раз.');
-  if (status === 401 && path === '/auth/web/refresh') return error('session_expired', 'Сессия завершена. Войдите снова.');
-  if (status === 401 && path !== '/auth/web/login') return error('session_expired', 'Сессия завершена. Войдите снова.');
-  if (status === 401) return error('invalid_credentials', 'Неверный e-mail или пароль');
-  if (status === 422) return error('validation_error', 'Проверьте введённые данные');
+  if (status === 403 && path === '/auth/web/login') return error('email_unverified', tr('verify_your_email_first'));
+  if (status === 403) return error('forbidden', tr('could_not_verify_the_request_check_your_session_and_try_again'));
+  if (status === 404) return error('not_found', tr('the_requested_data_was_not_found'));
+  if (status === 429) return error('rate_limited', tr('too_many_requests_please_try_again_later'));
+  if (status >= 500) return error('network_error', tr('the_server_is_temporarily_unavailable_please_try_again'));
+  if (status === 401 && path === '/auth/web/refresh') return error('session_expired', tr('session_ended_login'));
+  if (status === 401 && path !== '/auth/web/login') return error('session_expired', tr('session_ended_login'));
+  if (status === 401) return error('invalid_credentials', tr('incorrect_email_or_password'));
+  if (status === 422) return error('validation_error', tr('check_the_information_you_entered'));
   return error(
     'network_error',
-    status === 0 ? 'Не удалось подключиться к серверу. Проверьте, что backend запущен.' : 'Сервер временно недоступен. Попробуйте ещё раз.',
+    status === 0 ? tr('could_not_connect_to_the_server_check_that_the_backend_is_running') : tr('the_server_is_temporarily_unavailable_please_try_again'),
   );
 }
 
@@ -108,7 +109,7 @@ function updateAccessToken(tokens: WebTokens) {
   try {
     window.localStorage.setItem(CSRF_STORAGE_KEY, tokens.csrf_token);
   } catch (error) {
-    throw new AuthError('storage_unavailable', 'Не удалось сохранить данные сессии в этом окне.', error);
+    throw new AuthError('storage_unavailable', tr('could_not_save_session_data_in_this_window'), error);
   }
   accessToken = tokens.access_token;
   return accessToken;
@@ -126,7 +127,7 @@ function notifyOtherTabs() {
 
 export async function refreshAccessToken(): Promise<string> {
   if (sessionChangedInAnotherTab) {
-    throw new AuthError('session_changed', 'Сессия изменилась в другой вкладке. Войдите снова.');
+    throw new AuthError('session_changed', tr('your_session_changed_in_another_tab_please_log_in_again'));
   }
   if (refreshPromise) return refreshPromise;
   refreshPromise = request<WebTokens>('/auth/web/refresh', {
@@ -135,7 +136,7 @@ export async function refreshAccessToken(): Promise<string> {
     headers: { 'X-CSRF-Token': csrfToken() },
   }).then((tokens) => {
     if (sessionChangedInAnotherTab) {
-      throw new AuthError('session_changed', 'Сессия изменилась в другой вкладке. Войдите снова.');
+      throw new AuthError('session_changed', tr('your_session_changed_in_another_tab_please_log_in_again'));
     }
     return updateAccessToken(tokens);
   }).catch((error: unknown) => {
@@ -154,7 +155,7 @@ export async function refreshAccessToken(): Promise<string> {
 
 export async function apiAuthFetch(path: string, init: RequestInit = {}): Promise<Response> {
   if (sessionChangedInAnotherTab) {
-    throw new AuthError('session_changed', 'Сессия изменилась в другой вкладке. Войдите снова.');
+    throw new AuthError('session_changed', tr('your_session_changed_in_another_tab_please_log_in_again'));
   }
   let token = accessToken;
   if (!token) token = await refreshAccessToken();
@@ -192,7 +193,7 @@ async function register(input: RegisterInput): Promise<User> {
     ...input, username: normalizeUsername(input.username), email: normalizeEmail(input.email),
   });
   if (!parsed.success) {
-    throw new AuthError('validation_error', parsed.error.issues[0]?.message ?? 'Проверьте введённые данные');
+    throw new AuthError('validation_error', parsed.error.issues[0]?.message ?? tr('check_the_information_you_entered'));
   }
   const values = parsed.data;
   await request('/auth/register', {

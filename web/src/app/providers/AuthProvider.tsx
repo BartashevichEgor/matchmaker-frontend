@@ -1,3 +1,4 @@
+import { tr, useLocale } from '../../shared/i18n/index';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   AuthError,
@@ -32,7 +33,7 @@ type AuthContextValue = {
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
-const SAFE_AUTH_ERROR_MESSAGE = 'Не удалось выполнить операцию. Попробуйте ещё раз.';
+const SAFE_AUTH_ERROR_MESSAGE = 'could_not_complete_the_operation_please_try_again';
 
 function getErrorDetails(error: unknown): { code: AuthErrorCode | null; message: string } {
   if (error instanceof AuthError) {
@@ -40,10 +41,10 @@ function getErrorDetails(error: unknown): { code: AuthErrorCode | null; message:
   }
 
   if (error instanceof Error) {
-    return { code: null, message: SAFE_AUTH_ERROR_MESSAGE };
+    return { code: null, message: tr(SAFE_AUTH_ERROR_MESSAGE) };
   }
 
-  return { code: null, message: SAFE_AUTH_ERROR_MESSAGE };
+  return { code: null, message: tr(SAFE_AUTH_ERROR_MESSAGE) };
 }
 
 export function AuthProvider({
@@ -53,6 +54,7 @@ export function AuthProvider({
   children: ReactNode;
   authService?: AuthService;
 }) {
+  useLocale();
   const [user, setUser] = useState<User | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -98,7 +100,7 @@ export function AuthProvider({
   useEffect(() => {
     const handleSessionChanged = () => {
       setUser(null);
-      setAuthError('Сессия изменилась в другой вкладке. Войдите снова.');
+      setAuthError(tr('your_session_changed_in_another_tab_please_log_in_again'));
       setAuthErrorCode('session_changed');
     };
 
@@ -109,7 +111,7 @@ export function AuthProvider({
   useEffect(() => {
     const handleSessionExpired = () => {
       setUser(null);
-      setAuthError('Сессия завершилась. Войдите снова.');
+      setAuthError(tr('your_session_ended_please_log_in_again'));
       setAuthErrorCode('session_expired');
     };
     window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, handleSessionExpired);

@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { type FormEvent, useEffect, useState } from 'react';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -7,6 +8,7 @@ import { emailSchema, normalizeEmail } from '../../shared/lib/auth/auth-schemas'
 type VerificationState = { email?: unknown; mode?: unknown };
 
 export function VerifyEmailPage() {
+  useLocale();
   const { user, isInitialized, authError, clearAuthError, verifyEmail, resendVerification } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
@@ -32,7 +34,7 @@ export function VerifyEmailPage() {
   const getValidatedEmail = () => {
     const result = emailSchema.safeParse(email);
     if (!result.success) {
-      setLocalError(result.error.issues[0]?.message ?? 'Введите корректный email.');
+      setLocalError(result.error.issues[0]?.message ?? tr('enter_a_valid_email_address'));
       return null;
     }
     return normalizeEmail(result.data);
@@ -44,7 +46,7 @@ export function VerifyEmailPage() {
     const validatedEmail = getValidatedEmail();
     if (!validatedEmail) return;
     if (!/^\d{6}$/.test(code)) {
-      setLocalError('Введите шестизначный код из письма.');
+      setLocalError(tr('enter_the_six_digit_code_from_the_email'));
       return;
     }
     setLocalError(null);
@@ -68,7 +70,7 @@ export function VerifyEmailPage() {
     setIsSubmitting(true);
     try {
       await resendVerification(validatedEmail);
-      setNotice('Если для этого адреса требуется подтверждение, новое письмо уже отправлено.');
+      setNotice(tr('if_this_address_needs_verification_a_new_email_has_been_sent'));
     } catch {
       // AuthProvider maps service errors to a safe message.
     } finally {
@@ -80,11 +82,11 @@ export function VerifyEmailPage() {
     <AuthPageLayout>
       <form className="auth-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="auth-form__header">
-          <h1>Подтвердите e-mail</h1>
-          <p>{email ? `Введите код из письма, отправленного на ${email}.` : 'Введите e-mail и код из письма.'}</p>
+          <h1>{tr('verify_your_email')}</h1>
+          <p>{email ? tr('enter_the_code_from_the_email_sent_to', { v0: email }) : tr('enter_your_email_and_the_code_from_the_message')}</p>
         </div>
         {localError || authError ? <p role="alert" className="auth-form__form-error">{localError ?? authError}</p> : null}
-        {notice ? <p role="status" className="auth-form__notice">{notice}</p> : null}
+        {notice ? <p role="status" className="auth-form__notice">{localizeMessage(notice)}</p> : null}
         {!email ? (
           <div className="auth-form__field">
             <label htmlFor="verification-email">E-mail</label>
@@ -92,16 +94,16 @@ export function VerifyEmailPage() {
           </div>
         ) : null}
         <div className="auth-form__field">
-          <label htmlFor="verification-code">Код подтверждения</label>
+          <label htmlFor="verification-code">{tr('verification_code')}</label>
           <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" />
         </div>
         <button className="button button-primary auth-form__submit" type="submit" disabled={isSubmitting || !email.trim()}>
-          {isSubmitting ? 'Проверка...' : 'Подтвердить e-mail'}
+          {isSubmitting ? tr('checking') : tr('verify_email')}
         </button>
         <button className="auth-form__resend" type="button" onClick={() => void handleResend()} disabled={isSubmitting}>
-          Отправить письмо ещё раз
+          {tr('resend_email')}
         </button>
-        <p className="auth-form__switch">Уже подтвердили e-mail? <Link className="auth-form__switch-link" to="/login">Войти</Link></p>
+        <p className="auth-form__switch">{tr('already_verified_your_email')} <Link className="auth-form__switch-link" to="/login">{tr('log_in')}</Link></p>
       </form>
     </AuthPageLayout>
   );

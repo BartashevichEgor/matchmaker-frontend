@@ -1,23 +1,24 @@
+import { tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useState } from 'react';
 import { useLocation, Link, Outlet, type Location as RouterLocation } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
 import { getUnreadCount, NOTIFICATIONS_UPDATED_EVENT } from '../../shared/lib/api/matching-api';
+import { LanguageSelector } from '../../shared/i18n/LanguageSelector';
 
 type NavItem = {
   path: string;
-  label: string;
   displayLabel: string;
   icon: SidebarIconName;
   exact?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
-  { path: '/feed', label: 'Feed', displayLabel: 'Каталог', icon: 'feed', exact: true },
-  { path: '/matches', label: 'Matches', displayLabel: 'Мэтчи', icon: 'matches', exact: true },
-  { path: '/chats', label: 'Chats', displayLabel: 'Чаты', icon: 'chats', exact: true },
-  { path: '/notifications', label: 'Notifications', displayLabel: 'Уведомления', icon: 'notifications', exact: true },
-  { path: '/profile', label: 'Profile', displayLabel: 'Профиль', icon: 'profile' },
-  { path: '/favorites', label: 'Favorites', displayLabel: 'Избранное', icon: 'favorites', exact: true },
+  { path: '/feed', get displayLabel() { return tr('catalog'); }, icon: 'feed', exact: true },
+  { path: '/matches', get displayLabel() { return tr('matches'); }, icon: 'matches', exact: true },
+  { path: '/chats', get displayLabel() { return tr('chats'); }, icon: 'chats', exact: true },
+  { path: '/notifications', get displayLabel() { return tr('notifications'); }, icon: 'notifications', exact: true },
+  { path: '/profile', get displayLabel() { return tr('profile'); }, icon: 'profile' },
+  { path: '/favorites', get displayLabel() { return tr('favorites'); }, icon: 'favorites', exact: true },
 ];
 
 const MOBILE_NAV_ITEMS = NAV_ITEMS;
@@ -25,6 +26,7 @@ const MOBILE_NAV_ITEMS = NAV_ITEMS;
 type SidebarIconName = 'feed' | 'projects' | 'favorites' | 'profile' | 'matches' | 'chats' | 'notifications' | 'logout' | 'menu';
 
 function SidebarIcon({ name }: { name: SidebarIconName }) {
+  useLocale();
   const commonProps = {
     className: 'sidebar-icon',
     viewBox: '0 0 24 24',
@@ -109,6 +111,7 @@ function isActive(location: RouterLocation, path: string, exact?: boolean): bool
 }
 
 export function AppLayout() {
+  useLocale();
   const { logout, authError } = useAuth();
   const location = useLocation();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -148,7 +151,7 @@ export function AppLayout() {
     try {
       await logout();
     } catch {
-      setLogoutError('Не удалось выйти из аккаунта. Попробуйте ещё раз.');
+      setLogoutError(tr('could_not_log_out_please_try_again'));
     } finally {
       setIsLoggingOut(false);
     }
@@ -160,31 +163,34 @@ export function AppLayout() {
         <button
           className="app-sidebar__backdrop"
           type="button"
-          aria-label="Закрыть боковое меню"
+          aria-label={tr('close_sidebar')}
           onClick={closeMobileMenu}
         />
       ) : null}
 
       <aside
         className={`app-sidebar${isMobileMenuOpen ? ' app-sidebar--open' : ''}`}
-        aria-label="Боковая навигация"
+        aria-label={tr('sidebar_navigation')}
       >
         <div className="app-sidebar__brand-story" aria-hidden="true">
           <img src="/assets/matchmaker-logo.png" alt="" />
           <strong>Matchmaker</strong>
-          <span>Команда начинается с мэтча</span>
+          <span>{tr('teams_start_with_a_match')}</span>
         </div>
-        <p className="app-sidebar__footer-copy">Люди, навыки и проекты<br />в одном месте</p>
+        <div className="app-sidebar__bottom">
+          <p className="app-sidebar__footer-copy">{tr('people_skills_and_projects')}<br />{tr('in_one_place')}</p>
+          <LanguageSelector />
+        </div>
 
-        <nav className="app-sidebar__nav" aria-label="Основная навигация">
+        <nav className="app-sidebar__nav" aria-label={tr('main_navigation')}>
           <ul className="app-sidebar__nav-list">
             {NAV_ITEMS.map((item) => (
               <li key={item.path} className="app-sidebar__nav-item">
                 <Link
                   to={item.path}
                   className={`app-sidebar__link${isActive(location, item.path, item.exact) ? ' app-sidebar__link--active' : ''}`}
-                  title={item.label}
-                  aria-label={item.path === '/notifications' && unreadCount > 0 ? `${item.label}, ${unreadCount} непрочитанных` : item.label}
+                  title={item.displayLabel}
+                  aria-label={item.path === '/notifications' && unreadCount > 0 ? tr('nav_unread', { label: item.displayLabel, count: unreadCount }) : item.displayLabel}
                   aria-current={isActive(location, item.path, item.exact) ? 'page' : undefined}
                   onClick={closeMobileMenu}
                 >
@@ -204,32 +210,32 @@ export function AppLayout() {
             onClick={() => void handleLogout()}
             disabled={isLoggingOut}
             aria-busy={isLoggingOut}
-            title="Выйти"
+            title={tr('log_out')}
             onClickCapture={closeMobileMenu}
           >
             <SidebarIcon name="logout" />
-            <span className="app-sidebar__label">{isLoggingOut ? 'Выход...' : 'Выйти'}</span>
+            <span className="app-sidebar__label">{isLoggingOut ? tr('logging_out') : tr('log_out')}</span>
           </button>
         </div>
       </aside>
 
-      <nav className="mobile-bottom-nav" aria-label="Мобильная навигация">
+      <nav className="mobile-bottom-nav" aria-label={tr('mobile_navigation')}>
         <button
           className="mobile-bottom-nav__item"
           type="button"
-          aria-label={isMobileMenuOpen ? 'Закрыть меню' : 'Открыть меню'}
+          aria-label={isMobileMenuOpen ? tr('close_menu') : tr('open_menu')}
           aria-expanded={isMobileMenuOpen}
           onClick={() => setIsMobileMenuOpen((isOpen) => !isOpen)}
         >
-          <SidebarIcon name="menu" />
-          <span>Menu</span>
+          <SidebarIcon name='menu' />
+          <span>{tr('menu')}</span>
         </button>
         {MOBILE_NAV_ITEMS.map((item) => (
           <Link
             key={item.path}
             to={item.path}
             className={`mobile-bottom-nav__item${isActive(location, item.path, item.exact) ? ' mobile-bottom-nav__item--active' : ''}`}
-            aria-label={item.path === '/notifications' && unreadCount > 0 ? `${item.displayLabel}, ${unreadCount} непрочитанных` : item.displayLabel}
+            aria-label={item.path === '/notifications' && unreadCount > 0 ? tr('nav_unread', { label: item.displayLabel, count: unreadCount }) : item.displayLabel}
             aria-current={isActive(location, item.path, item.exact) ? 'page' : undefined}
             onClick={closeMobileMenu}
           >
@@ -246,13 +252,13 @@ export function AppLayout() {
             <img src="/assets/matchmaker-logo.png" alt="" />
             <span>Matchmaker</span>
           </Link>
-          <nav className="app-header__nav" aria-label="Навигация по разделам">
+          <nav className="app-header__nav" aria-label={tr('section_navigation')}>
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.path}
                 to={item.path}
                 className={`app-header__link${isActive(location, item.path, item.exact) ? ' app-header__link--active' : ''}`}
-                aria-label={item.path === '/notifications' && unreadCount > 0 ? `${item.label}, ${unreadCount} непрочитанных` : item.label}
+                aria-label={item.path === '/notifications' && unreadCount > 0 ? tr('nav_unread', { label: item.displayLabel, count: unreadCount }) : item.displayLabel}
                 aria-current={isActive(location, item.path, item.exact) ? 'page' : undefined}
               >
                 {item.displayLabel}
@@ -260,6 +266,7 @@ export function AppLayout() {
               </Link>
             ))}
           </nav>
+          <LanguageSelector />
         </header>
         {logoutError || authError ? (
           <p className="auth-form__form-error app-content__error" role="alert">

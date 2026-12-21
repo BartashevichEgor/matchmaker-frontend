@@ -1,3 +1,4 @@
+import { tr, useLocale } from '../../../shared/i18n/index';
 import { useEffect, useId, useState, type KeyboardEvent } from 'react';
 import type { CatalogItem } from '../../../shared/lib/api/cards-api';
 
@@ -22,6 +23,7 @@ export function CatalogItemPicker({
   value, onChange, multiple, label, itemName, placeholder, notFoundMessage,
   allowCreate = false, searchItems, createItem,
 }: CatalogItemPickerProps) {
+  useLocale();
   const id = useId();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<CatalogItem[]>([]);
@@ -98,9 +100,9 @@ export function CatalogItemPicker({
     <label className="skill-picker__label" htmlFor={`${id}-input`}>{label}</label>
     {value.length ? <div className="skill-picker__selected" aria-live="polite">
       {value.map((item) => <span className="skill-picker__chip" key={item.id}>
-        {item.name}<button type="button" aria-label={`Удалить ${itemName} ${item.name}`} onClick={() => remove(item.id)}>×</button>
+        {item.name}<button type="button" aria-label={tr('remove', { v0: itemName, v1: item.name })} onClick={() => remove(item.id)}>×</button>
       </span>)}
-      {!multiple ? <button className="skill-picker__clear" type="button" onClick={() => onChange([])}>Очистить {itemName}</button> : null}
+      {!multiple ? <button className="skill-picker__clear" type="button" onClick={() => onChange([])}>{tr('clear')} {itemName}</button> : null}
     </div> : null}
     <input
       id={`${id}-input`} role="combobox" aria-autocomplete="list" aria-expanded={open && optionCount > 0}
@@ -109,23 +111,23 @@ export function CatalogItemPicker({
       onChange={(event) => { setQuery(event.target.value); setResults([]); setActiveIndex(-1); setOpen(true); setCreateError(false); }}
       onFocus={() => setOpen(true)} onBlur={() => setOpen(false)} onKeyDown={handleKeyDown}
     />
-    {searchState === 'loading' && open ? <p className="skill-picker__message" role="status">Ищем…</p> : null}
-    {open && optionCount > 0 ? <ul className="skill-picker__options" id={listboxId} role="listbox" aria-label={`${label}: результаты поиска`} aria-multiselectable={multiple || undefined}>
+    {searchState === 'loading' && open ? <p className="skill-picker__message" role="status">{tr('searching')}</p> : null}
+    {open && optionCount > 0 ? <ul className="skill-picker__options" id={listboxId} role="listbox" aria-label={tr('search_results', { v0: label })} aria-multiselectable={multiple || undefined}>
       {results.map((item, index) => {
         const selected = value.some((entry) => entry.id === item.id);
         return <li className={`skill-picker__option${activeIndex === index ? ' is-active' : ''}`} id={`${listboxId}-${item.id}`} key={item.id}
           role="option" aria-selected={selected} onMouseDown={(event) => event.preventDefault()} onClick={() => select(item)}>
-          {item.name}{selected ? ' · уже выбрано' : ''}
+          {item.name}{selected ? tr('already_selected') : ''}
         </li>;
       })}
       {canCreate ? <li className={`skill-picker__option skill-picker__option--create${activeIndex === results.length ? ' is-active' : ''}`}
         id={`${listboxId}-create`} role="option" aria-selected={activeIndex === results.length} aria-disabled={creating || undefined}
         onMouseDown={(event) => event.preventDefault()} onClick={() => void addItem()}>
-        {creating ? `Добавляем ${itemName}…` : `＋ Добавить «${normalizedQuery}»`}
+        {creating ? tr('adding', { v0: itemName }) : tr('add', { v0: normalizedQuery })}
       </li> : null}
     </ul> : null}
     {open && searchState === 'empty' && !canCreate ? <p className="skill-picker__message" role="status">{notFoundMessage}</p> : null}
-    {open && searchState === 'error' ? <p className="skill-picker__message" role="alert">Не удалось загрузить каталог. Попробуйте ещё раз.</p> : null}
-    {createError ? <p className="skill-picker__message" role="alert">Не удалось добавить {itemName}. Проверьте подключение и попробуйте ещё раз.</p> : null}
+    {open && searchState === 'error' ? <p className="skill-picker__message" role="alert">{tr('could_not_load_the_catalog_please_try_again')}</p> : null}
+    {createError ? <p className="skill-picker__message" role="alert">{tr('could_not_add')} {itemName}{tr('check_your_connection_and_try_again')}</p> : null}
   </div>;
 }

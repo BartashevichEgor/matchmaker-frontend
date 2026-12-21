@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -30,6 +31,7 @@ function mergeMessage(messages: DisplayMessage[], message: ChatMessage): Display
 }
 
 export function ChatPage() {
+  const locale = useLocale();
   const { user } = useAuth();
   const currentUserId = Number(user?.id);
   const hasCurrentUserId = Number.isSafeInteger(currentUserId) && currentUserId > 0;
@@ -64,11 +66,11 @@ export function ChatPage() {
       if (event.code === 'forbidden') {
         setState('forbidden');
         setStatus('forbidden');
-        setError('Нет доступа к этому чату.');
+        setError(tr('you_do_not_have_access_to_this_chat'));
       } else if (event.code === 'rate_limited') {
-        setError(`Слишком много сообщений. Повторите через ${event.retry_after_seconds ?? 60} сек.`);
+        setError(tr('too_many_messages_try_again_in_seconds', { v0: (event.retry_after_seconds ?? 60) }));
       } else {
-        setError('Соединение прервано. Переподключаемся…');
+        setError(tr('connection_lost_reconnecting'));
       }
     }
   }, [navigate]);
@@ -91,7 +93,7 @@ export function ChatPage() {
     const numericMatchId = /^\d{1,18}$/.test(matchId) ? Number(matchId) : NaN;
     if (!Number.isSafeInteger(numericMatchId) || numericMatchId <= 0) {
       setState('forbidden');
-      setError('Нет доступа к этому чату.');
+      setError(tr('you_do_not_have_access_to_this_chat'));
       return () => controller.abort();
     }
 
@@ -102,7 +104,7 @@ export function ChatPage() {
         if (!authorizedConversation) {
           if (active) {
             setState('forbidden');
-            setError('Нет доступа к этому чату.');
+            setError(tr('you_do_not_have_access_to_this_chat'));
           }
           return;
         }
@@ -122,7 +124,7 @@ export function ChatPage() {
           }
           if (reason instanceof ChatClientError && [403, 404].includes(reason.status)) {
             setState('forbidden');
-            setError('Нет доступа к этому чату.');
+            setError(tr('you_do_not_have_access_to_this_chat'));
             return;
           }
           if (reason instanceof ChatClientError) setError(reason.message);
@@ -141,9 +143,9 @@ export function ChatPage() {
           if (nextStatus === 'forbidden') setState('forbidden');
         }, (socketError) => {
           if (socketError.code === 'session_expired') navigate('/login', { replace: true });
-          else if (socketError.code === 'unauthorized') setError('Сессия обновляется, переподключаем чат…');
-          else if (socketError.code === 'rate_limited') setError(`Слишком много сообщений. Повторите через ${socketError.retry_after_seconds ?? 60} сек.`);
-          else setError('Соединение прервано. Переподключаемся…');
+          else if (socketError.code === 'unauthorized') setError(tr('refreshing_your_session_and_reconnecting_chat'));
+          else if (socketError.code === 'rate_limited') setError(tr('too_many_messages_try_again_in_seconds', { v0: (socketError.retry_after_seconds ?? 60) }));
+          else setError(tr('connection_lost_reconnecting'));
         });
         connection.current = nextConnection;
         if (document.visibilityState === 'visible') nextConnection.markRead();
@@ -155,11 +157,11 @@ export function ChatPage() {
         }
         if (reason instanceof ChatClientError && [403, 404].includes(reason.status)) {
           setState('forbidden');
-          setError('Нет доступа к этому чату.');
+          setError(tr('you_do_not_have_access_to_this_chat'));
           return;
         }
         setState('error');
-        setError(reason instanceof ChatClientError ? reason.message : 'Не удалось открыть чат.');
+        setError(reason instanceof ChatClientError ? reason.message : tr('could_not_open_the_chat'));
       }
     })();
 
@@ -194,7 +196,7 @@ export function ChatPage() {
         navigate('/login', { replace: true });
         return;
       }
-      setError(reason instanceof ChatClientError ? reason.message : 'Не удалось загрузить историю.');
+      setError(reason instanceof ChatClientError ? reason.message : tr('could_not_load_the_history'));
     } finally {
       setLoadingOlder(false);
     }
@@ -206,7 +208,7 @@ export function ChatPage() {
     if (!body || !connection.current || !conversation) return;
     const clientMessageId = crypto.randomUUID();
     if (!connection.current.send(clientMessageId, body)) {
-      setError('Чат подключается. Сообщение не отправлено, попробуйте ещё раз.');
+      setError(tr('chat_is_connecting_your_message_was_not_sent_please_try_again'));
       return;
     }
     const pendingMessage: DisplayMessage = {
@@ -219,36 +221,36 @@ export function ChatPage() {
     setError(null);
   };
 
-  if (state === 'loading') return <section className="chat-page" aria-labelledby="chat-title"><h1 id="chat-title">Чат мэтча #{matchId}</h1><p role="status">Загружаем чат…</p></section>;
-  if (state === 'forbidden') return <section className="chat-page" aria-labelledby="chat-title"><h1 id="chat-title">Чат недоступен</h1><p role="alert">{error}</p><Link className="button button-secondary" to="/matches">К списку мэтчей</Link></section>;
-  if (state === 'error') return <section className="chat-page" aria-labelledby="chat-title"><h1 id="chat-title">Чат мэтча #{matchId}</h1><p role="alert">{error}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>Повторить</button></section>;
+  if (state === 'loading') return <section className="chat-page" aria-labelledby="chat-title"><h1 id="chat-title">{tr('match_chat')}{matchId}</h1><p role="status">{tr('loading_chat')}</p></section>;
+  if (state === 'forbidden') return <section className="chat-page" aria-labelledby="chat-title"><h1 id="chat-title">{tr('chat_unavailable')}</h1><p role="alert">{localizeMessage(error)}</p><Link className="button button-secondary" to="/matches">{tr('back_to_matches')}</Link></section>;
+  if (state === 'error') return <section className="chat-page" aria-labelledby="chat-title"><h1 id="chat-title">{tr('match_chat')}{matchId}</h1><p role="alert">{localizeMessage(error)}</p><button className="button button-primary" type="button" onClick={() => setRetry((value) => value + 1)}>{tr('retry')}</button></section>;
 
   return (
-    <section className="chat-page" aria-label="Чат мэтча">
+    <section className="chat-page" aria-label={tr('match_chat_label')}>
       <div className="chat-page__header">
         <div>
-          <h1>Чат: {conversation?.project.title ?? `мэтч #${matchId}`}</h1>
+          <h1>{tr('chat')} {conversation?.project.title ?? tr('match', { v0: matchId })}</h1>
         </div>
         <div>
-          {status !== 'connected' ? <span className="chat-page__status" role="status">{status === 'connecting' ? 'Подключение…' : 'Нет соединения'}</span> : null}
-          {status === 'disconnected' ? <button className="button button-secondary" type="button" onClick={() => connection.current?.reconnect()}>Переподключить</button> : null}
+          {status !== 'connected' ? <span className="chat-page__status" role="status">{status === 'connecting' ? tr('connecting') : tr('disconnected')}</span> : null}
+          {status === 'disconnected' ? <button className="button button-secondary" type="button" onClick={() => connection.current?.reconnect()}>{tr('reconnect')}</button> : null}
         </div>
       </div>
-      {error ? <p className="chat-page__error" role="alert">{error}</p> : null}
-      {cursor ? <button className="button button-secondary" type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? 'Загрузка…' : 'Загрузить предыдущие сообщения'}</button> : null}
+      {error ? <p className="chat-page__error" role="alert">{localizeMessage(error)}</p> : null}
+      {cursor ? <button className="button button-secondary" type="button" disabled={loadingOlder} onClick={() => void loadOlder()}>{loadingOlder ? tr('loading') : tr('load_earlier_messages')}</button> : null}
       <div className="chat-page__messages" aria-live="polite" aria-relevant="additions text">
         {messages.length ? messages.map((message) => (
           <article className={`chat-message${hasCurrentUserId && message.sender_user_id === currentUserId ? ' chat-message--mine' : ''}`} key={message.id}>
             <p>{message.body}</p>
-            <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</time>
-            {message.delivery === 'pending' ? <><span>Ожидает подтверждения</span><button type="button" disabled={status !== 'connected'} onClick={() => connection.current?.send(message.client_message_id, message.body)}>Повторить отправку</button></> : null}
+            <time dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}</time>
+            {message.delivery === 'pending' ? <><span>{tr('awaiting_confirmation')}</span><button type="button" disabled={status !== 'connected'} onClick={() => connection.current?.send(message.client_message_id, message.body)}>{tr('retry_sending')}</button></> : null}
           </article>
-        )) : <p className="chat-page__empty">Сообщений пока нет. Напишите первое сообщение команде.</p>}
+        )) : <p className="chat-page__empty">{tr('no_messages_yet_write_the_first_message_to_the_team')}</p>}
       </div>
       <form className="chat-page__form" onSubmit={submit}>
-        <label className="visually-hidden" htmlFor="chat-message">Сообщение</label>
-        <input id="chat-message" value={draft} maxLength={4000} onChange={(event) => setDraft(event.target.value)} placeholder="Напишите сообщение" />
-        <button type="submit" disabled={!draft.trim() || status !== 'connected'}>Отправить</button>
+        <label className="visually-hidden" htmlFor="chat-message">{tr('message')}</label>
+        <input id="chat-message" value={draft} maxLength={4000} onChange={(event) => setDraft(event.target.value)} placeholder={tr('write_a_message')} />
+        <button type="submit" disabled={!draft.trim() || status !== 'connected'}>{tr('send')}</button>
       </form>
     </section>
   );

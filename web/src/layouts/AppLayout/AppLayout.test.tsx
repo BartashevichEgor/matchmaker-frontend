@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
@@ -36,48 +36,50 @@ describe('AppLayout', () => {
     localStorage.clear();
   });
 
-  function renderAppLayout(childElement: React.ReactElement) {
-    return render(
-      <MemoryRouter initialEntries={['/feed']}>
-        <MockAuthProvider>
-          <Routes>
-            <Route path="/feed" element={<AppLayout />}>
-              <Route index element={childElement} />
-            </Route>
-            <Route path="/login" element={<div>Login Page</div>} />
-            <Route path="/" element={<div>Home Page</div>} />
-          </Routes>
-        </MockAuthProvider>
-      </MemoryRouter>
-    );
+  async function renderAppLayout(childElement: React.ReactElement) {
+    await act(async () => {
+      render(
+        <MemoryRouter initialEntries={['/feed']}>
+          <MockAuthProvider>
+            <Routes>
+              <Route path="/feed" element={<AppLayout />}>
+                <Route index element={childElement} />
+              </Route>
+              <Route path="/login" element={<div>Login Page</div>} />
+              <Route path="/" element={<div>Home Page</div>} />
+            </Routes>
+          </MockAuthProvider>
+        </MemoryRouter>,
+      );
+    });
   }
 
   it('renders navigation and the compact header brand when user is authenticated', async () => {
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     expect(await screen.findByRole('navigation', { name: 'Основная навигация' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Matchmaker' })).toHaveAttribute('href', '/feed');
     const sidebarNavigation = screen.getByRole('navigation', { name: 'Основная навигация' });
     expect(sidebarNavigation).toBeInTheDocument();
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Feed' })).toBeInTheDocument();
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Profile' })).toBeInTheDocument();
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Matches' })).toBeInTheDocument();
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Chats' })).toHaveAttribute('href', '/chats');
-    const notificationsLink = within(sidebarNavigation).getByRole('link', { name: 'Notifications' });
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Каталог' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Профиль' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Мэтчи' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Чаты' })).toHaveAttribute('href', '/chats');
+    const notificationsLink = within(sidebarNavigation).getByRole('link', { name: 'Уведомления' });
     expect(notificationsLink).toBeInTheDocument();
     expect(notificationsLink.querySelectorAll('.sidebar-icon path')).toHaveLength(2);
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Favorites' })).toBeInTheDocument();
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page');
-    expect(within(sidebarNavigation).getByRole('link', { name: 'Favorites' }).querySelector('svg path'))
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Избранное' })).toBeInTheDocument();
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Каталог' })).toHaveAttribute('aria-current', 'page');
+    expect(within(sidebarNavigation).getByRole('link', { name: 'Избранное' }).querySelector('svg path'))
       .toHaveAttribute('d', 'M7 3.75h10A1.75 1.75 0 0 1 18.75 5.5v15L12 16.25l-6.75 4.25v-15A1.75 1.75 0 0 1 7 3.75Z');
   });
 
   it('shows the unread count in the notifications navigation', async () => {
     notificationApi.getUnreadCount.mockResolvedValue({ unread_count: 4 });
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     const sidebar = screen.getByRole('navigation', { name: 'Основная навигация' });
-    expect(await within(sidebar).findByRole('link', { name: 'Notifications, 4 непрочитанных' })).toBeInTheDocument();
+    expect(await within(sidebar).findByRole('link', { name: 'Уведомления, 4 непрочитанных' })).toBeInTheDocument();
     const mobileNavigation = screen.getByRole('navigation', { name: 'Мобильная навигация' });
     const mobileNotifications = await within(mobileNavigation).findByRole('link', { name: 'Уведомления, 4 непрочитанных' });
     expect(mobileNotifications.querySelector('.notification-badge')).toHaveClass('notification-badge--dot');
@@ -86,7 +88,7 @@ describe('AppLayout', () => {
 
   it('does not render a notification badge when there are no unread notifications', async () => {
     notificationApi.getUnreadCount.mockResolvedValue({ unread_count: 0 });
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     const mobileNavigation = screen.getByRole('navigation', { name: 'Мобильная навигация' });
     const notifications = await within(mobileNavigation).findByRole('link', { name: 'Уведомления' });
@@ -94,14 +96,28 @@ describe('AppLayout', () => {
   });
 
   it('renders logout button when user is authenticated', async () => {
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     expect(await screen.findByRole('button', { name: 'Выйти' })).toBeInTheDocument();
   });
 
+  it('places the language switch below the sidebar copy and switches languages', async () => {
+    const user = userEvent.setup();
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
+
+    const sidebar = screen.getByRole('complementary', { name: 'Боковая навигация' });
+    const copy = within(sidebar).getByText(/Люди, навыки и проекты/);
+    const selector = within(sidebar).getByRole('button', { name: 'RU — сменить язык на английский' });
+    expect(copy.nextElementSibling).toBe(selector);
+
+    await user.click(selector);
+    expect(within(sidebar).getByRole('button', { name: 'EN — Switch to Russian' })).toBe(selector);
+    await user.click(selector);
+  });
+
   it('opens and closes the mobile menu', async () => {
     const user = userEvent.setup();
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     const mobileNavigation = screen.getByRole('navigation', { name: 'Мобильная навигация' });
     const menuButton = within(mobileNavigation).getByRole('button', { name: 'Открыть меню' });
@@ -118,14 +134,14 @@ describe('AppLayout', () => {
   });
 
   it('renders Outlet for children when user is authenticated', async () => {
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     expect(await screen.findByTestId('child-content')).toBeInTheDocument();
   });
 
   it('logout delegates to the auth service', async () => {
     const user = userEvent.setup();
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     const logoutButton = await screen.findByRole('button', { name: 'Выйти' });
     await user.click(logoutButton);
@@ -139,7 +155,7 @@ describe('AppLayout', () => {
     const { mockAuthService } = await import('../../shared/lib/auth/mock-auth-service');
     vi.mocked(mockAuthService.logout).mockRejectedValueOnce(new Error('logout failed'));
 
-    renderAppLayout(<div data-testid="child-content">Child content</div>);
+    await renderAppLayout(<div data-testid="child-content">Child content</div>);
 
     await user.click(await screen.findByRole('button', { name: 'Выйти' }));
 

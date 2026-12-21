@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -5,6 +6,7 @@ import { AuthPageLayout } from '../../layouts/AuthPageLayout/AuthPageLayout';
 import { emailSchema, normalizeEmail } from '../../shared/lib/auth/auth-schemas';
 
 export function ForgotPasswordPage() {
+  useLocale();
   const { requestPasswordReset } = useAuth();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -16,7 +18,7 @@ export function ForgotPasswordPage() {
     setError(null);
     const validatedEmail = emailSchema.safeParse(email);
     if (!validatedEmail.success) {
-      setError(validatedEmail.error.issues[0]?.message ?? 'Введите корректный email.');
+      setError(validatedEmail.error.issues[0]?.message ?? tr('enter_a_valid_email_address'));
       return;
     }
     setIsSubmitting(true);
@@ -24,7 +26,7 @@ export function ForgotPasswordPage() {
       await requestPasswordReset(normalizeEmail(validatedEmail.data));
       setNotice(true);
     } catch {
-      setError('Не удалось отправить запрос. Проверьте соединение и попробуйте ещё раз.');
+      setError(tr('could_not_send_the_request_check_your_connection_and_try_again'));
     } finally {
       setIsSubmitting(false);
     }
@@ -34,16 +36,16 @@ export function ForgotPasswordPage() {
     <AuthPageLayout>
       <form className="auth-form" onSubmit={(event) => void handleSubmit(event)} noValidate>
         <div className="auth-form__header">
-          <h1>Сброс пароля</h1>
-          <p>Укажите e-mail, связанный с аккаунтом.</p>
+          <h1>{tr('reset_password')}</h1>
+          <p>{tr('enter_the_email_address_linked_to_your_account')}</p>
         </div>
         {notice ? (
           <div role="status" className="auth-form__notice">
-            <p>Если для этого адреса требуется сброс пароля, мы отправили письмо с кодом.</p>
-            <Link className="button button-primary" to="/reset-password" state={{ email: normalizeEmail(email) }}>Ввести код</Link>
+            <p>{tr('if_this_address_requires_a_password_reset_we_sent_an_email_with_a')}</p>
+            <Link className="button button-primary" to="/reset-password" state={{ email: normalizeEmail(email) }}>{tr('enter_code')}</Link>
           </div>
         ) : null}
-        {error ? <p role="alert" className="auth-form__form-error">{error}</p> : null}
+        {error ? <p role="alert" className="auth-form__form-error">{localizeMessage(error)}</p> : null}
         <div className="auth-form__field">
           <label htmlFor="reset-request-email">E-mail</label>
           <input
@@ -57,9 +59,9 @@ export function ForgotPasswordPage() {
           />
         </div>
         <button className="button button-primary auth-form__submit" type="submit" disabled={isSubmitting}>
-          {isSubmitting ? 'Отправка...' : 'Отправить инструкции'}
+          {isSubmitting ? tr('submitting') : tr('send_instructions')}
         </button>
-        <p className="auth-form__switch"><Link className="auth-form__switch-link" to="/login">Вернуться ко входу</Link></p>
+        <p className="auth-form__switch"><Link className="auth-form__switch-link" to="/login">{tr('back_to_login')}</Link></p>
       </form>
     </AuthPageLayout>
   );

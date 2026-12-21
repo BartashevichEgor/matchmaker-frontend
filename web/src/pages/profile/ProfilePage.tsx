@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -7,6 +8,7 @@ import { safeGitHubUrl } from '../../shared/lib/safe-url';
 import { getOwnProfilePhoto } from '../../shared/lib/api/profile-photo-api';
 
 export function ProfilePage() {
+  useLocale();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -28,7 +30,7 @@ export function ProfilePage() {
       if (card.has_photo) getOwnProfilePhoto().then((blob) => {
         if (!controller.signal.aborted) setPhotoUrl(URL.createObjectURL(blob));
       }).catch(() => undefined);
-    }).catch((error: unknown) => { if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : 'Не удалось загрузить профиль.'); });
+    }).catch((error: unknown) => { if (!controller.signal.aborted) setLoadError(error instanceof Error ? error.message : tr('could_not_load_the_profile')); });
     return () => controller.abort();
   }, [retry]);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -44,32 +46,32 @@ export function ProfilePage() {
       await logout();
       navigate('/register', { replace: true });
     } catch {
-      setLogoutError('Не удалось выйти из аккаунта. Попробуйте ещё раз.');
+      setLogoutError(tr('could_not_log_out_please_try_again'));
     } finally {
       setIsLoggingOut(false);
     }
   };
 
-  if (loadError) return <section role="alert"><p>{loadError}</p><button className="button button-primary" onClick={() => { setLoadError(''); setRetry((value) => value + 1); }}>Повторить</button></section>;
-  if (!profile) return <p role="status">Загружаем профиль…</p>;
+  if (loadError) return <section role="alert"><p>{localizeMessage(loadError)}</p><button className="button button-primary" onClick={() => { setLoadError(''); setRetry((value) => value + 1); }}>{tr('retry')}</button></section>;
+  if (!profile) return <p role="status">{tr('loading_profile')}</p>;
   const githubUrl = safeGitHubUrl(profile.github_url);
 
   return (
     <section className="profile-page" aria-labelledby="profile-title">
-      <h1 id="profile-title">Мой профиль</h1>
+      <h1 id="profile-title">{tr('my_profile')}</h1>
       <article className="profile-card">
         <OwnerProfileHeader profile={{ ...profile, username: user?.username ?? profile.username }} roles={roles} activeMode="profile" photoUrl={photoUrl ?? null} />
 
         <div className="profile-details">
           <section>
-            <h2>О себе</h2>
-            <p>{profile.bio || 'Описание пока не добавлено.'}</p>
+            <h2>{tr('about')}</h2>
+            <p>{profile.bio || tr('no_description_yet')}</p>
           </section>
           <section>
-            <h2>Навыки</h2>
-            <div className="profile-chips">{profile.skills.map((skill) => <span key={skill.skill_id}>{skillsCatalog.find((item) => item.id === skill.skill_id)?.name ?? 'Навык'}</span>)}</div>
+            <h2>{tr('skills')}</h2>
+            <div className="profile-chips">{profile.skills.map((skill) => <span key={skill.skill_id}>{skillsCatalog.find((item) => item.id === skill.skill_id)?.name ?? tr('skill_label')}</span>)}</div>
           </section>
-          <p><strong>Опыт:</strong> {profile.experience || 'Не указан'}</p>
+          <p><strong>{tr('experience')}</strong> {profile.experience || tr('not_specified')}</p>
           {githubUrl ? <a href={githubUrl} target="_blank" rel="noopener noreferrer">GitHub</a> : null}
         </div>
 
@@ -80,9 +82,9 @@ export function ProfilePage() {
           disabled={isLoggingOut}
           aria-busy={isLoggingOut}
         >
-          {isLoggingOut ? 'Выход...' : 'Выйти из профиля'}
+          {isLoggingOut ? tr('logging_out') : tr('log_out_of_profile')}
         </button>
-        {logoutError ? <p className="profile-card__error" role="alert">{logoutError}</p> : null}
+        {logoutError ? <p className="profile-card__error" role="alert">{localizeMessage(logoutError)}</p> : null}
       </article>
     </section>
   );

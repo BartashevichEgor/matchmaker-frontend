@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../../shared/i18n/index';
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { ZodIssue } from 'zod';
@@ -70,6 +71,7 @@ function getExternalFieldErrors(
 }
 
 function EyeIcon({ isOpen }: { isOpen: boolean }) {
+  useLocale();
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
       <path d="M2.5 12s3.4-5 9.5-5 9.5 5 9.5 5-3.4 5-9.5 5-9.5-5-9.5-5Z" />
@@ -89,6 +91,7 @@ export function AuthForm({
   externalErrorCode,
   onClearExternalError,
 }: AuthFormProps) {
+  useLocale();
   const usernameId = useId();
   const emailId = useId();
   const passwordId = useId();
@@ -192,13 +195,13 @@ export function AuthForm({
 
       {visibleFormError ? (
         <p role="alert" className="auth-form__form-error">
-          {visibleFormError}
+          {localizeMessage(visibleFormError)}
         </p>
       ) : null}
 
       {mode === 'register' ? (
         <div className="auth-form__field">
-          <label htmlFor={usernameId}>Имя пользователя</label>
+          <label htmlFor={usernameId}>{tr('username')}</label>
           <input
             id={usernameId}
             type="text"
@@ -211,7 +214,7 @@ export function AuthForm({
           />
           {usernameError ? (
             <p id={`${usernameId}-error`} className="auth-form__field-error" role="alert">
-              {usernameError}
+              {localizeMessage(usernameError)}
             </p>
           ) : null}
         </div>
@@ -219,14 +222,14 @@ export function AuthForm({
 
       {mode === 'register' ? (
         <fieldset className="auth-form__field auth-form__account-mode">
-          <legend>Я хочу найти</legend>
+          <legend>{tr('i_want_to_find')}</legend>
           <label>
             <input type="radio" name="registration-mode" value="developer" checked={modeChoice === 'developer'} onChange={() => setModeChoice('developer')} />
-            Команду или проект
+            {tr('a_team_or_project')}
           </label>
           <label>
             <input type="radio" name="registration-mode" value="project" checked={modeChoice === 'project'} onChange={() => setModeChoice('project')} />
-            Участников в проект
+            {tr('team_members')}
           </label>
         </fieldset>
       ) : null}
@@ -245,13 +248,13 @@ export function AuthForm({
         />
         {emailError ? (
           <p id={`${emailId}-error`} className="auth-form__field-error" role="alert">
-            {emailError}
+            {localizeMessage(emailError)}
           </p>
         ) : null}
       </div>
 
       <div className="auth-form__field">
-        <label htmlFor={passwordId}>Пароль</label>
+        <label htmlFor={passwordId}>{tr('password')}</label>
         <div className="auth-form__password-control">
           <input
             id={passwordId}
@@ -259,14 +262,14 @@ export function AuthForm({
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
             value={password}
             onChange={(event) => handleFieldChange('password', event.target.value)}
-            placeholder="Не менее 8 символов"
+            placeholder={tr('at_least_8_characters')}
             aria-invalid={passwordHasError}
             aria-describedby={passwordError ? `${passwordId}-error` : undefined}
           />
           <button
             className="auth-form__password-toggle"
             type="button"
-            aria-label={isPasswordVisible ? 'Скрыть пароль' : 'Показать пароль'}
+            aria-label={isPasswordVisible ? tr('hide_password') : tr('show_password')}
             aria-pressed={isPasswordVisible}
             aria-controls={passwordId}
             onClick={() => setIsPasswordVisible((visible) => !visible)}
@@ -276,16 +279,16 @@ export function AuthForm({
         </div>
         {passwordError ? (
           <p id={`${passwordId}-error`} className="auth-form__field-error" role="alert">
-            {passwordError}
+            {localizeMessage(passwordError)}
           </p>
         ) : null}
       </div>
 
-      {mode === 'login' ? <Link className="auth-form__forgot-password" to="/forgot-password">Забыли пароль?</Link> : null}
+      {mode === 'login' ? <Link className="auth-form__forgot-password" to="/forgot-password">{tr('forgot_your_password')}</Link> : null}
 
       {mode === 'register' ? (
         <div className="auth-form__field">
-          <label htmlFor={confirmPasswordId}>Подтвердите пароль</label>
+          <label htmlFor={confirmPasswordId}>{tr('confirm_password')}</label>
           <div className="auth-form__password-control">
             <input
               id={confirmPasswordId}
@@ -293,14 +296,14 @@ export function AuthForm({
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(event) => handleFieldChange('confirmPassword', event.target.value)}
-              placeholder="Повторите пароль"
+              placeholder={tr('repeat_password')}
               aria-invalid={Boolean(confirmPasswordError)}
               aria-describedby={confirmPasswordError ? `${confirmPasswordId}-error` : undefined}
             />
             <button
               className="auth-form__password-toggle"
               type="button"
-              aria-label={isConfirmPasswordVisible ? 'Скрыть пароль' : 'Показать пароль'}
+              aria-label={isConfirmPasswordVisible ? tr('hide_password') : tr('show_password')}
               aria-pressed={isConfirmPasswordVisible}
               aria-controls={confirmPasswordId}
               onClick={() => setIsConfirmPasswordVisible((visible) => !visible)}
@@ -310,30 +313,30 @@ export function AuthForm({
           </div>
           {confirmPasswordError ? (
             <p id={`${confirmPasswordId}-error`} className="auth-form__field-error" role="alert">
-              {confirmPasswordError}
+              {localizeMessage(confirmPasswordError)}
             </p>
           ) : null}
         </div>
       ) : null}
 
       <button className="button button-primary auth-form__submit" type="submit" disabled={isSubmitting || (mode === 'register' && !modeChoice)}>
-        {isSubmitting ? 'Отправка...' : submitLabel}
+        {isSubmitting ? tr('submitting') : submitLabel}
       </button>
 
       {mode === 'login' ? (
         <p className="auth-form__switch">
-          Нет аккаунта?{' '}
+          {tr('don_t_have_an_account')}{' '}
           <Link className="auth-form__switch-link" to="/register">
-            Зарегистрироваться
+            {tr('sign_up')}
           </Link>
         </p>
       ) : null}
 
       {mode === 'register' ? (
         <p className="auth-form__switch">
-          Уже есть аккаунт?{' '}
+          {tr('already_have_an_account')}{' '}
           <Link className="auth-form__switch-link" to="/login">
-            Войти
+            {tr('log_in')}
           </Link>
         </p>
       ) : null}

@@ -1,3 +1,4 @@
+import { tr, useLocale } from '../../../shared/i18n/index';
 import { CatalogItemPicker } from '../../catalog/ui/CatalogItemPicker';
 import { createSkill, searchSkills, type CatalogItem } from '../../../shared/lib/api/cards-api';
 
@@ -10,11 +11,12 @@ type SkillPickerProps = {
 };
 
 export function SkillPicker(props: SkillPickerProps) {
+  useLocale();
   return <CatalogItemPicker
     {...props}
-    itemName="навык"
-    placeholder="Начните вводить навык"
-    notFoundMessage="Навыки не найдены. Выберите другой запрос."
+    itemName={tr('skill_noun')}
+    placeholder={tr('start_typing_a_skill')}
+    notFoundMessage={tr('no_skills_found_try_a_different_search')}
     searchItems={searchSkills}
     createItem={createSkill}
   />;

@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
@@ -7,6 +8,7 @@ import { getOwnProfilePhoto } from '../../shared/lib/api/profile-photo-api';
 import { OwnerProfileHeader } from '../../entities/profile/ui/OwnerProfileHeader';
 
 export function ProjectsPage() {
+  useLocale();
   const { user } = useAuth();
   const [project, setProject] = useState<Project | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -34,7 +36,7 @@ export function ProjectsPage() {
           if (!controller.signal.aborted) setPhotoUrl(URL.createObjectURL(blob));
         }).catch(() => undefined);
       })
-      .catch((reason: unknown) => { if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить карточку проекта.'); setState('error'); } });
+      .catch((reason: unknown) => { if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : tr('could_not_load_the_project_card')); setState('error'); } });
     return () => controller.abort();
   }, [retry]);
   async function changeStatus(status: 'open' | 'closed') {
@@ -44,7 +46,7 @@ export function ProjectsPage() {
     try {
       setProject(await setProjectStatus(project.id, status));
     } catch (reason) {
-      setStatusError(reason instanceof Error ? reason.message : 'Не удалось изменить статус проекта.');
+      setStatusError(reason instanceof Error ? reason.message : tr('could_not_change_the_project_status'));
     } finally {
       setStatusPending(false);
     }
@@ -52,28 +54,28 @@ export function ProjectsPage() {
   const website = project ? safeHttpsUrl(project.website_url) : null;
   const logo = project ? safeProjectLogoUrl(project.logo_url) : null;
   const isOwner = Boolean(project && user && String(project.owner_id) === user.id);
-  return <section className="profile-page" aria-labelledby="projects-title"><h1 id="projects-title">Мой проект</h1>
-    {state === 'loading' ? <p role="status">Загружаем карточку…</p> : null}
-    {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" onClick={() => setRetry((value) => value + 1)}>Повторить</button></div> : null}
-    {state === 'ready' && !project ? <><p>Добавьте одну карточку проекта, чтобы искать специалистов.</p><Link className="button button-primary" to="/projects/create">Создать карточку проекта</Link></> : null}
+  return <section className="profile-page" aria-labelledby="projects-title"><h1 id="projects-title">{tr('my_project')}</h1>
+    {state === 'loading' ? <p role="status">{tr('loading_card')}</p> : null}
+    {state === 'error' ? <div role="alert"><p>{localizeMessage(error)}</p><button className="button button-primary" onClick={() => setRetry((value) => value + 1)}>{tr('retry')}</button></div> : null}
+    {state === 'ready' && !project ? <><p>{tr('add_a_project_card_to_find_developers')}</p><Link className="button button-primary" to="/projects/create">{tr('create_project_card_action')}</Link></> : null}
     {project ? <article className="profile-card profile-card--detail">
       {isOwner && profile ? <OwnerProfileHeader profile={profile} roles={roles} activeMode="project" photoUrl={photoUrl ?? null} projectEditAllowed={project.status !== 'blocked'} /> : null}
-      {logo ? <img className="project-detail__logo" src={logo} alt={`Логотип ${project.title}`} referrerPolicy="no-referrer" /> : null}
-      <p>{project.kind === 'company' ? 'Компания' : 'Проект'} · {project.work_format === 'remote' ? 'Удалённо' : project.work_format === 'hybrid' ? 'Гибрид' : 'В офисе'}</p>
+      {logo ? <img className="project-detail__logo" src={logo} alt={tr('logo_for', { v0: project.title })} referrerPolicy="no-referrer" /> : null}
+      <p>{project.kind === 'company' ? tr('company') : tr('project')} · {project.work_format === 'remote' ? tr('remote') : project.work_format === 'hybrid' ? tr('hybrid') : tr('on_site')}</p>
       <h2>{project.title}</h2>
       <div className="profile-details project-details">
-        <section><h2>О проекте</h2><p>{project.description}</p></section>
-        <section><h2>Ищем роли</h2><p>{project.role_ids.map((id) => roles.find((role) => role.id === id)?.name).filter(Boolean).join(', ') || 'Роли не указаны.'}</p></section>
-        <section><h2>Требуемые навыки</h2><div className="profile-chips">{project.skills.map((item) => <span key={item.skill_id}>{skills.find((skill) => skill.id === item.skill_id)?.name ?? 'Навык'}</span>)}</div></section>
-        <section><h2>Занятость</h2><p>{project.commitment === 'full_time' ? 'Полная занятость' : project.commitment === 'part_time' ? 'Частичная занятость' : 'Гибкий график'}</p></section>
-        {website ? <section><h2>Сайт</h2><p><a href={website} target="_blank" rel="noopener noreferrer">{website}</a></p></section> : null}
+        <section><h2>{tr('about_the_project')}</h2><p>{project.description}</p></section>
+        <section><h2>{tr('looking_for_roles')}</h2><p>{project.role_ids.map((id) => roles.find((role) => role.id === id)?.name).filter(Boolean).join(', ') || tr('no_roles_listed')}</p></section>
+        <section><h2>{tr('required_skills')}</h2><div className="profile-chips">{project.skills.map((item) => <span key={item.skill_id}>{skills.find((skill) => skill.id === item.skill_id)?.name ?? tr('skill_label')}</span>)}</div></section>
+        <section><h2>{tr('commitment')}</h2><p>{project.commitment === 'full_time' ? tr('full_time') : project.commitment === 'part_time' ? tr('part_time') : tr('flexible_schedule')}</p></section>
+        {website ? <section><h2>{tr('website')}</h2><p><a href={website} target="_blank" rel="noopener noreferrer">{website}</a></p></section> : null}
       </div>
-      {user && String(project.owner_id) === user.id ? project.status === 'blocked' ? <p role="status">Карточка приостановлена модерацией. Свяжитесь с поддержкой, если считаете это ошибкой.</p>
-        : project.visibility !== 'published' ? <div role="status"><p>Карточка не опубликована. Отредактируйте и сохраните её, чтобы опубликовать.</p><Link className="button button-secondary" to="/projects/create?edit=1">Редактировать и опубликовать</Link></div>
-          : <div className="project-status-actions" aria-label="Статус проекта"><p role="status">{project.status === 'open' ? 'Карточка активна и видна в каталоге.' : 'Карточка неактивна и скрыта из каталога.'}</p>
-            <button className={`button project-status-action ${project.status === 'open' ? 'project-status-action--deactivate' : 'project-status-action--activate'}`} type="button" disabled={statusPending} onClick={() => void changeStatus(project.status === 'open' ? 'closed' : 'open')}>{statusPending ? 'Обновляем…' : project.status === 'open' ? 'Деактивировать карточку проекта' : 'Активировать карточку проекта'}</button>
+      {user && String(project.owner_id) === user.id ? project.status === 'blocked' ? <p role="status">{tr('moderation_paused_this_card_contact_support_if_you_think_this_is')}</p>
+        : project.visibility !== 'published' ? <div role="status"><p>{tr('this_card_is_unpublished_edit_and_save_it_to_publish')}</p><Link className="button button-secondary" to="/projects/create?edit=1">{tr('edit_and_publish')}</Link></div>
+          : <div className="project-status-actions" aria-label={tr('project_status')}><p role="status">{project.status === 'open' ? tr('the_card_is_active_and_visible_in_the_catalog') : tr('the_card_is_inactive_and_hidden_from_the_catalog')}</p>
+            <button className={`button project-status-action ${project.status === 'open' ? 'project-status-action--deactivate' : 'project-status-action--activate'}`} type="button" disabled={statusPending} onClick={() => void changeStatus(project.status === 'open' ? 'closed' : 'open')}>{statusPending ? tr('updating') : project.status === 'open' ? tr('deactivate_project_card') : tr('activate_project_card')}</button>
           </div> : null}
-      {statusError ? <p role="alert">{statusError}</p> : null}
+      {statusError ? <p role="alert">{localizeMessage(statusError)}</p> : null}
     </article> : null}
   </section>;
 }

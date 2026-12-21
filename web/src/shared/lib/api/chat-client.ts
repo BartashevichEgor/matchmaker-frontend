@@ -1,3 +1,4 @@
+import { tr } from '../../i18n/index';
 import { z } from 'zod';
 import { getApiAccessToken, refreshAccessToken } from '../auth/api-auth-service';
 import { AuthError } from '../auth/auth-types';
@@ -51,7 +52,7 @@ const conversationSchema = z.object({
 
 function parseResponse<T>(schema: z.ZodType<T>, value: unknown): T {
   const result = schema.safeParse(value);
-  if (!result.success) throw new ChatClientError(0, 'Сервис чата вернул некорректный ответ.');
+  if (!result.success) throw new ChatClientError(0, tr('the_chat_service_returned_an_invalid_response'));
   return result.data;
 }
 
@@ -59,7 +60,7 @@ function chatBaseUrl() {
   const url = new URL(CHAT_BASE_URL || '/', window.location.href);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash
     || (window.location.protocol === 'https:' && url.protocol !== 'https:')) {
-    throw new ChatClientError(0, 'Небезопасная настройка адреса сервиса чата.');
+    throw new ChatClientError(0, tr('the_chat_service_address_is_configured_insecurely'));
   }
   return url.toString().replace(/\/$/, '');
 }
@@ -84,23 +85,23 @@ async function chatRequest(path: string, init: RequestInit = {}): Promise<unknow
     }
   } catch (cause) {
     if (cause instanceof AuthError && ['session_expired', 'session_changed'].includes(cause.code)) {
-      throw new ChatClientError(401, 'Сессия завершилась. Войдите снова.');
+      throw new ChatClientError(401, tr('your_session_ended_please_log_in_again'));
     }
-    throw new ChatClientError(0, 'Сервис чата временно недоступен. Попробуйте ещё раз.');
+    throw new ChatClientError(0, tr('chat_service_is_temporarily_unavailable_please_try_again'));
   }
   if (!response.ok) {
-    const message = response.status === 401 ? 'Сессия завершилась. Войдите снова.'
-      : response.status === 403 || response.status === 404 ? 'Нет доступа к этому чату.'
-        : response.status === 429 ? 'Слишком много сообщений. Попробуйте позже.'
-          : 'Не удалось выполнить запрос чата. Попробуйте ещё раз.';
+    const message = response.status === 401 ? tr('your_session_ended_please_log_in_again')
+      : response.status === 403 || response.status === 404 ? tr('you_do_not_have_access_to_this_chat')
+        : response.status === 429 ? tr('too_many_messages_please_try_again_later')
+          : tr('could_not_complete_the_chat_request_please_try_again');
     throw new ChatClientError(response.status, message);
   }
   try { return await response.json(); }
-  catch { throw new ChatClientError(0, 'Сервис чата вернул некорректный ответ.'); }
+  catch { throw new ChatClientError(0, tr('the_chat_service_returned_an_invalid_response')); }
 }
 
 function conversationPath(conversationId: string) {
-  if (!/^match:[1-9]\d{0,17}$/.test(conversationId)) throw new ChatClientError(404, 'Нет доступа к этому чату.');
+  if (!/^match:[1-9]\d{0,17}$/.test(conversationId)) throw new ChatClientError(404, tr('you_do_not_have_access_to_this_chat'));
   return `/chat/conversations/${encodeURIComponent(conversationId)}`;
 }
 
@@ -152,7 +153,7 @@ export function connectChatSocket(
   const configured = new URL(chatBaseUrl());
   const protocol = configured.protocol === 'https:' ? 'wss:' : configured.protocol === 'http:' ? 'ws:' : null;
   if (!protocol || (window.location.protocol === 'https:' && protocol !== 'wss:')) {
-    throw new ChatClientError(0, 'Небезопасная настройка адреса сервиса чата.');
+    throw new ChatClientError(0, tr('the_chat_service_address_is_configured_insecurely'));
   }
   configured.protocol = protocol;
   configured.pathname = '/chat/ws';

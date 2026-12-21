@@ -1,10 +1,17 @@
 import { z } from 'zod';
+import { tr } from '../../i18n';
 
-export const emailSchema = z.string().trim().min(1, 'Введите email').email('Введите корректный email');
+const message = (key: string) => ({ error: () => tr(key) });
 
-export const usernameSchema = z.string().trim().min(1, 'Введите имя пользователя').max(50, 'Имя пользователя слишком длинное');
+export const emailSchema = z.string().trim()
+  .min(1, message('enter_your_email'))
+  .email(message('email_invalid_short'));
 
-export const passwordSchema = z.string().min(8, 'Пароль должен содержать не менее 8 символов');
+export const usernameSchema = z.string().trim()
+  .min(1, message('enter_a_username'))
+  .max(50, message('username_is_too_long'));
+
+export const passwordSchema = z.string().min(8, message('password_must_contain_at_least_8_characters'));
 
 export const credentialsSchema = z.object({
   email: emailSchema,
@@ -13,16 +20,16 @@ export const credentialsSchema = z.object({
 
 export const registerInputSchema = credentialsSchema.extend({
   username: usernameSchema,
-  mode: z.enum(['developer', 'project'], { error: 'Выберите тип аккаунта' }),
+  mode: z.enum(['developer', 'project'], message('select_an_account_type')),
 });
 
 export const registerFormSchema = registerInputSchema
   .extend({
-    confirmPassword: z.string().min(1, 'Подтвердите пароль'),
+    confirmPassword: z.string().min(1, message('confirm_password')),
   })
   .refine((value) => value.password === value.confirmPassword, {
     path: ['confirmPassword'],
-    message: 'Пароли должны совпадать',
+    error: () => tr('passwords_must_match'),
   });
 
 export function normalizeEmail(email: string) {

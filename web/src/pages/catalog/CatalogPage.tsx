@@ -1,3 +1,4 @@
+import { localizeMessage, tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Accordion } from '../../shared/ui/Accordion';
@@ -14,13 +15,14 @@ import { DiscoveryCard } from '../../features/discovery-cards/ui/DiscoveryCard';
 type CatalogMode = 'profiles' | 'projects';
 const PAGE_SIZE = 20;
 const WORK_FORMAT_OPTIONS = [
-  { value: '', label: 'Любой формат' },
-  { value: 'remote', label: 'Удалённо' },
-  { value: 'hybrid', label: 'Гибрид' },
-  { value: 'onsite', label: 'В офисе' },
+  { value: '', get label() { return tr('any_format'); } },
+  { value: 'remote', get label() { return tr('remote'); } },
+  { value: 'hybrid', get label() { return tr('hybrid'); } },
+  { value: 'onsite', get label() { return tr('on_site'); } },
 ] as const;
 
 export function CatalogPage() {
+  useLocale();
   const navigate = useNavigate();
   const [onboarding, setOnboarding] = useState<Onboarding | null>(null);
   const [roles, setRoles] = useState<CatalogItem[]>([]);
@@ -63,7 +65,7 @@ export function CatalogPage() {
         setProjectContextState(initialMode === 'profiles' ? 'loading' : 'ready');
       })
       .catch((reason: unknown) => {
-        if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить каталог.'); setState('error'); }
+        if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : tr('could_not_load_the_catalog')); setState('error'); }
       });
     return () => controller.abort();
   }, []);
@@ -87,7 +89,7 @@ export function CatalogPage() {
       setProjectContextState('ready');
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) {
-        setProjectContextError(reason instanceof ApiClientError ? reason.message : 'Не удалось проверить карточку проекта.');
+        setProjectContextError(reason instanceof ApiClientError ? reason.message : tr('could_not_check_the_project_card'));
         setProjectContextState('error');
       }
     });
@@ -119,7 +121,7 @@ export function CatalogPage() {
       setFavoritesState('ready');
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) {
-        setFavoritesError(reason instanceof Error ? reason.message : 'Не удалось загрузить избранное.');
+        setFavoritesError(reason instanceof Error ? reason.message : tr('could_not_load_favorites'));
         setFavoritesState('error');
       }
     });
@@ -148,7 +150,7 @@ export function CatalogPage() {
       else setProfiles(cards as PublicProfile[]);
       setHasMore(cards.length === PAGE_SIZE); setState('ready');
     }).catch((reason: unknown) => {
-      if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : 'Не удалось загрузить каталог.'); setState('error'); }
+      if (!controller.signal.aborted) { setError(reason instanceof Error ? reason.message : tr('could_not_load_the_catalog')); setState('error'); }
     });
     return () => controller.abort();
   }, [onboarding, mode, canBrowseProfiles, canBrowseProjects, projectContextState, myProject, offset, roleId, selectedSkill, workFormat, request]);
@@ -167,7 +169,7 @@ export function CatalogPage() {
       let result: Awaited<ReturnType<typeof swipeDeveloperToProject>>;
       if (kind === 'project') result = await swipeDeveloperToProject(id, decision);
       else if (myProject) result = await swipeProjectToDeveloper(myProject.id, id, decision);
-      else throw new ApiClientError(409, 'Добавьте карточку проекта, чтобы оценивать специалистов.');
+      else throw new ApiClientError(409, tr('add_a_project_card_to_review_developers'));
       setActedCards((current) => new Set(current).add(key));
       if (result.match && !shownMatchIds.current.has(result.match.id)) {
         shownMatchIds.current.add(result.match.id);
@@ -181,11 +183,11 @@ export function CatalogPage() {
         navigate('/login', { replace: true });
         return;
       }
-      setSwipeError(status === 403 ? 'У вас нет доступа к этому действию.'
-        : status === 409 ? 'Карточка проекта больше не принимает отклики или действие уже завершено.'
-          : status === 422 ? 'Эту карточку нельзя оценить из текущего аккаунта.'
-            : status === 429 ? 'Слишком много действий. Попробуйте чуть позже.'
-              : reason instanceof ApiClientError ? reason.message : 'Не удалось отправить действие. Попробуйте ещё раз.');
+      setSwipeError(status === 403 ? tr('you_do_not_have_access_to_this_action')
+        : status === 409 ? tr('the_project_no_longer_accepts_applications_or_this_action_has_alr')
+          : status === 422 ? tr('this_card_cannot_be_reviewed_from_the_current_account')
+            : status === 429 ? tr('too_many_actions_please_try_again_later')
+              : reason instanceof ApiClientError ? reason.message : tr('could_not_submit_the_action_please_try_again'));
     } finally {
       setPendingSwipeKey('');
     }
@@ -208,42 +210,42 @@ export function CatalogPage() {
     }
   }, [state, hasMore, mode, currentProject, currentProfile]);
 
-  if (!onboarding && state === 'loading') return <p role="status">Загружаем каталог…</p>;
+  if (!onboarding && state === 'loading') return <p role="status">{tr('loading_catalog')}</p>;
   return <section className="catalog-page" aria-labelledby="catalog-title">
-    <div className="catalog-page__heading"><h1 id="catalog-title">{mode === 'projects' ? 'Найти проект' : 'Найти специалистов'}</h1><button className="catalog-page__filter-icon" type="button" aria-expanded={filtersOpen} aria-controls="catalog-filters" onClick={() => setFiltersOpen((open) => !open)}><svg className="catalog-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10m-7 6h4" /><circle cx="8" cy="6" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="12" cy="18" r="1.5" /></svg><span>Фильтры</span></button></div>
-    {showSwitcher ? <SegmentedTabs items={[{ value: 'projects', label: 'Проекты' }, { value: 'profiles', label: 'Специалисты' }]} value={mode} ariaLabel="Тип каталога" onChange={(nextMode) => { if (nextMode === mode) return; setState('loading'); setMode(nextMode); setProjectContextState(nextMode === 'profiles' ? 'loading' : 'ready'); setOffset(0); }} /> : null}
+    <div className="catalog-page__heading"><h1 id="catalog-title">{mode === 'projects' ? tr('find_a_project') : tr('find_developers')}</h1><button className="catalog-page__filter-icon" type="button" aria-expanded={filtersOpen} aria-controls="catalog-filters" onClick={() => setFiltersOpen((open) => !open)}><svg className="catalog-filter-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 6h16M7 12h10m-7 6h4" /><circle cx="8" cy="6" r="1.5" /><circle cx="15" cy="12" r="1.5" /><circle cx="12" cy="18" r="1.5" /></svg><span>{tr('filters')}</span></button></div>
+    {showSwitcher ? <SegmentedTabs items={[{ value: 'projects', label: tr('projects') }, { value: 'profiles', label: tr('developers') }]} value={mode} ariaLabel={tr('catalog_type')} onChange={(nextMode) => { if (nextMode === mode) return; setState('loading'); setMode(nextMode); setProjectContextState(nextMode === 'profiles' ? 'loading' : 'ready'); setOffset(0); }} /> : null}
     <div className="catalog-layout">
-      <aside id="catalog-filters" className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label="Фильтры каталога">
-        <h2>Фильтры</h2>
+      <aside id="catalog-filters" className={`catalog-filter${filtersOpen ? ' catalog-filter--mobile-open' : ''}`} aria-label={tr('catalog_filters')}>
+        <h2>{tr('filters')}</h2>
         <div className="catalog-filter__field"><RolePicker value={selectedRole ? [selectedRole] : []} onChange={(items) => {
           const nextRole = items[0] ?? null;
           if (nextRole) setRoles((current) => current.some((role) => role.id === nextRole.id) ? current : [...current, nextRole]);
           const nextRoleId = nextRole ? String(nextRole.id) : '';
           if (nextRoleId !== roleId) applyFilter(() => setRoleId(nextRoleId));
-        }} multiple={false} label="Роль" allowCreate /></div>
+        }} multiple={false} label={tr('role_label')} allowCreate /></div>
         <div className="catalog-filter__field"><SkillPicker value={selectedSkill ? [selectedSkill] : []} onChange={(items) => applyFilter(() => {
           const nextSkill = items[0] ?? null;
           setSelectedSkill(nextSkill);
           if (nextSkill) setSkills((current) => current.some((skill) => skill.id === nextSkill.id) ? current : [...current, nextSkill]);
-        })} multiple={false} label="Навык" allowCreate={false} /></div>
+        })} multiple={false} label={tr('skill_label')} allowCreate={false} /></div>
         <div className="catalog-filter__field">
-          <span>Формат работы</span>
+          <span>{tr('work_format')}</span>
           <Accordion className="catalog-filter__collapse" title={selectedWorkFormat.label} open={workFormatFilterOpen} onToggle={() => setWorkFormatFilterOpen((open) => !open)}>
-            <div className="catalog-filter__options" role="group" aria-label="Формат работы">
+            <div className="catalog-filter__options" role="group" aria-label={tr('work_format')}>
               {WORK_FORMAT_OPTIONS.map((option) => <button className="catalog-filter__option" type="button" key={option.value || 'any'} aria-pressed={workFormat === option.value} onClick={() => { applyFilter(() => setWorkFormat(option.value)); setWorkFormatFilterOpen(false); }}>{option.label}</button>)}
             </div>
           </Accordion>
         </div>
       </aside>
-      <div className="catalog-results"><h2>Подходят тебе</h2>
-        {matchNotice ? <div className="catalog-match-notice" role="status"><p>Взаимная симпатия с «{matchNotice.project.title}».</p><div className="catalog-match-notice__actions"><Link className="button button-primary" to="/matches">Перейти к мэтчам</Link><button className="button button-secondary" type="button" onClick={() => setMatchNotice(null)}>Продолжить каталог</button></div></div> : null}
-        {swipeError ? <p role="alert">{swipeError}</p> : null}
-        {mode === 'profiles' && projectContextState === 'error' ? <div role="alert"><p>{projectContextError}</p><button className="button button-primary" type="button" onClick={() => setProjectContextRequest((value) => value + 1)}>Повторить</button></div> : null}
-        {favoritesState === 'error' ? <div role="alert"><p>Не удалось загрузить состояние избранного: {favoritesError}</p><button className="button button-primary" type="button" onClick={() => setFavoritesRequest((value) => value + 1)}>Повторить</button></div> : null}
-        {state === 'loading' ? <p role="status">Загружаем каталог…</p> : null}
-        {state === 'error' ? <div role="alert"><p>{error}</p><button className="button button-primary" type="button" onClick={() => setRequest((value) => value + 1)}>Повторить</button></div> : null}
-        {state === 'ready' && mode === 'projects' && !currentProject ? <p>{offset === 0 ? 'В каталоге пока нет проектов.' : 'По выбранным фильтрам больше нет проектов.'}</p> : null}
-        {state === 'ready' && mode === 'profiles' && !currentProfile ? <p>{offset === 0 ? 'По выбранным фильтрам специалистов нет.' : 'По выбранным фильтрам больше нет специалистов.'}</p> : null}
+      <div className="catalog-results"><h2>{tr('recommended_for_you')}</h2>
+        {matchNotice ? <div className="catalog-match-notice" role="status"><p>{tr('match_with_project', { title: matchNotice.project.title })}</p><div className="catalog-match-notice__actions"><Link className="button button-primary" to="/matches">{tr('go_to_matches')}</Link><button className="button button-secondary" type="button" onClick={() => setMatchNotice(null)}>{tr('continue_browsing')}</button></div></div> : null}
+        {swipeError ? <p role="alert">{localizeMessage(swipeError)}</p> : null}
+        {mode === 'profiles' && projectContextState === 'error' ? <div role="alert"><p>{localizeMessage(projectContextError)}</p><button className="button button-primary" type="button" onClick={() => setProjectContextRequest((value) => value + 1)}>{tr('retry')}</button></div> : null}
+        {favoritesState === 'error' ? <div role="alert"><p>{tr('could_not_load_favorite_status')} {localizeMessage(favoritesError)}</p><button className="button button-primary" type="button" onClick={() => setFavoritesRequest((value) => value + 1)}>{tr('retry')}</button></div> : null}
+        {state === 'loading' ? <p role="status">{tr('loading_catalog')}</p> : null}
+        {state === 'error' ? <div role="alert"><p>{localizeMessage(error)}</p><button className="button button-primary" type="button" onClick={() => setRequest((value) => value + 1)}>{tr('retry')}</button></div> : null}
+        {state === 'ready' && mode === 'projects' && !currentProject ? <p>{offset === 0 ? tr('there_are_no_projects_in_the_catalog_yet') : tr('no_more_projects_match_the_selected_filters')}</p> : null}
+        {state === 'ready' && mode === 'profiles' && !currentProfile ? <p>{offset === 0 ? tr('no_developers_match_the_selected_filters') : tr('no_more_developers_match_the_selected_filters')}</p> : null}
         {state === 'ready' && mode === 'projects' && currentProject ? <DiscoveryCard key={currentProject.id} kind="project" card={currentProject} roles={roles} skills={skills} saved={savedProjects.includes(currentProject.id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `project:${currentProject.id}`} swipeDisabled={currentProject.status !== 'open' || currentProject.visibility !== 'published' || Boolean(pendingSwipeKey)} returnTo="/feed" onSwipe={(decision) => void swipe('project', currentProject.id, decision)} onFavorite={(value) => setSaved('project', currentProject.id, value)} /> : null}
         {state === 'ready' && mode === 'profiles' && currentProfile ? <DiscoveryCard key={currentProfile.user_id} kind="profile" card={currentProfile} roles={roles} skills={skills} saved={savedProfiles.includes(currentProfile.user_id)} favoritesLoading={favoritesState !== 'ready'} swipeBusy={pendingSwipeKey === `profile:${currentProfile.user_id}`} swipeDisabled={projectActionDisabled || Boolean(pendingSwipeKey)} returnTo="/feed" onSwipe={(decision) => void swipe('profile', currentProfile.user_id, decision)} onFavorite={(value) => setSaved('profile', currentProfile.user_id, value)} /> : null}
       </div>
