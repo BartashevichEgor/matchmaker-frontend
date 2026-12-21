@@ -5,9 +5,11 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 const chat = vi.hoisted(() => ({
   listConversations: vi.fn(),
+  useOnlineBroadcast: vi.fn(),
   ChatClientError: class ChatClientError extends Error { constructor(public status: number, message: string) { super(message); } },
 }));
 vi.mock('../../shared/lib/api/chat-client', () => chat);
+vi.mock('../../app/providers/OnlineBroadcastProvider', () => ({ useOnlineBroadcast: chat.useOnlineBroadcast }));
 vi.mock('../../shared/lib/api/cards-api', () => ({
   getMyProject: vi.fn(), getProfiles: vi.fn(), getProjects: vi.fn(), getRecommendedCandidates: vi.fn(),
   getRecommendedProjects: vi.fn(), getRoles: vi.fn(), getSkills: vi.fn(),
@@ -29,6 +31,7 @@ function renderPage() {
 describe('ChatsPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    chat.useOnlineBroadcast.mockReturnValue(null);
     chat.listConversations.mockResolvedValue([conversation]);
   });
 
@@ -64,6 +67,14 @@ describe('ChatsPage', () => {
     expect(link).toHaveTextContent('Проверил новую сборку');
     expect(link).toHaveTextContent('2');
     expect(link).toHaveAccessibleName(/QA Companion.*Алекс.*2 непрочитанных/i);
+  });
+
+  it('shows the broadcast link without an online count in the inbox', async () => {
+    chat.useOnlineBroadcast.mockReturnValue({ userId: 1, status: 'connected', onlineCount: 1 });
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Общая рассылка' })).toHaveAttribute('href', '/chats/broadcast');
+    expect(screen.queryByText(/В сети/)).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /QA Companion/i })).toBeInTheDocument();
   });
 
   it('searches only inbox conversations', async () => {

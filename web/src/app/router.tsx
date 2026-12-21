@@ -12,6 +12,8 @@ import { ProfilePage } from '../pages/profile/ProfilePage';
 import { CreateProfilePage } from '../pages/profile/CreateProfilePage';
 import { ChatPage } from '../pages/chat/ChatPage';
 import { ChatsPage } from '../pages/chats/ChatsPage';
+import { OnlineBroadcastPage } from '../pages/broadcast/OnlineBroadcastPage';
+import { ProjectBroadcastPage } from '../pages/broadcast/ProjectBroadcastPage';
 import { ProjectsPage } from '../pages/projects/ProjectsPage';
 import { CreateProjectPage } from '../pages/projects/CreateProjectPage';
 import { FavoritesPage } from '../pages/favorites/FavoritesPage';
@@ -59,6 +61,8 @@ export function AppRouter() {
 
         <Route path="/matches" element={<MatchesPage />} />
         <Route path="/chats" element={<ChatsPage />} />
+        <Route path="/chats/broadcast" element={<OnlineBroadcastPage />} />
+        <Route path="/chats/broadcast/participants" element={<ProjectBroadcastPage />} />
         <Route path="/notifications" element={<NotificationsPage />} />
         <Route path="/sessions" element={<SessionsPage />} />
 

@@ -2,10 +2,12 @@ import { tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ChatClientError, listConversations, type ChatConversation } from '../../shared/lib/api/chat-client';
+import { useOnlineBroadcast } from '../../app/providers/OnlineBroadcastProvider';
 
 export function ChatsPage() {
   const locale = useLocale();
   const navigate = useNavigate();
+  const broadcast = useOnlineBroadcast();
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [query, setQuery] = useState('');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -40,7 +42,6 @@ export function ChatsPage() {
     <section className="chats-page" aria-labelledby="chats-title">
       <header className="chats-page__header">
         <div>
-          <p className="section-badge">{tr('conversation')}</p>
           <h1 id="chats-title">{tr('chats')}</h1>
           <p>{tr('discussions_about_your_matches_and_projects')}</p>
         </div>
@@ -51,6 +52,15 @@ export function ChatsPage() {
           </label>
         ) : null}
       </header>
+
+      {broadcast ? (
+        <div className="broadcast-actions">
+          <Link className="button button-primary" to="/chats/broadcast">{tr('online_broadcast')}</Link>
+          {conversations.some((item) => item.project.owner_id === broadcast.userId) ? (
+            <Link className="button button-secondary" to="/chats/broadcast/participants">{tr('project_broadcast')}</Link>
+          ) : null}
+        </div>
+      ) : null}
 
       {state === 'loading' ? <p role="status">{tr('loading_chats')}</p> : null}
       {state === 'error' ? (

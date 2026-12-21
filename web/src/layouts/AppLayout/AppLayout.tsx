@@ -2,6 +2,7 @@ import { tr, useLocale } from '../../shared/i18n/index';
 import { useEffect, useState } from 'react';
 import { useLocation, Link, Outlet, type Location as RouterLocation } from 'react-router-dom';
 import { useAuth } from '../../app/providers/AuthProvider';
+import { OnlineBroadcastProvider } from '../../app/providers/OnlineBroadcastProvider';
 import { getUnreadCount, NOTIFICATIONS_UPDATED_EVENT } from '../../shared/lib/api/matching-api';
 import { LanguageSelector } from '../../shared/i18n/LanguageSelector';
 
@@ -112,7 +113,7 @@ function isActive(location: RouterLocation, path: string, exact?: boolean): bool
 
 export function AppLayout() {
   useLocale();
-  const { logout, authError } = useAuth();
+  const { logout, authError, user } = useAuth();
   const location = useLocation();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -158,6 +159,7 @@ export function AppLayout() {
   };
 
   return (
+    <OnlineBroadcastProvider key={user?.id ?? 'anonymous'} userId={user?.id ?? null}>
     <div className="app-layout">
       {isMobileMenuOpen ? (
         <button
@@ -278,5 +280,6 @@ export function AppLayout() {
         </div>
       </main>
     </div>
+    </OnlineBroadcastProvider>
   );
 }
