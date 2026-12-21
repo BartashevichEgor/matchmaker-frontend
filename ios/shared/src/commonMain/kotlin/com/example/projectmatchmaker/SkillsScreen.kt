@@ -27,7 +27,7 @@ fun SkillsScreen(
     onProfileChange: (ProfileData) -> Unit,
     canCreate: Boolean,
     onBack: () -> Unit,
-    onCreate: () -> Unit,
+    onCreate: (List<String>) -> Unit,
     onEducationSelect: () -> Unit,
     onCatalog: () -> Unit,
     onMatches: () -> Unit = {},
@@ -66,16 +66,16 @@ fun SkillsScreen(
                             color = PrimaryButtonColor,
                             fontSize = 30.sp,
                             modifier = Modifier.align(Alignment.CenterEnd).clickable {
-                                val skill = skillText.trim()
-                                if (skill.isNotEmpty() && profile.skills.none { it.equals(skill, true) }) {
-                                    onProfileChange(profile.copy(skills = profile.skills + skill))
+                                val added = parseSkills((profile.skills + skillText).joinToString(","))
+                                if (added.isNotEmpty()) {
+                                    onProfileChange(profile.copy(skills = added))
                                     skillText = ""
                                 }
                             }.padding(horizontal = 15.dp),
                         )
                     }
                     Text(
-                        "Добавь технологии и инструменты, которыми владеешь. Каждый навык добавляется отдельно кнопкой +.",
+                        "Введи технологии через запятую. Нажми + или сохрани профиль — введённые навыки добавятся.",
                         color = MutedTextColor,
                         fontSize = 11.sp,
                         lineHeight = 15.sp,
@@ -88,6 +88,10 @@ fun SkillsScreen(
                         { onProfileChange(profile.copy(experience = it)) },
                         "Учебные и личные проекты",
                     )
+                    FormLabel("Формат работы")
+                    ProjectSelectField(profile.workFormat.toCatalogWorkFormat().orEmpty(), "Выберите формат работы", listOf("Удалённо", "Гибридный", "В офисе")) {
+                        onProfileChange(profile.copy(workFormat = when (it) { "Гибридный" -> "hybrid"; "В офисе" -> "onsite"; else -> "remote" }))
+                    }
 
                     ExpandableHeader(
                         "Образование",
@@ -149,7 +153,8 @@ fun SkillsScreen(
                         Text("Назад", color = PrimaryButtonColor, fontWeight = FontWeight.Bold)
                     }
                     Box(Modifier.weight(2f)) {
-                        PrimaryButton(if (isSaving) "Сохраняем…" else "Сохранить профиль", onCreate, canCreate)
+                        val allSkills = parseSkills((profile.skills + skillText).joinToString(","))
+                        PrimaryButton(if (isSaving) "Сохраняем…" else "Сохранить профиль", { onCreate(allSkills) }, canCreate && allSkills.isNotEmpty())
                     }
                 }
             }

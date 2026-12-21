@@ -49,5 +49,7 @@ Android и iOS используют общий интерфейс из `ios/shar
 Android Studio и запустите `androidApp`. Для эмулятора пробросьте порты API и
 чата: `adb reverse tcp:8000 tcp:8000` и `adb reverse tcp:3000 tcp:3000`.
 Подробности сборки и запуска находятся в [ios/README.md](ios/README.md).
+Локальные сервисы: [запуск и восстановление подключения](ios/docs/local-start.md).
+Для записи: [сценарий демонстрации и тесты](ios/docs/video-checklist.md).
 
 Прототип: [Figma — Project Matchmaker](https://www.figma.com/design/PQ2HmEr99bpWbDCxgcnMbe/Project-Matchmaker?node-id=0-1).

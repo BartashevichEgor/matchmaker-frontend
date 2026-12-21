@@ -83,6 +83,18 @@ class CardStateTest {
         assertTrue(projectFormError(valid.copy(role = ""), roles, publish = true).orEmpty().contains("специализацию"))
         assertTrue(projectFormError(valid.copy(skills = "x".repeat(81)), roles, publish = true).orEmpty().contains("80"))
     }
+    @Test fun publishingSavedDraftStartsRecruitment() {
+        val draft = ProjectData(id = 1, visibility = "draft", published = false)
+        assertTrue(draft.forSaving("published", editing = true).published)
+        assertTrue(ProjectData().forSaving("published", editing = false).published)
+        assertFalse(ProjectData().forSaving("draft", editing = false).published)
+    }
+    @Test fun savingPublishedClosedProjectDoesNotReopenRecruitment() {
+        val closed = ProjectData(id = 1, visibility = "published", published = false)
+        assertFalse(closed.forSaving("published", editing = true).published)
+        assertFalse(closed.copy(visibility = "hidden").forSaving("published", editing = true).published)
+        assertTrue(closed.copy(published = true).forSaving("hidden", editing = true).published)
+    }
     @Test fun filtersCombineRoleSkillAndSearch() {
         fun matches(role: String, skill: String, query: String) = catalogMatches("Frontend", listOf("Kotlin"), listOf("Учебная команда", "Kotlin"), role, skill, query)
         assertTrue(matches("Frontend", "kotlin", " команда "))
@@ -99,6 +111,16 @@ class CardStateTest {
         assertEquals(1, mergeMessages(listOf(message), message).size)
         assertEquals(1, mergeMessages(listOf(message), message.copy(id = "2")).size)
         assertEquals(2, mergeMessages(listOf(message), message.copy(id = "3", senderUserId = 4)).size)
+    }
+    @Test fun delayedReplyCannotAppearInAnotherConversation() {
+        val active = ChatMessageDto("1", "match:2", 4, "active", "Чат 2", "now")
+        val oldReply = active.copy(id = "2", conversationId = "match:1", clientMessageId = "old")
+        assertEquals(listOf(active), mergeMessages(listOf(active), oldReply, "match:2"))
+        assertEquals(listOf(active), mergeMessages(listOf(active), oldReply, null))
+    }
+    @Test fun acknowledgementDoesNotEraseTheNextTypedMessage() {
+        assertEquals("", clearAcknowledgedDraft(" Привет ", "Привет"))
+        assertEquals("Следующий вопрос", clearAcknowledgedDraft("Следующий вопрос", "Привет"))
     }
     @Test fun onboardingAndMatchDecodeBackendContract() {
         val onboarding = Json.decodeFromString<OnboardingReadDto>("""{"mode":"project","profile":{"exists":true,"complete":true},"project":{"exists":true,"complete":true},"next_setup":"none","can_create_project":false}""")

@@ -109,8 +109,7 @@ fun CatalogScreen(
     var showPersonDetails by remember { mutableStateOf(false) }
     var appliedFilter by remember { mutableStateOf(CatalogFilter()) }
     var draftFilter by remember { mutableStateOf(CatalogFilter()) }
-    var showExamples by remember { mutableStateOf(false) }
-    val demoMode = showExamples || !backendEnabled
+    val demoMode = !backendEnabled
     val availableProjects = if (demoMode) demoProjects else projects
     val availablePeople = if (demoMode) demoPeople else people
     val filteredProjects = availableProjects.filter { item ->
@@ -211,27 +210,13 @@ fun CatalogScreen(
                         Text(errorMessage, color = ErrorColor, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
                         PrimaryButton("Повторить загрузку", onRetry)
                     }
-                    if (!demoMode && noVisibleCard && !isLoading) {
-                        Text(
-                            if (errorMessage != null) "Пока можно открыть примеры и проверить фильтры." else "Пока нет опубликованных анкет для этого режима.",
-                            color = MutedTextColor,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 10.dp, bottom = 8.dp),
-                        )
-                        PrimaryButton("Посмотреть примеры", onClick = {
-                            showExamples = true
-                            cardIndex = 0
-                            appliedFilter = CatalogFilter()
-                            draftFilter = CatalogFilter()
-                        })
-                    }
                     if (demoMode) {
                         Text("Примеры · фильтры и закладки работают локально", color = MutedTextColor, fontSize = 10.sp, modifier = Modifier.padding(bottom = 8.dp))
                     }
                     if (!isLoading && noVisibleCard) {
                         val hasFilters = appliedFilter != CatalogFilter()
                         Text(
-                            if (hasFilters) "По выбранным фильтрам ничего не найдено." else "Карточки закончились. Можно начать просмотр заново.",
+                            if (hasFilters) "По выбранным фильтрам ничего не найдено." else if (backendEnabled) "Новых карточек пока нет. Обновите каталог позже." else "Карточки закончились. Можно начать просмотр заново.",
                             color = TextDarkColor,
                             fontSize = 13.sp,
                             modifier = Modifier.weight(1f).padding(top = 20.dp),
@@ -239,7 +224,7 @@ fun CatalogScreen(
                         if (hasFilters) {
                             PrimaryButton("Сбросить фильтры", onClick = { appliedFilter = CatalogFilter(); draftFilter = CatalogFilter(); cardIndex = 0 })
                         } else {
-                            PrimaryButton("Посмотреть сначала", onClick = { cardIndex = 0 })
+                            PrimaryButton(if (backendEnabled) "Обновить каталог" else "Посмотреть сначала", onClick = { cardIndex = 0; if (backendEnabled) onRetry() })
                         }
                     } else if (!isLoading && isTablet) {
                         Row(

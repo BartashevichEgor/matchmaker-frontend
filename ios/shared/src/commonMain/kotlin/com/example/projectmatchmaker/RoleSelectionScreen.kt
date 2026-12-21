@@ -17,6 +17,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.example.projectmatchmaker.network.CatalogItemDto
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,41 +37,30 @@ fun RoleSelectionScreen(
     onMatches: () -> Unit,
     onChats: () -> Unit,
     onProfile: () -> Unit,
+    availableRoles: List<CatalogItemDto> = emptyList(),
 ) {
+    var query by remember { mutableStateOf("") }
+    val known = teamRoleGroups.flatMap { it.second }.map { it.title.lowercase() }.toSet()
+    val extra = availableRoles.filter { it.name.lowercase() !in known }.map { TeamRole(it.name, "Специализация из общего справочника.") }
+    val groups = (teamRoleGroups + listOf("Другие специализации" to extra)).map { (title, roles) ->
+        title to roles.filter { query.isBlank() || it.title.contains(query.trim(), true) }
+    }.filter { it.second.isNotEmpty() }
     ScreenFrame(MainDestination.PROFILE, onCatalog, onProfile, onMatches, onChats) {
         PageCard {
             // LazyColumn has a bounded viewport here, so the full role list scrolls
             // independently while the app's bottom navigation stays in place.
             ResponsivePageColumn {
+                PageTitle("Выбор роли")
+                FormField(query, { query = it.take(80) }, "Найти или добавить специализацию")
+                if (query.isNotBlank() && groups.flatMap { it.second }.none { it.title.equals(query.trim(), true) }) {
+                    SecondaryButton("Выбрать «${query.trim()}»", { onRoleSelected(query.trim()) }, Modifier.padding(top = 8.dp))
+                }
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item(key = "heading") {
-                        Column {
-                            PageTitle("Выбор роли")
-                            Text(
-                                "Выбери основную роль. Под каждым названием — пояснение.",
-                                color = MutedTextColor,
-                                fontSize = 12.sp,
-                            )
-                            Text(
-                                "Выбери вариант, затем нажми «Готово». Из списка можно прокручивать роли.",
-                                color = MutedTextColor,
-                                fontSize = 13.sp,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
-                            )
-                            PrimaryButton(
-                                text = "Готово",
-                                onClick = onDone,
-                                enabled = selectedRole.isNotBlank(),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-                    }
-
-                    teamRoleGroups.forEachIndexed { groupIndex, (group, roles) ->
+                    groups.forEachIndexed { groupIndex, (group, roles) ->
                         item(key = "group-$groupIndex") {
                             Text(
                                 text = group,
@@ -102,6 +96,7 @@ fun RoleSelectionScreen(
                         }
                     }
                 }
+                PrimaryButton("Готово", onDone, selectedRole.isNotBlank())
             }
         }
     }
